@@ -20,11 +20,11 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
   bool _isAvatarMode = true;
 
   final List<Map<String, dynamic>> _personas = const [
-    {'name': 'Creator', 'icon': Icons.movie_creation_outlined, 'color': Color(0xFF00F0FF)},
-    {'name': 'Professional', 'icon': Icons.business_center_outlined, 'color': Color(0xFF94A3B8)},
-    {'name': 'Artist', 'icon': Icons.palette_outlined, 'color': Color(0xFF94A3B8)},
-    {'name': 'Explorer', 'icon': Icons.explore_outlined, 'color': Color(0xFF94A3B8)},
-    {'name': 'Visionary', 'icon': Icons.auto_awesome_outlined, 'color': Color(0xFF94A3B8)},
+    {'name': 'Creator', 'icon': Icons.movie_creation_outlined, 'color': Color(0xFFFF7100)},
+    {'name': 'Professional', 'icon': Icons.business_center_outlined, 'color': Color(0xFFC9C2B2)},
+    {'name': 'Artist', 'icon': Icons.palette_outlined, 'color': Color(0xFFC9C2B2)},
+    {'name': 'Explorer', 'icon': Icons.explore_outlined, 'color': Color(0xFFC9C2B2)},
+    {'name': 'Visionary', 'icon': Icons.auto_awesome_outlined, 'color': Color(0xFFC9C2B2)},
   ];
 
   @override
@@ -78,7 +78,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text('Complete Your Profile', style: TextStyle(color: Colors.white, fontSize: 16)),
+        title: const Text('Complete Your Profile', style: TextStyle(color: Color(0xFFFCF5E3), fontSize: 16)),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -93,7 +93,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
               const Text(
                 'Tell us about yourself',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: Color(0xFFFCF5E3),
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
@@ -103,7 +103,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
               const Text(
                 'Customize your Orbit experience for faster matchmaking',
                 style: TextStyle(
-                  color: Color(0xFF859399),
+                  color: Color(0xFFC9C2B2),
                   fontSize: 13,
                 ),
               ),
@@ -122,13 +122,13 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             gradient: const LinearGradient(
-                              colors: [Color(0xFF00D2FF), Color(0xFF6E208C)],
+                              colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF00D2FF).withValues(alpha: 0.3),
+                                color: const Color(0xFFFF7100).withValues(alpha: 0.35),
                                 blurRadius: 16,
                                 spreadRadius: 2,
                               ),
@@ -138,7 +138,7 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                             child: Icon(
                               _isAvatarMode ? selectedPersona['icon'] as IconData : Icons.camera_alt,
                               size: 40,
-                              color: Colors.white,
+                              color: const Color(0xFFFCF5E3),
                             ),
                           ),
                         ),
@@ -148,10 +148,10 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(4),
                             decoration: const BoxDecoration(
-                              color: Color(0xFF00D2FF),
+                              color: Color(0xFFFF7100),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.edit, size: 14, color: Colors.black),
+                            child: const Icon(Icons.edit, size: 14, color: Color(0xFF04061B)),
                           ),
                         ),
                       ],
@@ -160,9 +160,9 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF18181B),
+                        color: const Color(0xFF04061B),
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: const Color(0xFF27272A)),
+                        border: Border.all(color: const Color(0xFF023341)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -172,14 +172,14 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                               decoration: BoxDecoration(
-                                color: _isAvatarMode ? const Color(0xFF3F3F46) : Colors.transparent,
+                                color: _isAvatarMode ? const Color(0xFF023341) : Colors.transparent,
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: const Row(
                                 children: [
-                                  Icon(Icons.face, size: 14, color: Colors.white),
+                                  Icon(Icons.face, size: 14, color: Color(0xFFFCF5E3)),
                                   SizedBox(width: 4),
-                                  Text('Avatar', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                                  Text('Avatar', style: TextStyle(color: Color(0xFFFCF5E3), fontSize: 11, fontWeight: FontWeight.w600)),
                                 ],
                               ),
                             ),
@@ -189,14 +189,14 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                               decoration: BoxDecoration(
-                                color: !_isAvatarMode ? const Color(0xFF3F3F46) : Colors.transparent,
+                                color: !_isAvatarMode ? const Color(0xFF023341) : Colors.transparent,
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: const Row(
                                 children: [
-                                  Icon(Icons.photo_camera_outlined, size: 14, color: Color(0xFF71717A)),
+                                  Icon(Icons.photo_camera_outlined, size: 14, color: Color(0xFFC9C2B2)),
                                   SizedBox(width: 4),
-                                  Text('Photo', style: TextStyle(color: Color(0xFF71717A), fontSize: 11, fontWeight: FontWeight.w600)),
+                                  Text('Photo', style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 11, fontWeight: FontWeight.w600)),
                                 ],
                               ),
                             ),
@@ -218,10 +218,10 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                               margin: const EdgeInsets.symmetric(horizontal: 4),
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                               decoration: BoxDecoration(
-                                color: isSelected ? const Color(0xFF18181B) : const Color(0xFF09090B),
+                                color: isSelected ? const Color(0xFF023341) : const Color(0xFF04061B),
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
-                                  color: isSelected ? const Color(0xFF00F0FF) : const Color(0xFF27272A),
+                                  color: isSelected ? const Color(0xFFFF7100) : const Color(0xFF0B2A38),
                                   width: isSelected ? 1.5 : 1,
                                 ),
                               ),
@@ -232,19 +232,19 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                                     height: 36,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: isSelected ? const Color(0xFF00F0FF).withValues(alpha: 0.15) : const Color(0xFF18181B),
+                                      color: isSelected ? const Color(0xFFFF7100).withValues(alpha: 0.18) : const Color(0xFF023341),
                                     ),
                                     child: Icon(
                                       p['icon'] as IconData,
                                       size: 18,
-                                      color: isSelected ? const Color(0xFF00F0FF) : const Color(0xFF71717A),
+                                      color: isSelected ? const Color(0xFFFF7100) : const Color(0xFFC9C2B2),
                                     ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     p['name'] as String,
                                     style: TextStyle(
-                                      color: isSelected ? Colors.white : const Color(0xFF71717A),
+                                      color: isSelected ? const Color(0xFFFCF5E3) : const Color(0xFF8C877B),
                                       fontSize: 10,
                                       fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                                     ),
@@ -267,9 +267,9 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF09090B).withValues(alpha: 0.6),
+                  color: const Color(0xFF04061B),
                   borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: const Color(0xFF18181B)),
+                  border: Border.all(color: const Color(0xFF023341)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -277,21 +277,21 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                     // Full Name
                     const Text(
                       'FULL NAME *',
-                      style: TextStyle(color: Color(0xFF93C5FD), fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5),
+                      style: TextStyle(color: Color(0xFFFF7100), fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5),
                     ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: _nameController,
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      style: const TextStyle(color: Color(0xFFFCF5E3), fontSize: 14),
                       decoration: InputDecoration(
                         hintText: 'Enter your name',
-                        hintStyle: const TextStyle(color: Color(0xFF71717A), fontSize: 14),
+                        hintStyle: const TextStyle(color: Color(0xFF8C877B), fontSize: 14),
                         filled: true,
-                        fillColor: const Color(0xFF111111),
+                        fillColor: const Color(0xFF023341),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF222222))),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF222222))),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF00F0FF))),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0B2A38))),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0B2A38))),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFFF7100))),
                       ),
                     ),
 
@@ -300,28 +300,28 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                     // Phone
                     const Text(
                       'PHONE',
-                      style: TextStyle(color: Color(0xFF93C5FD), fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5),
+                      style: TextStyle(color: Color(0xFFFF7100), fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5),
                     ),
                     const SizedBox(height: 6),
                     Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xFF111111),
+                        color: const Color(0xFF023341),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF222222)),
+                        border: Border.all(color: const Color(0xFF0B2A38)),
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Row(
                         children: [
-                          const Text('+91', style: TextStyle(color: Color(0xFF71717A), fontWeight: FontWeight.w600, fontSize: 14)),
-                          Container(margin: const EdgeInsets.symmetric(horizontal: 10), height: 20, width: 1, color: const Color(0xFF27272A)),
+                          const Text('+91', style: TextStyle(color: Color(0xFFC9C2B2), fontWeight: FontWeight.w600, fontSize: 14)),
+                          Container(margin: const EdgeInsets.symmetric(horizontal: 10), height: 20, width: 1, color: const Color(0xFF0E4B5E)),
                           Expanded(
                             child: TextField(
                               controller: _phoneController,
                               keyboardType: TextInputType.phone,
-                              style: const TextStyle(color: Colors.white, fontSize: 14),
+                              style: const TextStyle(color: Color(0xFFFCF5E3), fontSize: 14),
                               decoration: const InputDecoration(
                                 hintText: '10-digit mobile number',
-                                hintStyle: TextStyle(color: Color(0xFF71717A), fontSize: 14),
+                                hintStyle: TextStyle(color: Color(0xFF8C877B), fontSize: 14),
                                 border: InputBorder.none,
                                 isDense: true,
                               ),
@@ -334,8 +334,8 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                     const Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('India mobile numbers only', style: TextStyle(color: Color(0xFF52525B), fontSize: 10)),
-                        Text('0/10', style: TextStyle(color: Color(0xFF52525B), fontSize: 10)),
+                        Text('India mobile numbers only', style: TextStyle(color: Color(0xFF8C877B), fontSize: 10)),
+                        Text('0/10', style: TextStyle(color: Color(0xFF8C877B), fontSize: 10)),
                       ],
                     ),
 
@@ -344,22 +344,22 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                     // Address
                     const Text(
                       'ADDRESS',
-                      style: TextStyle(color: Color(0xFF93C5FD), fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5),
+                      style: TextStyle(color: Color(0xFFFF7100), fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5),
                     ),
                     const SizedBox(height: 6),
                     TextField(
                       controller: _addressController,
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      style: const TextStyle(color: Color(0xFFFCF5E3), fontSize: 14),
                       maxLines: 2,
                       decoration: InputDecoration(
                         hintText: 'Enter your address',
-                        hintStyle: const TextStyle(color: Color(0xFF71717A), fontSize: 14),
+                        hintStyle: const TextStyle(color: Color(0xFF8C877B), fontSize: 14),
                         filled: true,
-                        fillColor: const Color(0xFF111111),
+                        fillColor: const Color(0xFF023341),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF222222))),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF222222))),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF00F0FF))),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0B2A38))),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0B2A38))),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFFF7100))),
                       ),
                     ),
 
@@ -401,14 +401,14 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                   height: 52,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF00D2FF), Color(0xFF6E208C)],
+                      colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                     ),
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF00D2FF).withValues(alpha: 0.3),
+                        color: const Color(0xFFFF7100).withValues(alpha: 0.3),
                         blurRadius: 20,
                         spreadRadius: 1,
                       ),
@@ -419,14 +419,14 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            child: CircularProgressIndicator(color: Color(0xFFFCF5E3), strokeWidth: 2),
                           )
                         : const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
                                 'Save & Continue',
-                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14),
+                                style: TextStyle(color: Color(0xFFFCF5E3), fontWeight: FontWeight.w700, fontSize: 14),
                               ),
                               SizedBox(width: 6),
                               Icon(Icons.arrow_forward, color: Colors.white, size: 16),

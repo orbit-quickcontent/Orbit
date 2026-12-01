@@ -255,14 +255,14 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-              <div className="bg-[#050505] p-4 rounded-xl border border-orbit-border">
+              <div className="bg-[#04061B] p-4 rounded-xl border border-orbit-border">
                 <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">
                   Package Tier
                 </p>
                 <p className="text-sm font-semibold">{booking.packageName}</p>
               </div>
 
-              <div className="bg-[#050505] p-4 rounded-xl border border-orbit-border">
+              <div className="bg-[#04061B] p-4 rounded-xl border border-orbit-border">
                 <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">
                   Target Turnaround
                 </p>
@@ -273,7 +273,7 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
             </div>
 
             {/* Brand DNA Visual Guidelines */}
-            <div className="bg-[#050505] p-5 rounded-xl border border-orbit-border mb-6">
+            <div className="bg-[#04061B] p-5 rounded-xl border border-orbit-border mb-6">
               <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-3">
                 Brand Identity Guidelines
               </p>
@@ -283,7 +283,7 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
                   <div className="flex items-center space-x-2">
                     <div
                       className="w-5 h-5 rounded border border-gray-800"
-                      style={{ backgroundColor: booking.client?.brandColor || "#00BFFF" }}
+                      style={{ backgroundColor: booking.client?.brandColor || "#FF7100" }}
                     />
                     <span className="text-xs font-mono">{booking.client?.brandColor || "Default"}</span>
                   </div>
@@ -317,7 +317,7 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
               <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-2">
                 Client Editing Requirements
               </p>
-              <div className="bg-[#050505] p-4 rounded-xl border border-orbit-border text-sm text-gray-300">
+              <div className="bg-[#04061B] p-4 rounded-xl border border-orbit-border text-sm text-gray-300">
                 {booking.client?.editorRequirements || "No special instructions provided. Follow standard Orbit cinematic templates."}
               </div>
             </div>
@@ -348,7 +348,7 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
                       return (
                         <div
                           key={`proxy-${index}`}
-                          className="flex items-center justify-between p-3.5 bg-[#050505] border border-orbit-cyan/20 rounded-xl"
+                          className="flex items-center justify-between p-3.5 bg-[#04061B] border border-orbit-cyan/20 rounded-xl"
                         >
                           <div className="flex items-center space-x-3">
                             <FileVideo size={18} className="text-orbit-cyan" />
@@ -384,7 +384,7 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
                       return (
                         <div
                           key={`master-${index}`}
-                          className="flex items-center justify-between p-3.5 bg-[#050505] border border-orbit-purple/20 rounded-xl"
+                          className="flex items-center justify-between p-3.5 bg-[#04061B] border border-orbit-purple/20 rounded-xl"
                         >
                           <div className="flex items-center space-x-3">
                             <FileVideo size={18} className="text-orbit-purple" />
@@ -425,7 +425,7 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
 
             {/* Drag Drop File Area / Accept Action */}
             {booking.status === "READY_TO_EDIT" ? (
-              <div className="bg-[#050505] border border-orbit-border p-6 rounded-xl space-y-4 text-center">
+              <div className="bg-[#04061B] border border-orbit-border p-6 rounded-xl space-y-4 text-center">
                 <p className="text-sm text-gray-400">
                   This project has synced footage and is ready for editing.
                 </p>
@@ -446,7 +446,7 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
                   className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
                     dragActive
                       ? "border-orbit-cyan bg-orbit-cyan/5"
-                      : "border-orbit-border hover:border-orbit-purple/50 bg-[#050505]"
+                      : "border-orbit-border hover:border-orbit-purple/50 bg-[#04061B]"
                   } ${isUploading ? "pointer-events-none" : ""}`}
                 >
                   <input
@@ -509,7 +509,7 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
                 </button>
               </>
             ) : (
-              <div className="bg-[#050505] border border-orbit-border p-4 rounded-xl space-y-4 text-center">
+              <div className="bg-[#04061B] border border-orbit-border p-4 rounded-xl space-y-4 text-center">
                 {reelUrl ? (
                   <>
                     <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto">
@@ -546,7 +546,7 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
                       className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
                         dragActive
                           ? "border-orbit-cyan bg-orbit-cyan/5"
-                          : "border-orbit-border hover:border-orbit-purple/50 bg-[#050505]"
+                          : "border-orbit-border hover:border-orbit-purple/50 bg-[#04061B]"
                       } ${isUploading ? "pointer-events-none" : ""}`}
                     >
                       <input

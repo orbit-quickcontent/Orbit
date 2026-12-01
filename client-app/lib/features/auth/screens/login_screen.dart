@@ -196,17 +196,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     showDialog(
       context: context,
       builder: (dlgCtx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1E29),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: OrbitColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: OrbitColors.borderMedium)),
         title: Row(
           children: [
             Icon(
               provider == 'Google' ? Icons.g_mobiledata : Icons.apple,
-              color: provider == 'Google' ? const Color(0xFF4285F4) : Colors.white,
+              color: provider == 'Google' ? const Color(0xFF4285F4) : OrbitColors.textPrimary,
               size: 28,
             ),
             const SizedBox(width: 8),
-            Text('Sign in with $provider', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
+            Text('Sign in with $provider', style: const TextStyle(color: OrbitColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18)),
           ],
         ),
         content: Column(
@@ -219,12 +219,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SizedBox(height: 6),
             TextField(
               controller: customNameCtrl,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
+              style: const TextStyle(color: OrbitColors.textPrimary, fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'e.g. Utkarsh',
                 hintStyle: const TextStyle(color: OrbitColors.textDisabled, fontSize: 14),
                 filled: true,
-                fillColor: const Color(0xFF131720),
+                fillColor: OrbitColors.surfaceElevated,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrbitColors.borderSubtle)),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrbitColors.borderSubtle)),
@@ -237,12 +237,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             TextField(
               controller: customEmailCtrl,
               keyboardType: TextInputType.emailAddress,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
+              style: const TextStyle(color: OrbitColors.textPrimary, fontSize: 14),
               decoration: InputDecoration(
                 hintText: provider == 'Google' ? 'e.g. yourname@gmail.com' : 'e.g. yourname@icloud.com',
                 hintStyle: const TextStyle(color: OrbitColors.textDisabled, fontSize: 14),
                 filled: true,
-                fillColor: const Color(0xFF131720),
+                fillColor: OrbitColors.surfaceElevated,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrbitColors.borderSubtle)),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrbitColors.borderSubtle)),

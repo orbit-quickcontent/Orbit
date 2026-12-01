@@ -233,14 +233,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF00D9FF).withValues(alpha: 0.1),
+                        color: OrbitColors.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFF00D9FF).withValues(alpha: 0.5), width: 1),
+                        border: Border.all(color: OrbitColors.primary.withValues(alpha: 0.5), width: 1),
                       ),
                       child: const Text(
                         'HYPERLOCAL • PRO CREATORS',
                         style: TextStyle(
-                          color: Color(0xFF00D9FF),
+                          color: OrbitColors.primary,
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.0,
@@ -253,7 +253,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const Text(
                       'Create your next reel.',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: OrbitColors.textPrimary,
                         fontSize: 28,
                         fontWeight: FontWeight.w900,
                         height: 1.15,
@@ -266,7 +266,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const Text(
                       'Professional creators arrive in 15 mins. Edited and\ndelivered same-day.',
                       style: TextStyle(
-                        color: Color(0xFF94A3B8),
+                        color: OrbitColors.textSecondary,
                         fontSize: 13.5,
                         fontWeight: FontWeight.w400,
                         height: 1.45,
@@ -282,19 +282,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         height: 52,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(26),
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF7C3AED), Color(0xFF00D9FF)],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                          ),
+                          gradient: OrbitColors.primaryGradient,
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF7C3AED).withValues(alpha: 0.45),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
-                            ),
-                            BoxShadow(
-                              color: const Color(0xFF00D9FF).withValues(alpha: 0.25),
+                              color: OrbitColors.primary.withValues(alpha: 0.4),
                               blurRadius: 18,
                               offset: const Offset(0, 6),
                             ),
@@ -303,12 +294,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.movie_creation_outlined, color: Colors.white, size: 20),
+                            Icon(Icons.movie_creation_outlined, color: OrbitColors.textPrimary, size: 20),
                             SizedBox(width: 10),
                             Text(
                               'BOOK NEW SHOOT',
                               style: TextStyle(
-                                color: Colors.white,
+                                color: OrbitColors.textPrimary,
                                 fontSize: 14,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 0.8,
@@ -336,7 +327,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const Text(
                     'Shoot Packages',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: OrbitColors.textPrimary,
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.4,
@@ -347,7 +338,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: const Text(
                       'View All',
                       style: TextStyle(
-                        color: Color(0xFF00D2FF),
+                        color: OrbitColors.primary,
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
@@ -541,7 +532,7 @@ class _PackageCard extends StatelessWidget {
         color: OrbitColors.surface,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: isPopular ? const Color(0xFF00D2FF).withValues(alpha: 0.4) : OrbitColors.borderSubtle,
+          color: isPopular ? OrbitColors.primary.withValues(alpha: 0.5) : OrbitColors.borderSubtle,
           width: 1.2,
         ),
         boxShadow: [
@@ -565,7 +556,7 @@ class _PackageCard extends StatelessWidget {
                   Text(
                     title,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: OrbitColors.textPrimary,
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.3,
@@ -576,14 +567,14 @@ class _PackageCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF00D2FF).withValues(alpha: 0.15),
+                        color: OrbitColors.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF00D2FF).withValues(alpha: 0.4)),
+                        border: Border.all(color: OrbitColors.primary.withValues(alpha: 0.45)),
                       ),
                       child: const Text(
                         'POPULAR',
                         style: TextStyle(
-                          color: Color(0xFF00D2FF),
+                          color: OrbitColors.primary,
                           fontSize: 9,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.5,
@@ -596,7 +587,7 @@ class _PackageCard extends StatelessWidget {
               Text(
                 price,
                 style: const TextStyle(
-                  color: Color(0xFF00D2FF),
+                  color: OrbitColors.primary,
                   fontSize: 20,
                   fontWeight: FontWeight.w900,
                   letterSpacing: -0.5,
@@ -610,14 +601,14 @@ class _PackageCard extends StatelessWidget {
           Text(
             subtitle,
             style: const TextStyle(
-              color: Color(0xFF94A3B8),
+              color: OrbitColors.textSecondary,
               fontSize: 12.5,
               fontWeight: FontWeight.w400,
             ),
           ),
           const SizedBox(height: 14),
 
-          // Features List (with cyan checkmark circles)
+          // Features List
           Wrap(
             spacing: 12,
             runSpacing: 8,
@@ -625,12 +616,12 @@ class _PackageCard extends StatelessWidget {
               return Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF00D2FF), size: 14),
+                  const Icon(Icons.check_circle_outline_rounded, color: OrbitColors.primary, size: 14),
                   const SizedBox(width: 5),
                   Text(
                     f,
                     style: const TextStyle(
-                      color: Color(0xFFCBD5E1),
+                      color: OrbitColors.textPrimary,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
                     ),
@@ -652,15 +643,15 @@ class _PackageCard extends StatelessWidget {
               width: double.infinity,
               height: 46,
               decoration: BoxDecoration(
-                color: const Color(0xFF1B1E26),
+                color: OrbitColors.surfaceElevated,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFF2C3242), width: 1),
+                border: Border.all(color: OrbitColors.borderStrong, width: 1),
               ),
               child: const Center(
                 child: Text(
                   'Book This Package',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: OrbitColors.textPrimary,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.2,

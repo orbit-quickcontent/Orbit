@@ -19,21 +19,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       'subtitle': 'CINEMATIC IN 60-120 MINS',
       'description': 'Get your professionally filmed and color-graded reels delivered back to your device within hours.',
       'icon': Icons.bolt,
-      'color': Color(0xFF00D2FF),
+      'color': Color(0xFFFF7100),
     },
     {
       'title': 'Certified Creators',
       'subtitle': 'HYPERLOCAL NETWORK',
       'description': 'Instantly connect with top-tier professional videographers matched to your exact location and aesthetic.',
       'icon': Icons.verified_user_outlined,
-      'color': Color(0xFFEDB1FF),
+      'color': Color(0xFFFCF5E3),
     },
     {
       'title': 'Studio Quality',
       'subtitle': '4K MASTER FINISH',
       'description': 'Every shoot includes sound licensing, custom brand DNA styling, and express revisions with master editors.',
       'icon': Icons.auto_awesome_outlined,
-      'color': Color(0xFF4ADE80),
+      'color': Color(0xFFFF9238),
     },
   ];
 
@@ -64,10 +64,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         decoration: const BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: LinearGradient(
-                            colors: [Color(0xFF00D2FF), Color(0xFF6E208C)],
+                            colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
                           ),
                         ),
-                        child: const Icon(Icons.radio_button_checked, color: Colors.white, size: 16),
+                        child: const Icon(Icons.radio_button_checked, color: Color(0xFFFCF5E3), size: 16),
                       ),
                       const SizedBox(width: 8),
                       const Text(
@@ -77,7 +77,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           fontSize: 18,
                           fontWeight: FontWeight.w900,
                           fontStyle: FontStyle.italic,
-                          color: Colors.white,
+                          color: Color(0xFFFCF5E3),
                           letterSpacing: 2,
                         ),
                       ),
@@ -88,13 +88,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF18181B),
+                        color: const Color(0xFF04061B),
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: const Color(0xFF27272A)),
+                        border: Border.all(color: const Color(0xFF023341)),
                       ),
                       child: const Text(
                         'Skip',
-                        style: TextStyle(color: Color(0xFF859399), fontSize: 12, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
@@ -121,8 +121,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           height: 120,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: const Color(0xFF111111),
-                            border: Border.all(color: iconColor.withValues(alpha: 0.3), width: 2),
+                            color: const Color(0xFF04061B),
+                            border: Border.all(color: iconColor.withValues(alpha: 0.35), width: 2),
                             boxShadow: [
                               BoxShadow(
                                 color: iconColor.withValues(alpha: 0.2),
@@ -166,7 +166,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             fontFamily: 'Montserrat',
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                            color: Color(0xFFFCF5E3),
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -177,7 +177,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           data['description'] as String,
                           style: const TextStyle(
                             fontSize: 14,
-                            color: Color(0xFF859399),
+                            color: Color(0xFFC9C2B2),
                             height: 1.5,
                           ),
                           textAlign: TextAlign.center,
@@ -200,7 +200,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   height: 6,
                   width: _currentPage == index ? 24 : 6,
                   decoration: BoxDecoration(
-                    color: _currentPage == index ? const Color(0xFF00D2FF) : const Color(0xFF27272A),
+                    color: _currentPage == index ? const Color(0xFFFF7100) : const Color(0xFF023341),
                     borderRadius: BorderRadius.circular(3),
                   ),
                 ),
@@ -228,14 +228,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   height: 52,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF00D2FF), Color(0xFF6E208C)],
+                      colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                     ),
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF00D2FF).withValues(alpha: 0.3),
+                        color: const Color(0xFFFF7100).withValues(alpha: 0.3),
                         blurRadius: 20,
                       ),
                     ],
@@ -247,13 +247,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         Text(
                           _currentPage == _onboardingData.length - 1 ? 'Get Started' : 'Next',
                           style: const TextStyle(
-                            color: Colors.white,
+                            color: Color(0xFFFCF5E3),
                             fontWeight: FontWeight.w800,
                             fontSize: 15,
                           ),
                         ),
                         const SizedBox(width: 6),
-                        const Icon(Icons.arrow_forward, color: Colors.white, size: 16),
+                        const Icon(Icons.arrow_forward, color: Color(0xFFFCF5E3), size: 16),
                       ],
                     ),
                   ),

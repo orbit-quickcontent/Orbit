@@ -7,34 +7,34 @@ export 'theme/orbit_theme.dart';
 class OrbitClientTheme {
   OrbitClientTheme._();
 
-  // ── Core Palette (Sleek Matte Obsidian & Charcoal Theme) ─────────────────
-  static const Color background = Color(0xFF0E1015);
-  static const Color surfaceContainerLowest = Color(0xFF090A0D);
-  static const Color surfaceContainerLow = Color(0xFF13151B);
-  static const Color surface = Color(0xFF16181F);
-  static const Color surfaceHigh = Color(0xFF1B1E26);
-  static const Color surfaceHighest = Color(0xFF232733);
-  static const Color surfaceBright = Color(0xFF2C3242);
+  // ── Core Palette (Black bg + Midnight Ink + Deep Blue + Orange + Off White) ─
+  static const Color background = Color(0xFF000000);
+  static const Color surfaceContainerLowest = Color(0xFF02030D);
+  static const Color surfaceContainerLow = Color(0xFF04061B);
+  static const Color surface = Color(0xFF04061B);
+  static const Color surfaceHigh = Color(0xFF023341);
+  static const Color surfaceHighest = Color(0xFF054557);
+  static const Color surfaceBright = Color(0xFF0A566B);
 
-  // ── Primary (Cyan/Blue) ─────────────────────────────────────────────────────
-  static const Color primary = Color(0xFFA5E7FF);      // #a5e7ff
-  static const Color primaryContainer = Color(0xFF00D2FF); // #00d2ff
-  static const Color primaryFixed = Color(0xFF00D2FF);   // surface-tint / accent
-  static const Color onPrimary = Color(0xFF003543);
-  static const Color onPrimaryContainer = Color(0xFF00566A);
+  // ── Primary (Orbit Orange) ──────────────────────────────────────────────────
+  static const Color primary = Color(0xFFFF7100);
+  static const Color primaryContainer = Color(0xFF023341);
+  static const Color primaryFixed = Color(0xFFFF7100);
+  static const Color onPrimary = Color(0xFFFCF5E3);
+  static const Color onPrimaryContainer = Color(0xFFFF9238);
 
-  // ── Secondary (Purple) ──────────────────────────────────────────────────────
-  static const Color secondary = Color(0xFFEDB1FF);    // #edb1ff
-  static const Color secondaryContainer = Color(0xFF6E208C);
-  static const Color onSecondary = Color(0xFF520070);
-  static const Color onSecondaryContainer = Color(0xFFE498FF);
+  // ── Secondary (Warm Orange / Deep Blue) ─────────────────────────────────────
+  static const Color secondary = Color(0xFFFF9238);
+  static const Color secondaryContainer = Color(0xFF023341);
+  static const Color onSecondary = Color(0xFF04061B);
+  static const Color onSecondaryContainer = Color(0xFFFCF5E3);
 
-  // ── Text Colors ─────────────────────────────────────────────────────────────
-  static const Color onSurface = Color(0xFFE5E2E1);
-  static const Color onSurfaceVariant = Color(0xFFBBC9CF);
+  // ── Text Colors (Off White) ─────────────────────────────────────────────────
+  static const Color onSurface = Color(0xFFFCF5E3);
+  static const Color onSurfaceVariant = Color(0xFFC9C2B2);
   static const Color onBackground = onSurface;
-  static const Color outline = Color(0xFF859399);
-  static const Color outlineVariant = Color(0xFF222632);
+  static const Color outline = Color(0xFF8C877B);
+  static const Color outlineVariant = Color(0xFF0B2A38);
   static const Color border = outlineVariant;
 
   // ── Semantic ────────────────────────────────────────────────────────────────
@@ -42,26 +42,26 @@ class OrbitClientTheme {
   static const Color errorContainer = Color(0xFF93000A);
   static const Color success = Color(0xFF4ADE80);
 
-  // ── Brand Colors (from Orbit Brand Guide) ─────────────────────────────────
-  static const Color spaceNavy = Color(0xFF081C43);
-  static const Color brandCyan = Color(0xFF00BFFF);
-  static const Color brandPurple = Color(0xFFA020F0);
+  // ── Brand Colors ────────────────────────────────────────────────────────────
+  static const Color spaceNavy = Color(0xFF023341);
+  static const Color brandCyan = Color(0xFFFF7100);
+  static const Color brandPurple = Color(0xFFFF9238);
 
-  // ── Gradient: The signature Blue → Purple gradient ─────────────────────────
+  // ── Gradient: Signature Orbit Orange gradient ───────────────────────────────
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [Color(0xFF00BFFF), Color(0xFFA020F0)],
+    colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
 
   static const LinearGradient primaryGradientVertical = LinearGradient(
-    colors: [Color(0xFF00BFFF), Color(0xFFA020F0)],
+    colors: [Color(0xFFFF7100), Color(0xFFCC5A00)],
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
   );
 
   static const LinearGradient glowGradient = LinearGradient(
-    colors: [Color(0x2000BFFF), Color(0x20A020F0)],
+    colors: [Color(0x28FF7100), Color(0x28023341)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -240,20 +240,20 @@ class OrbitGradientButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           boxShadow: onPressed == null
               ? []
-              : [BoxShadow(color: const Color(0xFF00C2FF).withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 4))],
+              : [BoxShadow(color: const Color(0xFFFF7100).withValues(alpha: 0.28), blurRadius: 16, offset: const Offset(0, 4))],
         ),
         child: ElevatedButton(
           onPressed: isLoading ? null : onPressed,
           child: isLoading
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-              : Text(label, style: GoogleFonts.montserrat(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Color(0xFFFCF5E3), strokeWidth: 2))
+              : Text(label, style: GoogleFonts.montserrat(fontSize: 16, fontWeight: FontWeight.w700, color: const Color(0xFFFCF5E3))),
         ),
       ),
     );
   }
 }
 
-/// Glass card — Dark glassmorphic card with subtle border
+/// Glass card — Midnight Ink card with Deep Blue border
 class OrbitGlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
@@ -271,9 +271,9 @@ class OrbitGlassCard extends StatelessWidget {
     return Container(
       padding: padding ?? const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF0E0E0E),
+        color: const Color(0xFF04061B),
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.10), width: 1.0),
+        border: Border.all(color: const Color(0xFF023341), width: 1.0),
       ),
       child: child,
     );

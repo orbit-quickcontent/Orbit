@@ -204,7 +204,7 @@ export default function EditorDashboard() {
                     </p>
 
                     {booking.client?.editorRequirements && (
-                      <div className="bg-[#050505] border border-orbit-border/50 p-2.5 rounded-xl mb-3">
+                      <div className="bg-[#04061B] border border-orbit-border/50 p-2.5 rounded-xl mb-3">
                         <p className="text-[10px] text-muted-foreground uppercase font-bold mb-1">
                           Brief:
                         </p>
@@ -299,7 +299,7 @@ export default function EditorDashboard() {
                     </p>
 
                     {booking.client?.editorRequirements && (
-                      <div className="bg-[#0A0A0A] border border-orbit-border/50 p-3 rounded-xl mb-4">
+                      <div className="bg-[#023341] border border-orbit-border/50 p-3 rounded-xl mb-4">
                         <p className="text-xs text-muted-foreground uppercase font-bold mb-1">
                           Briefing & Requirements:
                         </p>

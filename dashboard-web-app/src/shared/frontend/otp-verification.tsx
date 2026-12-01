@@ -287,8 +287,8 @@ export default function OTPVerification({ email, role, onVerified, onBack }: OTP
                 }`}
                 animate={{
                   boxShadow: isCyan
-                    ? ["0 0 0px rgba(0,191,255,0)", "0 0 30px rgba(0,191,255,0.15)", "0 0 0px rgba(0,191,255,0)"]
-                    : ["0 0 0px rgba(160,32,240,0)", "0 0 30px rgba(160,32,240,0.15)", "0 0 0px rgba(160,32,240,0)"],
+                    ? ["0 0 0px rgba(255,113,0,0)", "0 0 30px rgba(255,113,0,0.18)", "0 0 0px rgba(255,113,0,0)"]
+                    : ["0 0 0px rgba(255,146,56,0)", "0 0 30px rgba(255,146,56,0.18)", "0 0 0px rgba(255,146,56,0)"],
                 }}
                 transition={{ duration: 2, repeat: Infinity }}
               >

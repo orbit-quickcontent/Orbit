@@ -122,7 +122,7 @@ class _FindingPartnerScreenState extends State<FindingPartnerScreen> {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF0E0E0E), Color(0xFF131313)],
+            colors: [Color(0xFF000000), Color(0xFF04061B)],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),

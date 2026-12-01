@@ -99,11 +99,11 @@ class _ReviewBodyState extends State<_ReviewBody> {
           data: ThemeData.dark().copyWith(
             colorScheme: const ColorScheme.dark(
               primary: OrbitClientTheme.primaryFixed,
-              onPrimary: Colors.black,
-              surface: Color(0xFF1E1E1E),
-              onSurface: Colors.white,
+              onPrimary: Color(0xFFFCF5E3),
+              surface: Color(0xFF04061B),
+              onSurface: Color(0xFFFCF5E3),
             ),
-            dialogTheme: const DialogThemeData(backgroundColor: Color(0xFF141414)),
+            dialogTheme: const DialogThemeData(backgroundColor: Color(0xFF04061B)),
           ),
           child: child!,
         );
@@ -124,11 +124,11 @@ class _ReviewBodyState extends State<_ReviewBody> {
           data: ThemeData.dark().copyWith(
             colorScheme: const ColorScheme.dark(
               primary: OrbitClientTheme.primaryFixed,
-              onPrimary: Colors.black,
-              surface: Color(0xFF1E1E1E),
-              onSurface: Colors.white,
+              onPrimary: Color(0xFFFCF5E3),
+              surface: Color(0xFF04061B),
+              onSurface: Color(0xFFFCF5E3),
             ),
-            dialogTheme: const DialogThemeData(backgroundColor: Color(0xFF141414)),
+            dialogTheme: const DialogThemeData(backgroundColor: Color(0xFF04061B)),
           ),
           child: child!,
         );

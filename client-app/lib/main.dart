@@ -57,13 +57,13 @@ class OrbitClientApp extends ConsumerWidget {
       builder: (context, child) {
         ErrorWidget.builder = (FlutterErrorDetails details) {
           return const Material(
-            color: Color(0xFF0A0A0A),
+            color: Color(0xFF000000),
             child: Center(
               child: Padding(
                 padding: EdgeInsets.all(24.0),
                 child: Text(
                   'Something went wrong. Please restart the app.',
-                  style: TextStyle(color: Colors.white70, fontSize: 14),
+                  style: TextStyle(color: Color(0xFFFCF5E3), fontSize: 14),
                   textAlign: TextAlign.center,
                 ),
               ),

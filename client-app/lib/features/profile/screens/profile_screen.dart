@@ -38,7 +38,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         : 'TU';
 
     return Scaffold(
-      backgroundColor: const Color(0xFF131313),
+      backgroundColor: const Color(0xFF000000),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -55,14 +55,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         height: 40,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFF3C494E)),
-                          color: const Color(0xFF2A2A2A),
+                          border: Border.all(color: const Color(0xFF023341)),
+                          color: const Color(0xFF04061B),
                         ),
                         child: Center(
                           child: Text(
                             initials,
                             style: const TextStyle(
-                              color: Color(0xFFA5E7FF),
+                              color: Color(0xFFFF7100),
                               fontWeight: FontWeight.w700,
                               fontSize: 13,
                             ),
@@ -76,7 +76,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           const Text(
                             'GOOD AFTERNOON',
                             style: TextStyle(
-                              color: Color(0xFFBBC9CF),
+                              color: Color(0xFFC9C2B2),
                               fontSize: 9,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 1.2,
@@ -86,7 +86,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           Text(
                             'Hi, $name',
                             style: const TextStyle(
-                              color: Color(0xFFA5E7FF),
+                              color: Color(0xFFFCF5E3),
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
                               fontFamily: 'Montserrat',
@@ -101,11 +101,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       Container(
                         width: 36,
                         height: 36,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF201F1F),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF04061B),
                           shape: BoxShape.circle,
+                          border: Border.all(color: const Color(0xFF023341)),
                         ),
-                        child: const Icon(Icons.search, color: Color(0xFFE5E2E1), size: 18),
+                        child: const Icon(Icons.search, color: Color(0xFFFCF5E3), size: 18),
                       ),
                       const SizedBox(width: 8),
                       GestureDetector(
@@ -113,22 +114,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         child: Container(
                           width: 36,
                           height: 36,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF201F1F),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF04061B),
                             shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFF023341)),
                           ),
-                          child: const Icon(Icons.notifications_none, color: Color(0xFFE5E2E1), size: 18),
+                          child: const Icon(Icons.notifications_none, color: Color(0xFFFCF5E3), size: 18),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Container(
                         width: 36,
                         height: 36,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF201F1F),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF04061B),
                           shape: BoxShape.circle,
+                          border: Border.all(color: const Color(0xFF023341)),
                         ),
-                        child: const Icon(Icons.expand_more, color: Color(0xFFE5E2E1), size: 18),
+                        child: const Icon(Icons.expand_more, color: Color(0xFFFCF5E3), size: 18),
                       ),
                     ],
                   ),
@@ -142,9 +145,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF18181B).withValues(alpha: 0.8),
+                  color: const Color(0xFF04061B),
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                  border: Border.all(color: const Color(0xFF023341)),
                 ),
                 child: Column(
                   children: [
@@ -156,13 +159,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             gradient: const LinearGradient(
-                              colors: [Color(0xFF47D6FF), Color(0xFFEDB1FF)],
+                              colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF47D6FF).withValues(alpha: 0.3),
+                                color: const Color(0xFFFF7100).withValues(alpha: 0.3),
                                 blurRadius: 30,
                               ),
                             ],
@@ -171,7 +174,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             child: Text(
                               initials,
                               style: const TextStyle(
-                                color: Color(0xFF001F28),
+                                color: Color(0xFFFCF5E3),
                                 fontSize: 32,
                                 fontWeight: FontWeight.w800,
                                 fontFamily: 'Montserrat',
@@ -186,9 +189,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             width: 20,
                             height: 20,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF00FF85),
+                              color: const Color(0xFF22C55E),
                               shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFF131313), width: 3),
+                              border: Border.all(color: const Color(0xFF04061B), width: 3),
                             ),
                           ),
                         ),
@@ -200,7 +203,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Text(
                       name,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: Color(0xFFFCF5E3),
                         fontSize: 24,
                         fontWeight: FontWeight.w800,
                         fontFamily: 'Montserrat',
@@ -212,19 +215,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF00D2FF).withValues(alpha: 0.12),
+                        color: const Color(0xFFFF7100).withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: const Color(0xFF00D2FF).withValues(alpha: 0.3)),
+                        border: Border.all(color: const Color(0xFFFF7100).withValues(alpha: 0.35)),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.verified_user_outlined, color: Color(0xFF00D2FF), size: 14),
+                          Icon(Icons.verified_user_outlined, color: Color(0xFFFF7100), size: 14),
                           SizedBox(width: 5),
                           Text(
                             'Client Membership',
                             style: TextStyle(
-                              color: Color(0xFF00D2FF),
+                              color: Color(0xFFFF7100),
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.5,
@@ -240,12 +243,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFF00D2FF)),
+                        border: Border.all(color: const Color(0xFFFF7100)),
                       ),
                       child: const Text(
                         'CLIENT MEMBERSHIP',
                         style: TextStyle(
-                          color: Color(0xFF00D2FF),
+                          color: Color(0xFFFF7100),
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 2,
@@ -262,9 +265,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF18181B).withValues(alpha: 0.8),
+                  color: const Color(0xFF04061B),
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                  border: Border.all(color: const Color(0xFF023341)),
                 ),
                 child: Column(
                   children: [
@@ -275,20 +278,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         children: [
                           const Text(
                             'General Information',
-                            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'Montserrat'),
+                            style: TextStyle(color: Color(0xFFFCF5E3), fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'Montserrat'),
                           ),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF353534),
+                              color: const Color(0xFF023341),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: const Color(0xFF3C494E)),
+                              border: Border.all(color: const Color(0xFF0E4B5E)),
                             ),
                             child: const Row(
                               children: [
-                                Icon(Icons.edit_outlined, color: Colors.white, size: 14),
+                                Icon(Icons.edit_outlined, color: Color(0xFFFCF5E3), size: 14),
                                 SizedBox(width: 4),
-                                Text('Edit', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                                Text('Edit', style: TextStyle(color: Color(0xFFFCF5E3), fontSize: 12, fontWeight: FontWeight.w700)),
                               ],
                             ),
                           ),
@@ -296,19 +299,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                     ),
 
-                    const Divider(color: Color(0xFF27272A), height: 1),
+                    const Divider(color: Color(0xFF0B2A38), height: 1),
 
                     Padding(
                       padding: const EdgeInsets.all(20),
                       child: Column(
                         children: [
-                          _infoRow('Full Name', name, Colors.white),
+                          _infoRow('Full Name', name, const Color(0xFFFCF5E3)),
                           const SizedBox(height: 16),
-                          _infoRow('Email Address', email, Colors.white),
+                          _infoRow('Email Address', email, const Color(0xFFFCF5E3)),
                           const SizedBox(height: 16),
-                          _infoRow('Phone Number', phone, Colors.white),
+                          _infoRow('Phone Number', phone, const Color(0xFFFCF5E3)),
                           const SizedBox(height: 16),
-                          _infoRow('Creative Style Preset:', 'Creator', const Color(0xFF00D2FF)),
+                          _infoRow('Creative Style Preset:', 'Creator', const Color(0xFFFF7100)),
                         ],
                       ),
                     ),
@@ -322,32 +325,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF18181B).withValues(alpha: 0.8),
+                  color: const Color(0xFF04061B),
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                  border: Border.all(color: const Color(0xFF023341)),
                 ),
                 child: Column(
                   children: [
                     _menuOption(
                       icon: Icons.shield_outlined,
-                      iconBg: const Color(0xFF00D2FF).withValues(alpha: 0.15),
-                      iconColor: const Color(0xFF00D2FF),
+                      iconBg: const Color(0xFFFF7100).withValues(alpha: 0.16),
+                      iconColor: const Color(0xFFFF7100),
                       title: 'Privacy & Security',
                       subtitle: 'Manage credentials & direct permissions',
                     ),
-                    const Divider(color: Color(0xFF27272A), height: 1),
+                    const Divider(color: Color(0xFF0B2A38), height: 1),
                     _menuOption(
                       icon: Icons.settings_outlined,
-                      iconBg: const Color(0xFFEDB1FF).withValues(alpha: 0.15),
-                      iconColor: const Color(0xFFEDB1FF),
+                      iconBg: const Color(0xFF023341),
+                      iconColor: const Color(0xFFFCF5E3),
                       title: 'App Settings',
                       subtitle: 'Toggle notifications & sound fx',
                     ),
-                    const Divider(color: Color(0xFF27272A), height: 1),
+                    const Divider(color: Color(0xFF0B2A38), height: 1),
                     _menuOption(
                       icon: Icons.help_outline,
-                      iconBg: const Color(0xFFCAB6FF).withValues(alpha: 0.15),
-                      iconColor: const Color(0xFFCAB6FF),
+                      iconBg: const Color(0xFF023341),
+                      iconColor: const Color(0xFFFF9238),
                       title: 'Help & Support',
                       subtitle: 'FAQs & support ticket logs',
                     ),
@@ -399,7 +402,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(color: Color(0xFFBBC9CF), fontSize: 13),
+          style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 13),
         ),
         Text(
           value,
@@ -434,13 +437,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+                Text(title, style: const TextStyle(color: Color(0xFFFCF5E3), fontWeight: FontWeight.w700, fontSize: 14)),
                 const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(color: Color(0xFF859399), fontSize: 11)),
+                Text(subtitle, style: const TextStyle(color: Color(0xFF8C877B), fontSize: 11)),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, color: Color(0xFF859399), size: 18),
+          const Icon(Icons.chevron_right, color: Color(0xFF8C877B), size: 18),
         ],
       ),
     );

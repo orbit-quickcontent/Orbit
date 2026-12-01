@@ -1,7 +1,7 @@
 /**
  * Orbit - Global Styles
  *
- * Black background + Orbit Gradient (#00BFFF → #A020F0)
+ * Black background + Midnight Ink (#04061B) + Deep Blue (#023341) + Orbit Orange (#FF7100) + Off White (#FCF5E3)
  * Glassmorphism cards with backdrop blur on black bg
  * Custom animations and scrollbar styling
  */
@@ -49,84 +49,84 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  /* Orbit Brand: Black bg + Orbit Gradient */
+  /* Orbit Brand: Black bg + Midnight Ink + Deep Blue + Orbit Orange */
   --color-space-navy: #000000;
-  --color-space-navy-light: #0A0A0A;
-  --color-space-navy-lighter: #111111;
-  --color-orbit-cyan: #00BFFF;
-  --color-orbit-purple: #A020F0;
-  --color-orbit-card: #0A0A0A;
-  --color-orbit-border: #1A1A2E;
-  --color-orbit-muted: #1A1A2E;
+  --color-space-navy-light: #04061B;
+  --color-space-navy-lighter: #023341;
+  --color-orbit-cyan: #FF7100;
+  --color-orbit-purple: #FF9238;
+  --color-orbit-card: #04061B;
+  --color-orbit-border: #0B2A38;
+  --color-orbit-muted: #023341;
 }
 
 :root {
   --radius: 0.75rem;
   --background: #000000;
-  --foreground: #FFFFFF;
-  --card: #0A0A0A;
-  --card-foreground: #FFFFFF;
-  --popover: #0A0A0A;
-  --popover-foreground: #FFFFFF;
-  --primary: #00BFFF;
-  --primary-foreground: #000000;
-  --secondary: #111111;
-  --secondary-foreground: #FFFFFF;
-  --muted: #111111;
-  --muted-foreground: #7EB8E0;
-  --accent: #A020F0;
-  --accent-foreground: #FFFFFF;
+  --foreground: #FCF5E3;
+  --card: #04061B;
+  --card-foreground: #FCF5E3;
+  --popover: #04061B;
+  --popover-foreground: #FCF5E3;
+  --primary: #FF7100;
+  --primary-foreground: #FCF5E3;
+  --secondary: #023341;
+  --secondary-foreground: #FCF5E3;
+  --muted: #023341;
+  --muted-foreground: #C9C2B2;
+  --accent: #FF7100;
+  --accent-foreground: #FCF5E3;
   --destructive: #FF4444;
-  --border: #1A1A2E;
-  --input: #111111;
-  --ring: #00BFFF;
-  --chart-1: #00BFFF;
-  --chart-2: #A020F0;
-  --chart-3: #00E5FF;
-  --chart-4: #C77DFF;
-  --chart-5: #7EB8E0;
-  --sidebar: #050505;
-  --sidebar-foreground: #FFFFFF;
-  --sidebar-primary: #00BFFF;
-  --sidebar-primary-foreground: #000000;
-  --sidebar-accent: #111111;
-  --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: #1A1A2E;
-  --sidebar-ring: #00BFFF;
+  --border: #0B2A38;
+  --input: #023341;
+  --ring: #FF7100;
+  --chart-1: #FF7100;
+  --chart-2: #023341;
+  --chart-3: #FF9238;
+  --chart-4: #FCF5E3;
+  --chart-5: #C9C2B2;
+  --sidebar: #04061B;
+  --sidebar-foreground: #FCF5E3;
+  --sidebar-primary: #FF7100;
+  --sidebar-primary-foreground: #FCF5E3;
+  --sidebar-accent: #023341;
+  --sidebar-accent-foreground: #FCF5E3;
+  --sidebar-border: #0B2A38;
+  --sidebar-ring: #FF7100;
 }
 
 .dark {
   --background: #000000;
-  --foreground: #FFFFFF;
-  --card: #0A0A0A;
-  --card-foreground: #FFFFFF;
-  --popover: #0A0A0A;
-  --popover-foreground: #FFFFFF;
-  --primary: #00BFFF;
-  --primary-foreground: #000000;
-  --secondary: #111111;
-  --secondary-foreground: #FFFFFF;
-  --muted: #111111;
-  --muted-foreground: #7EB8E0;
-  --accent: #A020F0;
-  --accent-foreground: #FFFFFF;
+  --foreground: #FCF5E3;
+  --card: #04061B;
+  --card-foreground: #FCF5E3;
+  --popover: #04061B;
+  --popover-foreground: #FCF5E3;
+  --primary: #FF7100;
+  --primary-foreground: #FCF5E3;
+  --secondary: #023341;
+  --secondary-foreground: #FCF5E3;
+  --muted: #023341;
+  --muted-foreground: #C9C2B2;
+  --accent: #FF7100;
+  --accent-foreground: #FCF5E3;
   --destructive: #FF4444;
-  --border: #1A1A2E;
-  --input: #111111;
-  --ring: #00BFFF;
-  --chart-1: #00BFFF;
-  --chart-2: #A020F0;
-  --chart-3: #00E5FF;
-  --chart-4: #C77DFF;
-  --chart-5: #7EB8E0;
-  --sidebar: #050505;
-  --sidebar-foreground: #FFFFFF;
-  --sidebar-primary: #00BFFF;
-  --sidebar-primary-foreground: #000000;
-  --sidebar-accent: #111111;
-  --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: #1A1A2E;
-  --sidebar-ring: #00BFFF;
+  --border: #0B2A38;
+  --input: #023341;
+  --ring: #FF7100;
+  --chart-1: #FF7100;
+  --chart-2: #023341;
+  --chart-3: #FF9238;
+  --chart-4: #FCF5E3;
+  --chart-5: #C9C2B2;
+  --sidebar: #04061B;
+  --sidebar-foreground: #FCF5E3;
+  --sidebar-primary: #FF7100;
+  --sidebar-primary-foreground: #FCF5E3;
+  --sidebar-accent: #023341;
+  --sidebar-accent-foreground: #FCF5E3;
+  --sidebar-border: #0B2A38;
+  --sidebar-ring: #FF7100;
 }
 
 @layer base {
@@ -143,43 +143,43 @@
   width: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #050505;
+  background: #04061B;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1A1A2E;
+  background: #023341;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2A2A3E;
+  background: #054557;
 }
 
 /* Orbit Card — Glassmorphism on black bg (optimized blur for mobile) */
 .orbit-card {
-  background: rgba(10, 10, 10, 0.85);
+  background: rgba(4, 6, 27, 0.88);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(0, 191, 255, 0.12);
+  border: 1px solid rgba(255, 113, 0, 0.16);
 }
 
 .orbit-card-strong {
-  background: rgba(10, 10, 10, 0.95);
+  background: rgba(4, 6, 27, 0.96);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(0, 191, 255, 0.2);
+  border: 1px solid rgba(255, 113, 0, 0.28);
 }
 
 /* Orbit Gradient glow */
 .orbit-glow {
-  box-shadow: 0 0 20px rgba(0, 191, 255, 0.25), 0 0 60px rgba(160, 32, 240, 0.1);
+  box-shadow: 0 0 20px rgba(255, 113, 0, 0.25), 0 0 60px rgba(2, 51, 65, 0.35);
 }
 
 .orbit-glow-strong {
-  box-shadow: 0 0 30px rgba(0, 191, 255, 0.35), 0 0 80px rgba(160, 32, 240, 0.15);
+  box-shadow: 0 0 30px rgba(255, 113, 0, 0.35), 0 0 80px rgba(2, 51, 65, 0.45);
 }
 
 /* Text gradient — Orbit Gradient */
 .text-gradient-orbit {
-  background: linear-gradient(135deg, #00BFFF 0%, #A020F0 100%);
+  background: linear-gradient(135deg, #FF7100 0%, #FF9238 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -223,7 +223,7 @@
 }
 
 .animate-data-stream {
-  background: linear-gradient(90deg, #00BFFF, #A020F0, #00BFFF);
+  background: linear-gradient(90deg, #FF7100, #FF9238, #FF7100);
   background-size: 200% 100%;
   animation: data-stream 3s ease-in-out infinite;
 }
@@ -239,13 +239,13 @@
 
 /* ─── Floating Navigation Pill ──────────────────────────────────────────────── */
 .orbit-nav-pill {
-  background: rgba(5, 5, 5, 0.75);
+  background: rgba(4, 6, 27, 0.85);
   backdrop-filter: blur(16px) saturate(1.2);
   -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  border: 1px solid rgba(0, 191, 255, 0.12);
+  border: 1px solid rgba(255, 113, 0, 0.16);
   border-radius: 28px;
   box-shadow:
     0 -4px 24px rgba(0, 0, 0, 0.4),
-    0 8px 32px rgba(0, 191, 255, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    0 8px 32px rgba(255, 113, 0, 0.08),
+    inset 0 1px 0 rgba(252, 245, 227, 0.04);
 }

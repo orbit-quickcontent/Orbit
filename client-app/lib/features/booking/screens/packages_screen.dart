@@ -148,10 +148,10 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: isAsap ? OrbitColors.secondary : const Color(0xFF222733),
+                          color: isAsap ? OrbitColors.secondary : OrbitColors.surfaceElevated,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.bolt_rounded, color: isAsap ? Colors.black : Colors.white70, size: 20),
+                        child: Icon(Icons.bolt_rounded, color: isAsap ? OrbitColors.textPrimary : OrbitColors.textSecondary, size: 20),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -224,10 +224,10 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: !isAsap ? OrbitColors.secondary : const Color(0xFF222733),
+                          color: !isAsap ? OrbitColors.secondary : OrbitColors.surfaceElevated,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(Icons.calendar_month_outlined, color: !isAsap ? Colors.black : Colors.white70, size: 20),
+                        child: Icon(Icons.calendar_month_outlined, color: !isAsap ? OrbitColors.textPrimary : OrbitColors.textSecondary, size: 20),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -465,9 +465,9 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF131720),
+                                      color: OrbitColors.surfaceElevated,
                                       borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: const Color(0xFF222733)),
+                                      border: Border.all(color: OrbitColors.borderSubtle),
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,

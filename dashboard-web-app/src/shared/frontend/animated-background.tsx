@@ -82,7 +82,7 @@ export default function AnimatedBackground() {
         size: 4 + (i * 3.4) % 17, // 4px to ~20px
         x: ((i * 13 + 7) % 95) + 2, // 2% to 97%
         y: ((i * 19 + 11) % 90) + 5, // 5% to 95%
-        color: i % 2 === 0 ? "#00BFFF" : "#A020F0",
+        color: i % 2 === 0 ? "#FF7100" : "#023341",
         opacity: 0.05 + (i % 3) * 0.04, // 5% to 13%
         duration: 15 + (i * 2) % 11, // 15s to 26s
         delay: (i * 1.7) % 8, // 0s to 8s
@@ -105,7 +105,7 @@ export default function AnimatedBackground() {
         size: cfg.size,
         x: cfg.x,
         y: cfg.y,
-        color: i % 2 === 0 ? "#00BFFF" : "#A020F0",
+        color: i % 2 === 0 ? "#FF7100" : "#023341",
         opacity: 0.06 + (i % 2) * 0.04, // 6% to 10%
         duration: 20 + i * 5, // 20s to 25s
         delay: i * 3, // 0s to 3s
@@ -202,7 +202,7 @@ export default function AnimatedBackground() {
             height: `${b.size}px`,
             left: `${b.x}%`,
             top: `${b.y}%`,
-            background: `radial-gradient(circle, rgba(0, 191, 255, ${b.opacity}) 0%, rgba(0, 191, 255, ${b.opacity * 0.5}) 20%, rgba(160, 32, 240, ${b.opacity * 0.4}) 40%, rgba(160, 32, 240, ${b.opacity * 0.15}) 65%, transparent 85%)`,
+            background: `radial-gradient(circle, rgba(255, 113, 0, ${b.opacity}) 0%, rgba(255, 113, 0, ${b.opacity * 0.5}) 20%, rgba(2, 51, 65, ${b.opacity * 0.7}) 45%, rgba(4, 6, 27, ${b.opacity * 0.3}) 70%, transparent 85%)`,
             willChange: "transform",
             animation: `orbit-bg-drift ${b.duration}s ease-in-out ${b.delay}s infinite`,
             ["--tx" as string]: `${b.translateX}px`,

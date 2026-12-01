@@ -106,16 +106,16 @@ async function sendOtpEmail(to: string, otp: string): Promise<{ success: boolean
   const subject = "Your Orbit Verification Code";
   const text = `Your Orbit verification code is: ${otp}. This code is valid for 5 minutes.`;
   const html = `
-    <div style="background-color: #0b0b0f; color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 40px; border-radius: 12px; max-width: 600px; margin: 0 auto; border: 1px solid #1f1f2e; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
+    <div style="background-color: #04061B; color: #FCF5E3; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; padding: 40px; border-radius: 12px; max-width: 600px; margin: 0 auto; border: 1px solid #023341; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
       <div style="margin-bottom: 24px;">
-        <h2 style="font-size: 28px; font-weight: 900; letter-spacing: -0.05em; color: #00f0ff; margin: 0;">ORBIT</h2>
+        <h2 style="font-size: 28px; font-weight: 900; letter-spacing: -0.05em; color: #FF7100; margin: 0;">ORBIT</h2>
       </div>
-      <h1 style="font-size: 24px; font-weight: 800; margin-bottom: 16px; color: #ffffff;">Verify Your Email</h1>
+      <h1 style="font-size: 24px; font-weight: 800; margin-bottom: 16px; color: #FCF5E3;">Verify Your Email</h1>
       <p style="font-size: 15px; color: #a1a1aa; line-height: 1.6; margin-bottom: 24px;">
         Use the verification code below to complete your registration on Orbit. This code is valid for 5 minutes.
       </p>
       <div style="background-color: rgba(0, 240, 255, 0.08); border: 1px solid rgba(0, 240, 255, 0.25); padding: 18px 30px; border-radius: 8px; display: inline-block; margin-bottom: 24px;">
-        <span style="font-size: 36px; font-weight: 900; letter-spacing: 0.1em; color: #00f0ff;">${otp}</span>
+        <span style="font-size: 36px; font-weight: 900; letter-spacing: 0.1em; color: #FF7100;">${otp}</span>
       </div>
       <p style="font-size: 12px; color: #52525b; line-height: 1.5; margin-top: 32px;">
         If you did not request this code, you can safely ignore this email.

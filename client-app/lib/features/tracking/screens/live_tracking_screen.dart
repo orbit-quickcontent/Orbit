@@ -140,7 +140,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                 await controller.addSymbol(SymbolOptions(
                   geometry: _clientLocation!,
                   iconImage: 'marker',
-                  iconColor: '#EDB1FF',
+                  iconColor: '#FF7100',
                 ));
               }
             },

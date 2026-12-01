@@ -35,7 +35,7 @@ const List<SampleReelItem> defaultSampleReels = [
     views: '18.4K',
     rating: 4.9,
     creatorName: 'Arjun K. (Pro Creator)',
-    gradient: [Color(0xFF2E0854), Color(0xFF1E1035), Color(0xFF120E1E)],
+    gradient: [Color(0xFF023341), Color(0xFF041C2A), Color(0xFF04061B)],
     categoryIcon: Icons.checkroom_rounded,
   ),
   SampleReelItem(
@@ -46,7 +46,7 @@ const List<SampleReelItem> defaultSampleReels = [
     views: '24.1K',
     rating: 5.0,
     creatorName: 'Neha S. (Food Cinematographer)',
-    gradient: [Color(0xFF4A1E00), Color(0xFF2B1405), Color(0xFF140D07)],
+    gradient: [Color(0xFF4A2200), Color(0xFF281202), Color(0xFF04061B)],
     categoryIcon: Icons.restaurant_rounded,
   ),
   SampleReelItem(
@@ -57,7 +57,7 @@ const List<SampleReelItem> defaultSampleReels = [
     views: '31.2K',
     rating: 4.9,
     creatorName: 'Vikram R. (Action Filmmaker)',
-    gradient: [Color(0xFF0F382E), Color(0xFF0B211C), Color(0xFF071411)],
+    gradient: [Color(0xFF023341), Color(0xFF031F29), Color(0xFF04061B)],
     categoryIcon: Icons.fitness_center_rounded,
   ),
   SampleReelItem(
@@ -68,7 +68,7 @@ const List<SampleReelItem> defaultSampleReels = [
     views: '15.8K',
     rating: 4.8,
     creatorName: 'Rohan D. (Drone & Arch)',
-    gradient: [Color(0xFF1C2B47), Color(0xFF10192A), Color(0xFF0A0F1A)],
+    gradient: [Color(0xFF064457), Color(0xFF022633), Color(0xFF04061B)],
     categoryIcon: Icons.apartment_rounded,
   ),
   SampleReelItem(
@@ -79,7 +79,7 @@ const List<SampleReelItem> defaultSampleReels = [
     views: '42.0K',
     rating: 5.0,
     creatorName: 'Priya M. (Product Specialist)',
-    gradient: [Color(0xFF38153A), Color(0xFF210E23), Color(0xFF0E070F)],
+    gradient: [Color(0xFF331802), Color(0xFF190C06), Color(0xFF04061B)],
     categoryIcon: Icons.devices_rounded,
   ),
 ];
@@ -273,10 +273,10 @@ class _OrbitReelShowcaseCarouselState extends State<OrbitReelShowcaseCarousel> {
                   Navigator.pop(ctx);
                   widget.onBookNow?.call();
                 },
-                icon: const Icon(Icons.bolt_rounded, color: Colors.black),
+                icon: const Icon(Icons.bolt_rounded, color: OrbitColors.textPrimary),
                 label: const Text(
                   'BOOK A SHOOT IN THIS STYLE',
-                  style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5, color: Colors.black),
+                  style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5, color: OrbitColors.textPrimary),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: OrbitColors.secondary,

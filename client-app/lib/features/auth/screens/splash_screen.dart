@@ -39,7 +39,7 @@ class _SplashScreenState extends State<SplashScreen> {
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF0E0E0E), Color(0xFF131313), Color(0xFF0A0A0A)],
+            colors: [Color(0xFF000000), Color(0xFF04061B), Color(0xFF000000)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),

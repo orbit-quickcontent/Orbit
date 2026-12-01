@@ -250,16 +250,16 @@ export default function AdminDashboard() {
   const userChart = getUserChartPoints();
 
   return (
-    <div className={`min-h-screen flex ${darkMode ? "bg-[#0b0c10] text-gray-200" : "bg-gray-50 text-gray-800"}`}>
+    <div className={`min-h-screen flex ${darkMode ? "bg-[#000000] text-[#FCF5E3]" : "bg-gray-50 text-gray-800"}`}>
       {/* ─── SIDEBAR ──────────────────────────────────────────────────────── */}
-      <aside className={`w-64 border-r ${darkMode ? "bg-[#111217] border-gray-800" : "bg-white border-gray-200"} flex flex-col hidden md:flex shrink-0`}>
+      <aside className={`w-64 border-r ${darkMode ? "bg-[#04061B] border-[#0B2A38]" : "bg-white border-gray-200"} flex flex-col hidden md:flex shrink-0`}>
         {/* Sidebar Header */}
         <div className="h-16 flex items-center gap-3 px-6 border-b border-inherit">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orbit-cyan to-orbit-purple flex items-center justify-center text-white font-black text-sm">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orbit-cyan to-orbit-purple flex items-center justify-center text-[#FCF5E3] font-black text-sm">
             O
           </div>
           <div>
-            <span className="font-extrabold text-sm uppercase tracking-wider text-white">Orbit Admin</span>
+            <span className="font-extrabold text-sm uppercase tracking-wider text-[#FCF5E3]">Orbit Admin</span>
             <p className="text-[9px] text-muted-foreground/60 leading-none">v1.0.4 - Premium</p>
           </div>
         </div>
@@ -287,7 +287,7 @@ export default function AdminDashboard() {
                 className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
                   isActive
                     ? "bg-gradient-to-r from-orbit-cyan/15 to-orbit-purple/10 text-orbit-cyan border-l-4 border-orbit-cyan"
-                    : "text-muted-foreground hover:bg-white/5 hover:text-white"
+                    : "text-muted-foreground hover:bg-white/5 hover:text-[#FCF5E3]"
                 }`}
               >
                 <Icon className={`w-4 h-4 ${isActive ? "text-orbit-cyan" : "text-gray-400"}`} />
@@ -309,12 +309,12 @@ export default function AdminDashboard() {
       {/* ─── MAIN CONTENT AREA ────────────────────────────────────────────── */}
       <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
         {/* TOPBAR */}
-        <header className={`h-16 border-b ${darkMode ? "bg-[#111217] border-gray-800" : "bg-white border-gray-200"} flex items-center justify-between px-6 z-20`}>
+        <header className={`h-16 border-b ${darkMode ? "bg-[#04061B] border-[#0B2A38]" : "bg-white border-gray-200"} flex items-center justify-between px-6 z-20`}>
           {/* Left: Organization Switcher */}
           <div className="relative">
             <button
               onClick={() => setOrgDropdownOpen(!orgDropdownOpen)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-white/5 text-sm font-bold text-white transition-colors"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-white/5 text-sm font-bold text-[#FCF5E3] transition-colors"
             >
               <Building2 className="w-4 h-4 text-orbit-cyan" />
               {selectedOrg}
@@ -325,7 +325,7 @@ export default function AdminDashboard() {
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setOrgDropdownOpen(false)} />
                 <div className={`absolute left-0 mt-2 w-56 rounded-xl border p-2 shadow-2xl z-40 ${
-                  darkMode ? "bg-[#16171d] border-gray-800 text-white" : "bg-white border-gray-200 text-gray-800"
+                  darkMode ? "bg-[#023341] border-[#0B2A38] text-[#FCF5E3]" : "bg-white border-gray-200 text-gray-800"
                 }`}>
                   {["Orbit India Corp", "Orbit Global Inc", "Acme Production LLC"].map((org) => (
                     <button
@@ -352,7 +352,7 @@ export default function AdminDashboard() {
               <input
                 placeholder="Global search..."
                 className={`pl-9 pr-4 py-1.5 w-60 rounded-full text-xs font-semibold border focus:outline-none ${
-                  darkMode ? "bg-[#16171d] border-gray-800 text-white placeholder:text-gray-600 focus:border-orbit-cyan" : "bg-gray-100 border-gray-200 placeholder:text-gray-400"
+                  darkMode ? "bg-[#023341] border-[#0B2A38] text-[#FCF5E3] placeholder:text-gray-600 focus:border-orbit-cyan" : "bg-gray-100 border-gray-200 placeholder:text-gray-400"
                 }`}
               />
             </div>
@@ -377,7 +377,7 @@ export default function AdminDashboard() {
                 onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
                 className="flex items-center gap-2"
               >
-                <div className="w-8 h-8 rounded-full bg-gradient-to-r from-orbit-cyan to-orbit-purple flex items-center justify-center text-white font-extrabold text-xs shadow-lg">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-r from-orbit-cyan to-orbit-purple flex items-center justify-center text-[#FCF5E3] font-extrabold text-xs shadow-lg">
                   AD
                 </div>
               </button>
@@ -386,10 +386,10 @@ export default function AdminDashboard() {
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setProfileDropdownOpen(false)} />
                   <div className={`absolute right-0 mt-2 w-48 rounded-xl border p-2 shadow-2xl z-40 ${
-                    darkMode ? "bg-[#16171d] border-gray-800 text-white" : "bg-white border-gray-200 text-gray-800"
+                    darkMode ? "bg-[#023341] border-[#0B2A38] text-[#FCF5E3]" : "bg-white border-gray-200 text-gray-800"
                   }`}>
-                    <div className="px-3 py-2 border-b border-gray-800/50 mb-1.5">
-                      <p className="text-xs font-bold text-white leading-none">Admin User</p>
+                    <div className="px-3 py-2 border-b border-[#0B2A38]/50 mb-1.5">
+                      <p className="text-xs font-bold text-[#FCF5E3] leading-none">Admin User</p>
                       <p className="text-[10px] text-muted-foreground/60 mt-1">admin@orbitlogic.io</p>
                     </div>
                     <button className="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-white/5 flex items-center gap-2">
@@ -421,14 +421,14 @@ export default function AdminDashboard() {
                   {/* Top Stats Banner */}
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
-                      <h2 className="text-2xl sm:text-3xl font-black text-white font-space">
+                      <h2 className="text-2xl sm:text-3xl font-black text-[#FCF5E3] font-space">
                         Operations Command Center
                       </h2>
                       <p className="text-xs text-muted-foreground mt-1">
                         Monitoring multi-tenant SaaS activity metrics, revenue, and resources allocation
                       </p>
                     </div>
-                    <Button onClick={fetchLogsAndData} disabled={loading} variant="outline" className="border-gray-800 text-gray-300 hover:bg-gray-900">
+                    <Button onClick={fetchLogsAndData} disabled={loading} variant="outline" className="border-[#0B2A38] text-gray-300 hover:bg-gray-900">
                       <RefreshCw className={`w-4 h-4 mr-2 ${loading ? "animate-spin" : ""}`} />
                       Sync
                     </Button>
@@ -444,7 +444,7 @@ export default function AdminDashboard() {
                     ].map((stat, i) => {
                       const Icon = stat.icon;
                       return (
-                        <Card key={i} className="bg-[#111217] border-gray-800/80 text-white relative overflow-hidden glassmorphism shadow-xl">
+                        <Card key={i} className="bg-[#04061B] border-[#0B2A38]/80 text-[#FCF5E3] relative overflow-hidden glassmorphism shadow-xl">
                           <CardHeader className="pb-2">
                             <CardDescription className="text-gray-400 text-xs uppercase tracking-wider font-bold">{stat.title}</CardDescription>
                             <CardTitle className="text-2xl sm:text-3xl font-black font-space">{stat.val}</CardTitle>
@@ -474,8 +474,8 @@ export default function AdminDashboard() {
 
                   {/* Main Directories & Analytics grid */}
                   <div className="grid lg:grid-cols-3 gap-6">
-                    <Card className="lg:col-span-2 bg-[#111217] border-gray-800 text-white shadow-xl">
-                      <CardHeader className="border-b border-gray-800 flex flex-row items-center justify-between">
+                    <Card className="lg:col-span-2 bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
+                      <CardHeader className="border-b border-[#0B2A38] flex flex-row items-center justify-between">
                         <div>
                           <CardTitle>Active Videographers (Partners)</CardTitle>
                           <CardDescription className="text-gray-400 text-xs">Verify credentials and review ratings</CardDescription>
@@ -493,7 +493,7 @@ export default function AdminDashboard() {
                               placeholder="Filter list..."
                               value={searchQuery}
                               onChange={(e) => setSearchQuery(e.target.value)}
-                              className="pl-8 h-8 text-xs bg-[#16171d] border-gray-800 text-white focus-visible:ring-orbit-cyan"
+                              className="pl-8 h-8 text-xs bg-[#023341] border-[#0B2A38] text-[#FCF5E3] focus-visible:ring-orbit-cyan"
                             />
                           </div>
                         </div>
@@ -501,7 +501,7 @@ export default function AdminDashboard() {
                       <CardContent className="p-0">
                         <div className="overflow-x-auto">
                           <table className="w-full text-left text-xs text-gray-300">
-                            <thead className="bg-[#16171d] uppercase text-gray-400 border-b border-gray-800 font-bold">
+                            <thead className="bg-[#023341] uppercase text-gray-400 border-b border-[#0B2A38] font-bold">
                               <tr>
                                 <th className="px-6 py-3.5">Partner / Contact</th>
                                 <th className="px-6 py-3.5">Device Info</th>
@@ -514,7 +514,7 @@ export default function AdminDashboard() {
                               {partners.filter(p => p.name?.toLowerCase().includes(searchQuery.toLowerCase()) || p.email?.toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 5).map((partner) => (
                                 <tr key={partner.id} className="hover:bg-white/5 transition-colors">
                                   <td className="px-6 py-3.5">
-                                    <div className="font-bold text-white text-sm">{partner.name}</div>
+                                    <div className="font-bold text-[#FCF5E3] text-sm">{partner.name}</div>
                                     <div className="text-gray-500">{partner.email}</div>
                                   </td>
                                   <td className="px-6 py-3.5 text-gray-400">{partner.deviceInfo || "N/A"}</td>
@@ -546,8 +546,8 @@ export default function AdminDashboard() {
                     </Card>
 
                     {/* Right side activity feed */}
-                    <Card className="bg-[#111217] border-gray-800 text-white shadow-xl flex flex-col">
-                      <CardHeader className="border-b border-gray-800">
+                    <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl flex flex-col">
+                      <CardHeader className="border-b border-[#0B2A38]">
                         <CardTitle className="flex items-center gap-2">
                           <Activity className="w-4.5 h-4.5 text-orbit-cyan" />
                           Audit Activity Log
@@ -559,7 +559,7 @@ export default function AdminDashboard() {
                           <div key={log.id} className="flex gap-3 border-b border-gray-900 pb-3 last:border-0 last:pb-0">
                             <div className="w-2 h-2 rounded-full bg-orbit-cyan mt-1.5 shrink-0" />
                             <div className="min-w-0">
-                              <p className="text-xs text-white font-semibold truncate">{log.action}</p>
+                              <p className="text-xs text-[#FCF5E3] font-semibold truncate">{log.action}</p>
                               <p className="text-[10px] text-gray-500 truncate">{log.user?.email || "anonymous"} · {log.entity}</p>
                               <span className="text-[9px] text-gray-600 font-mono">{new Date(log.createdAt).toLocaleTimeString()}</span>
                             </div>
@@ -573,20 +573,20 @@ export default function AdminDashboard() {
 
               {/* 🟢 ORGANIZATIONS MODULE ───────────────────────── */}
               {activeModule === "organizations" && (
-                <Card className="bg-[#111217] border-gray-800 text-white shadow-xl">
-                  <CardHeader className="border-b border-gray-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
+                  <CardHeader className="border-b border-[#0B2A38] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
                       <CardTitle>SaaS Tenants & Organizations</CardTitle>
                       <CardDescription className="text-gray-400">Review registered company workspaces and active settings</CardDescription>
                     </div>
-                    <Button className="bg-gradient-to-r from-orbit-cyan to-orbit-purple text-white font-bold text-xs h-9">
+                    <Button className="bg-gradient-to-r from-orbit-cyan to-orbit-purple text-[#FCF5E3] font-bold text-xs h-9">
                       <Plus className="w-4 h-4 mr-1" /> New Organization
                     </Button>
                   </CardHeader>
                   <CardContent className="pt-6">
-                    <div className="overflow-x-auto rounded-lg border border-gray-800">
+                    <div className="overflow-x-auto rounded-lg border border-[#0B2A38]">
                       <table className="w-full text-left text-sm text-gray-300">
-                        <thead className="bg-[#16171d] text-xs uppercase text-gray-400 border-b border-gray-800">
+                        <thead className="bg-[#023341] text-xs uppercase text-gray-400 border-b border-[#0B2A38]">
                           <tr>
                             <th className="px-6 py-4">Workspace / Slug</th>
                             <th className="px-6 py-4">Status</th>
@@ -595,18 +595,18 @@ export default function AdminDashboard() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-900">
-                          <tr className="hover:bg-[#151515] transition-colors">
+                          <tr className="hover:bg-[#023341]/50 transition-colors">
                             <td className="px-6 py-4">
-                              <div className="font-bold text-white">Orbit India Corp</div>
+                              <div className="font-bold text-[#FCF5E3]">Orbit India Corp</div>
                               <div className="text-xs text-gray-500">slug: orbit-india</div>
                             </td>
                             <td className="px-6 py-4"><Badge className="bg-green-500/10 text-green-400 border border-green-500/20">Active</Badge></td>
                             <td className="px-6 py-4">04-Jul-2026</td>
                             <td className="px-6 py-4 text-xs font-mono text-gray-500">usr-demo</td>
                           </tr>
-                          <tr className="hover:bg-[#151515] transition-colors">
+                          <tr className="hover:bg-[#023341]/50 transition-colors">
                             <td className="px-6 py-4">
-                              <div className="font-bold text-white">Acme Production LLC</div>
+                              <div className="font-bold text-[#FCF5E3]">Acme Production LLC</div>
                               <div className="text-xs text-gray-500">slug: acme-prod</div>
                             </td>
                             <td className="px-6 py-4"><Badge className="bg-green-500/10 text-green-400 border border-green-500/20">Active</Badge></td>
@@ -622,15 +622,15 @@ export default function AdminDashboard() {
 
               {/* 🟢 USERS MODULE ───────────────────────────────── */}
               {activeModule === "users" && (
-                <Card className="bg-[#111217] border-gray-800 text-white shadow-xl">
-                  <CardHeader className="border-b border-gray-800">
+                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
+                  <CardHeader className="border-b border-[#0B2A38]">
                     <CardTitle>SaaS Users Directory</CardTitle>
                     <CardDescription className="text-gray-400">Manage client accounts, employees, and custom roles</CardDescription>
                   </CardHeader>
                   <CardContent className="pt-6">
-                    <div className="overflow-x-auto rounded-lg border border-gray-800">
+                    <div className="overflow-x-auto rounded-lg border border-[#0B2A38]">
                       <table className="w-full text-left text-sm text-gray-300">
-                        <thead className="bg-[#16171d] text-xs uppercase text-gray-400 border-b border-gray-800">
+                        <thead className="bg-[#023341] text-xs uppercase text-gray-400 border-b border-[#0B2A38]">
                           <tr>
                             <th className="px-6 py-4">User</th>
                             <th className="px-6 py-4">Registration</th>
@@ -639,9 +639,9 @@ export default function AdminDashboard() {
                         </thead>
                         <tbody className="divide-y divide-gray-900">
                           {clients.map(c => (
-                            <tr key={c.id} className="hover:bg-[#151515] transition-colors">
+                            <tr key={c.id} className="hover:bg-[#023341]/50 transition-colors">
                               <td className="px-6 py-4">
-                                <div className="font-semibold text-white">{c.name}</div>
+                                <div className="font-semibold text-[#FCF5E3]">{c.name}</div>
                                 <div className="text-xs text-gray-500">{c.email}</div>
                               </td>
                               <td className="px-6 py-4 text-xs text-gray-400">{new Date(c.createdAt).toLocaleDateString()}</td>
@@ -657,15 +657,15 @@ export default function AdminDashboard() {
 
               {/* 🟢 PROJECTS MODULE ────────────────────────────── */}
               {activeModule === "projects" && (
-                <Card className="bg-[#111217] border-gray-800 text-white shadow-xl">
-                  <CardHeader className="border-b border-gray-800">
+                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
+                  <CardHeader className="border-b border-[#0B2A38]">
                     <CardTitle>Active Client Projects</CardTitle>
                     <CardDescription className="text-gray-400">Review status, owners, and deliverables</CardDescription>
                   </CardHeader>
                   <CardContent className="pt-6">
-                    <div className="overflow-x-auto rounded-lg border border-gray-800">
+                    <div className="overflow-x-auto rounded-lg border border-[#0B2A38]">
                       <table className="w-full text-left text-sm text-gray-300">
-                        <thead className="bg-[#16171d] text-xs uppercase text-gray-400 border-b border-gray-800">
+                        <thead className="bg-[#023341] text-xs uppercase text-gray-400 border-b border-[#0B2A38]">
                           <tr>
                             <th className="px-6 py-4">Project Name</th>
                             <th className="px-6 py-4">Tenant Org ID</th>
@@ -682,9 +682,9 @@ export default function AdminDashboard() {
                             </tr>
                           ) : (
                             bookings.map((b) => (
-                              <tr key={b.id} className="hover:bg-[#151515] transition-colors">
+                              <tr key={b.id} className="hover:bg-[#023341]/50 transition-colors">
                                 <td className="px-6 py-4">
-                                  <div className="font-bold text-white">{b.packageName} Cinematic Reel</div>
+                                  <div className="font-bold text-[#FCF5E3]">{b.packageName} Cinematic Reel</div>
                                   <div className="text-xs text-gray-500">ID: {b.id}</div>
                                 </td>
                                 <td className="px-6 py-4 text-xs font-mono text-gray-500">{b.clientName}</td>
@@ -712,15 +712,15 @@ export default function AdminDashboard() {
 
               {/* 🟢 PAYMENTS MODULE ────────────────────────────── */}
               {activeModule === "payments" && (
-                <Card className="bg-[#111217] border-gray-800 text-white shadow-xl">
-                  <CardHeader className="border-b border-gray-800">
+                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
+                  <CardHeader className="border-b border-[#0B2A38]">
                     <CardTitle>SaaS Billing & Invoices</CardTitle>
                     <CardDescription className="text-gray-400">Track client subscription payments and payouts</CardDescription>
                   </CardHeader>
                   <CardContent className="pt-6">
-                    <div className="overflow-x-auto rounded-lg border border-gray-800">
+                    <div className="overflow-x-auto rounded-lg border border-[#0B2A38]">
                       <table className="w-full text-left text-sm text-gray-300">
-                        <thead className="bg-[#16171d] text-xs uppercase text-gray-400 border-b border-gray-800">
+                        <thead className="bg-[#023341] text-xs uppercase text-gray-400 border-b border-[#0B2A38]">
                           <tr>
                             <th className="px-6 py-4">Transaction ID</th>
                             <th className="px-6 py-4">Amount</th>
@@ -737,7 +737,7 @@ export default function AdminDashboard() {
                             </tr>
                           ) : (
                             bookings.map((b) => (
-                              <tr key={b.id} className="hover:bg-[#151515] transition-colors">
+                              <tr key={b.id} className="hover:bg-[#023341]/50 transition-colors">
                                 <td className="px-6 py-4 text-xs font-mono text-gray-500">TXN-{b.id}</td>
                                 <td className="px-6 py-4 text-green-400 font-bold">₹{b.packagePrice.toLocaleString()}</td>
                                 <td className="px-6 py-4 text-xs">Stripe Gateway (UPI)</td>
@@ -759,7 +759,7 @@ export default function AdminDashboard() {
               {/* 🟢 ANALYTICS MODULE ───────────────────────────── */}
               {activeModule === "analytics" && (
                 <div className="grid lg:grid-cols-2 gap-6">
-                  <Card className="bg-[#111217] border-gray-800 text-white shadow-xl">
+                  <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
                     <CardHeader>
                       <CardTitle>Live Revenue Stream Graph</CardTitle>
                       <CardDescription className="text-xs text-gray-400">Total monthly revenue trend analytics</CardDescription>
@@ -767,7 +767,7 @@ export default function AdminDashboard() {
                     <CardContent className="flex items-center justify-center p-6 h-64">
                       <div className="w-full h-full relative">
                         {/* Grid background */}
-                        <div className="absolute inset-0 grid grid-rows-4 grid-cols-6 border-b border-l border-gray-800/60">
+                        <div className="absolute inset-0 grid grid-rows-4 grid-cols-6 border-b border-l border-[#0B2A38]/60">
                           {Array.from({ length: 24 }).map((_, i) => (
                             <div key={i} className="border-t border-r border-gray-900/40" />
                           ))}
@@ -789,7 +789,7 @@ export default function AdminDashboard() {
                     </CardContent>
                   </Card>
 
-                  <Card className="bg-[#111217] border-gray-800 text-white shadow-xl">
+                  <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
                     <CardHeader>
                       <CardTitle>Active User Growth Trends</CardTitle>
                       <CardDescription className="text-xs text-gray-400">Total active creator profiles over time</CardDescription>
@@ -797,7 +797,7 @@ export default function AdminDashboard() {
                     <CardContent className="flex items-center justify-center p-6 h-64">
                       <div className="w-full h-full relative">
                         {/* Grid background */}
-                        <div className="absolute inset-0 grid grid-rows-4 grid-cols-6 border-b border-l border-gray-800/60">
+                        <div className="absolute inset-0 grid grid-rows-4 grid-cols-6 border-b border-l border-[#0B2A38]/60">
                           {Array.from({ length: 24 }).map((_, i) => (
                             <div key={i} className="border-t border-r border-gray-900/40" />
                           ))}
@@ -823,8 +823,8 @@ export default function AdminDashboard() {
 
               {/* 🟢 SETTINGS MODULE ────────────────────────────── */}
               {activeModule === "settings" && (
-                <Card className="bg-[#111217] border-gray-800 text-white shadow-xl">
-                  <CardHeader className="border-b border-gray-800">
+                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
+                  <CardHeader className="border-b border-[#0B2A38]">
                     <CardTitle>SaaS System Configurations</CardTitle>
                     <CardDescription className="text-gray-400 font-bold">Configure security overrides, pricing, and system variables</CardDescription>
                   </CardHeader>
@@ -862,8 +862,8 @@ export default function AdminDashboard() {
 
               {/* 🟢 AUDIT LOGS MODULE ──────────────────────────── */}
               {activeModule === "logs" && (
-                <Card className="bg-[#111217] border-gray-800 text-white shadow-xl">
-                  <CardHeader className="border-b border-gray-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
+                  <CardHeader className="border-b border-[#0B2A38] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
                       <CardTitle>Operation Audit Logs</CardTitle>
                       <CardDescription className="text-gray-400">Complete historical operations logs of all data write events</CardDescription>
@@ -874,14 +874,14 @@ export default function AdminDashboard() {
                         placeholder="Search logs action..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-9 bg-[#16171d] border-gray-800 text-white placeholder:text-gray-600 focus-visible:ring-orbit-cyan"
+                        className="pl-9 bg-[#023341] border-[#0B2A38] text-[#FCF5E3] placeholder:text-gray-600 focus-visible:ring-orbit-cyan"
                       />
                     </div>
                   </CardHeader>
                   <CardContent className="pt-6">
-                    <div className="overflow-x-auto rounded-lg border border-gray-800">
+                    <div className="overflow-x-auto rounded-lg border border-[#0B2A38]">
                       <table className="w-full text-left text-sm text-gray-300">
-                        <thead className="bg-[#16171d] text-xs uppercase text-gray-400 border-b border-gray-800">
+                        <thead className="bg-[#023341] text-xs uppercase text-gray-400 border-b border-[#0B2A38]">
                           <tr>
                             <th className="px-6 py-4">Timestamp</th>
                             <th className="px-6 py-4">User</th>
@@ -892,15 +892,15 @@ export default function AdminDashboard() {
                         </thead>
                         <tbody className="divide-y divide-gray-900">
                           {logs.filter(l => l.action?.toLowerCase().includes(searchQuery.toLowerCase())).map((log) => (
-                            <tr key={log.id} className="hover:bg-[#151515] transition-colors">
+                            <tr key={log.id} className="hover:bg-[#023341]/50 transition-colors">
                               <td className="px-6 py-4 text-gray-500 font-mono text-xs">
                                 {new Date(log.createdAt).toLocaleString()}
                               </td>
-                              <td className="px-6 py-4 font-semibold text-white">
+                              <td className="px-6 py-4 font-semibold text-[#FCF5E3]">
                                 {log.user?.email || "anonymous"}
                               </td>
                               <td className="px-6 py-4">
-                                <Badge className="bg-[#242424] text-gray-300 border border-gray-800">{log.action}</Badge>
+                                <Badge className="bg-[#023341] text-gray-300 border border-[#0B2A38]">{log.action}</Badge>
                               </td>
                               <td className="px-6 py-4 text-xs font-mono text-gray-400">
                                 {log.entity} ({log.entityId || "N/A"})
@@ -919,8 +919,8 @@ export default function AdminDashboard() {
 
               {/* 🟢 PARTNER CODES MODULE ──────────────────────────── */}
               {activeModule === "partner-codes" && (
-                <Card className="bg-[#111217] border-gray-800 text-white shadow-xl">
-                  <CardHeader className="border-b border-gray-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
+                  <CardHeader className="border-b border-[#0B2A38] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
                       <CardTitle>Partner Codes Management</CardTitle>
                       <CardDescription className="text-gray-400">Manage 2-tier verification codes for partner onboarding</CardDescription>
@@ -930,9 +930,9 @@ export default function AdminDashboard() {
                     </Button>
                   </CardHeader>
                   <CardContent className="pt-6">
-                    <div className="overflow-x-auto rounded-lg border border-gray-800">
+                    <div className="overflow-x-auto rounded-lg border border-[#0B2A38]">
                       <table className="w-full text-left text-sm text-gray-300">
-                        <thead className="bg-[#16171d] text-xs uppercase text-gray-400 border-b border-gray-800">
+                        <thead className="bg-[#023341] text-xs uppercase text-gray-400 border-b border-[#0B2A38]">
                           <tr>
                             <th className="px-6 py-4">Security Code</th>
                             <th className="px-6 py-4">Target Email</th>
@@ -950,8 +950,8 @@ export default function AdminDashboard() {
                             </tr>
                           ) : (
                             partnerCodes.map((code) => (
-                              <tr key={code.id} className="hover:bg-[#151515] transition-colors">
-                                <td className="px-6 py-4 font-mono font-bold text-white tracking-widest">
+                              <tr key={code.id} className="hover:bg-[#023341]/50 transition-colors">
+                                <td className="px-6 py-4 font-mono font-bold text-[#FCF5E3] tracking-widest">
                                   {code.code}
                                 </td>
                                 <td className="px-6 py-4 text-xs font-semibold">
@@ -1010,11 +1010,11 @@ export default function AdminDashboard() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-[#111217] border border-gray-800 rounded-xl shadow-2xl w-full max-w-md overflow-hidden"
+              className="bg-[#04061B] border border-[#0B2A38] rounded-xl shadow-2xl w-full max-w-md overflow-hidden"
             >
-              <div className="px-6 py-4 border-b border-gray-800 flex justify-between items-center">
-                <h3 className="text-lg font-bold text-white">Enroll New Partner</h3>
-                <button onClick={() => setIsGenerateModalOpen(false)} className="text-gray-400 hover:text-white">
+              <div className="px-6 py-4 border-b border-[#0B2A38] flex justify-between items-center">
+                <h3 className="text-lg font-bold text-[#FCF5E3]">Enroll New Partner</h3>
+                <button onClick={() => setIsGenerateModalOpen(false)} className="text-gray-400 hover:text-[#FCF5E3]">
                   ✕
                 </button>
               </div>
@@ -1027,7 +1027,7 @@ export default function AdminDashboard() {
                     placeholder="partner@example.com"
                     value={generateForm.partnerEmail}
                     onChange={(e) => setGenerateForm({...generateForm, partnerEmail: e.target.value})}
-                    className="bg-[#16171d] border-gray-800 text-white focus-visible:ring-orbit-cyan"
+                    className="bg-[#023341] border-[#0B2A38] text-[#FCF5E3] focus-visible:ring-orbit-cyan"
                   />
                 </div>
                 <div>
@@ -1038,7 +1038,7 @@ export default function AdminDashboard() {
                     placeholder="John Doe"
                     value={generateForm.trainerName}
                     onChange={(e) => setGenerateForm({...generateForm, trainerName: e.target.value})}
-                    className="bg-[#16171d] border-gray-800 text-white focus-visible:ring-orbit-cyan"
+                    className="bg-[#023341] border-[#0B2A38] text-[#FCF5E3] focus-visible:ring-orbit-cyan"
                   />
                 </div>
                 <div>
@@ -1048,12 +1048,12 @@ export default function AdminDashboard() {
                     required
                     value={generateForm.trainingDate}
                     onChange={(e) => setGenerateForm({...generateForm, trainingDate: e.target.value})}
-                    className="bg-[#16171d] border-gray-800 text-white focus-visible:ring-orbit-cyan [color-scheme:dark]"
+                    className="bg-[#023341] border-[#0B2A38] text-[#FCF5E3] focus-visible:ring-orbit-cyan [color-scheme:dark]"
                   />
                 </div>
                 
                 <div className="pt-4 flex justify-end gap-3">
-                  <Button type="button" variant="ghost" onClick={() => setIsGenerateModalOpen(false)} className="text-gray-400 hover:text-white hover:bg-white/5">
+                  <Button type="button" variant="ghost" onClick={() => setIsGenerateModalOpen(false)} className="text-gray-400 hover:text-[#FCF5E3] hover:bg-white/5">
                     Cancel
                   </Button>
                   <Button type="submit" disabled={isGenerating} className="bg-orbit-cyan text-black hover:bg-orbit-cyan/90 font-bold">
