@@ -197,7 +197,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
       builder: (ctx) => Container(
         margin: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF15181D),
+          color: const Color(0xFF04061B),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: const Color(0xFF22D55E), width: 1.5),
           boxShadow: [
@@ -246,24 +246,24 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1C2027),
+                  color: const Color(0xFF023341),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF252B33)),
+                  border: Border.all(color: const Color(0xFF0B2A38)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     Column(
                       children: [
-                        const Text('GUARANTEED PAYOUT', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10, fontWeight: FontWeight.w700)),
+                        const Text('GUARANTEED PAYOUT', style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 10, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 2),
                         Text('₹$earning', style: const TextStyle(color: Color(0xFF22C55E), fontSize: 18, fontWeight: FontWeight.w900)),
                       ],
                     ),
-                    Container(width: 1, height: 26, color: const Color(0xFF252B33)),
+                    Container(width: 1, height: 26, color: const Color(0xFF0B2A38)),
                     Column(
                       children: [
-                        const Text('ARRIVAL ETA', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10, fontWeight: FontWeight.w700)),
+                        const Text('ARRIVAL ETA', style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 10, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 2),
                         Text('~$etaMinutes mins', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
                       ],
@@ -274,12 +274,12 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Icon(Icons.location_on_outlined, color: Color(0xFF38BDF8), size: 16),
+                  const Icon(Icons.location_on_outlined, color: Color(0xFFFF7100), size: 16),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       clientArea,
-                      style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12.5),
+                      style: const TextStyle(color: Color(0xFFFCF5E3), fontSize: 12.5),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -396,7 +396,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
             Expanded(child: Text(snackText)),
           ],
         ),
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: const Color(0xFF023341),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ),
@@ -408,7 +408,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     HapticFeedback.mediumImpact();
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF15181D),
+      backgroundColor: const Color(0xFF04061B),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -424,7 +424,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
             const SizedBox(height: 18),
             const Row(
               children: [
-                Icon(Icons.shield_rounded, color: Color(0xFF38BDF8), size: 24),
+                Icon(Icons.shield_rounded, color: Color(0xFFFF7100), size: 24),
                 SizedBox(width: 10),
                 Text('Partner Safety & Emergency Desk', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
               ],
@@ -464,11 +464,11 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
               height: 48,
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFF38BDF8)),
+                  side: const BorderSide(color: Color(0xFFFF7100)),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
-                icon: const Icon(Icons.phone_in_talk_rounded, color: Color(0xFF38BDF8), size: 20),
-                label: const Text('Call Partner Support Desk (+91 1800-ORBIT)', style: TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold)),
+                icon: const Icon(Icons.phone_in_talk_rounded, color: Color(0xFFFF7100), size: 20),
+                label: const Text('Call Partner Support Desk (+91 1800-ORBIT)', style: TextStyle(color: Color(0xFFFF7100), fontWeight: FontWeight.bold)),
                 onPressed: () {
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -489,7 +489,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF15181D),
+      backgroundColor: const Color(0xFF04061B),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => DraggableScrollableSheet(
         initialChildSize: 0.65,
@@ -513,7 +513,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                     children: [
                       const Text('NEARBY CLIENT SHOOTS', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 0.4)),
                       const SizedBox(height: 2),
-                      Text('${_nearbyJobs.length} real-time client opportunities near you', style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+                      Text('${_nearbyJobs.length} real-time client opportunities near you', style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 12)),
                     ],
                   ),
                   Container(
@@ -559,10 +559,10 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C2027),
+        color: const Color(0xFF023341),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isLive ? const Color(0xFF22C55E) : const Color(0xFF252B33),
+          color: isLive ? const Color(0xFF22C55E) : const Color(0xFF0B2A38),
           width: isLive ? 1.5 : 1.2,
         ),
         boxShadow: [
@@ -585,14 +585,14 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: (isLive ? const Color(0xFF22C55E) : const Color(0xFF38BDF8)).withValues(alpha: 0.15),
+                      color: (isLive ? const Color(0xFF22C55E) : const Color(0xFFFF7100)).withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: isLive ? const Color(0xFF22C55E) : const Color(0xFF38BDF8)),
+                      border: Border.all(color: isLive ? const Color(0xFF22C55E) : const Color(0xFFFF7100)),
                     ),
                     child: Text(
                       job['category'] as String,
                       style: TextStyle(
-                        color: isLive ? const Color(0xFF22C55E) : const Color(0xFF38BDF8),
+                        color: isLive ? const Color(0xFF22C55E) : const Color(0xFFFF7100),
                         fontSize: 9.5,
                         fontWeight: FontWeight.w800,
                       ),
@@ -613,7 +613,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
               ),
               Row(
                 children: [
-                  const Text('Payout: ', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+                  const Text('Payout: ', style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 12)),
                   Text(
                     '₹${job['payout']}',
                     style: const TextStyle(color: Color(0xFF22C55E), fontSize: 18, fontWeight: FontWeight.w900),
@@ -627,22 +627,22 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
           // Client Name & Shoot Type
           Text(job['clientName'] as String, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
           const SizedBox(height: 2),
-          Text(job['shootType'] as String, style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12.5, fontWeight: FontWeight.w500)),
+          Text(job['shootType'] as String, style: const TextStyle(color: Color(0xFFFCF5E3), fontSize: 12.5, fontWeight: FontWeight.w500)),
           const SizedBox(height: 8),
 
           // Distance, Time & Location
           Row(
             children: [
-              const Icon(Icons.navigation_rounded, color: Color(0xFF38BDF8), size: 14),
+              const Icon(Icons.navigation_rounded, color: Color(0xFFFF7100), size: 14),
               const SizedBox(width: 4),
-              Text('${job['distanceKm']} km (${job['etaMin']} min arrival)', style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12, fontWeight: FontWeight.w600)),
+              Text('${job['distanceKm']} km (${job['etaMin']} min arrival)', style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 12, fontWeight: FontWeight.w600)),
               const SizedBox(width: 8),
               const Text('•', style: TextStyle(color: Colors.white24)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   job['address'] as String,
-                  style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                  style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 11.5),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -657,7 +657,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
             height: 44,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: isLive ? const Color(0xFF22C55E) : const Color(0xFF38BDF8),
+                backgroundColor: isLive ? const Color(0xFF22C55E) : const Color(0xFFFF7100),
                 foregroundColor: Colors.black,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 elevation: 0,
@@ -707,7 +707,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     final partnerName = auth.name?.isNotEmpty == true ? auth.name! : 'Utkarsh P';
 
     return Drawer(
-      backgroundColor: const Color(0xFF11141A),
+      backgroundColor: const Color(0xFF04061B),
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -724,12 +724,12 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                         width: 54,
                         height: 54,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1E293B),
+                          color: const Color(0xFF023341),
                           shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFF38BDF8), width: 2),
+                          border: Border.all(color: const Color(0xFFFF7100), width: 2),
                         ),
                         child: const Center(
-                          child: Text('UP', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 20, fontWeight: FontWeight.bold)),
+                          child: Text('UP', style: TextStyle(color: Color(0xFFFF7100), fontSize: 20, fontWeight: FontWeight.bold)),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -748,11 +748,11 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                                   ),
                                 ),
                                 const SizedBox(width: 4),
-                                const Icon(Icons.verified_rounded, color: Color(0xFF38BDF8), size: 16),
+                                const Icon(Icons.verified_rounded, color: Color(0xFFFF7100), size: 16),
                               ],
                             ),
                             const SizedBox(height: 2),
-                            const Text('PTR-8829 • ★ 4.9 Pro Creator', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+                            const Text('PTR-8829 • ★ 4.9 Pro Creator', style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 12)),
                           ],
                         ),
                       ),
@@ -764,9 +764,9 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1A1F29),
+                      color: const Color(0xFF023341),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFF252B33)),
+                      border: Border.all(color: const Color(0xFF0B2A38)),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -806,16 +806,16 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1A1F29),
+                      color: const Color(0xFF023341),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
                         _buildDrawerStat('₹$_todayEarnings', 'Today Earned'),
-                        Container(width: 1, height: 26, color: const Color(0xFF252B33)),
+                        Container(width: 1, height: 26, color: const Color(0xFF0B2A38)),
                         _buildDrawerStat('$_completedToday/$_targetToday', 'Shoots Done'),
-                        Container(width: 1, height: 26, color: const Color(0xFF252B33)),
+                        Container(width: 1, height: 26, color: const Color(0xFF0B2A38)),
                         _buildDrawerStat('98%', 'Accept Rate'),
                       ],
                     ),
@@ -824,7 +824,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
               ),
             ),
 
-            const Divider(color: Color(0xFF252B33), height: 1),
+            const Divider(color: Color(0xFF0B2A38), height: 1),
 
             // Navigation Items
             Expanded(
@@ -892,7 +892,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
               ),
             ),
 
-            const Divider(color: Color(0xFF252B33), height: 1),
+            const Divider(color: Color(0xFF0B2A38), height: 1),
 
             // Logout Action
             ListTile(
@@ -916,7 +916,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
       children: [
         Text(val, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
         const SizedBox(height: 2),
-        Text(label, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
+        Text(label, style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 10)),
       ],
     );
   }
@@ -929,12 +929,12 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     required VoidCallback onTap,
   }) {
     return ListTile(
-      leading: Icon(icon, color: iconColor ?? const Color(0xFF38BDF8), size: 22),
+      leading: Icon(icon, color: iconColor ?? const Color(0xFFFF7100), size: 22),
       title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
       trailing: badge != null
           ? Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(color: const Color(0xFF38BDF8), borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(color: const Color(0xFFFF7100), borderRadius: BorderRadius.circular(10)),
               child: Text(badge, style: const TextStyle(color: Colors.black, fontSize: 11, fontWeight: FontWeight.bold)),
             )
           : const Icon(Icons.chevron_right_rounded, color: Colors.white38, size: 18),
@@ -946,7 +946,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: const Color(0xFF0B0D10),
+      backgroundColor: const Color(0xFF000000),
       drawer: _buildPartnerDrawer(),
       body: Stack(
         children: [
@@ -979,9 +979,9 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    const Color(0xFF0B0D10).withValues(alpha: 0.95),
-                    const Color(0xFF0B0D10).withValues(alpha: 0.6),
-                    const Color(0xFF0B0D10).withValues(alpha: 0.0),
+                    const Color(0xFF000000).withValues(alpha: 0.95),
+                    const Color(0xFF000000).withValues(alpha: 0.6),
+                    const Color(0xFF000000).withValues(alpha: 0.0),
                   ],
                 ),
               ),
@@ -999,9 +999,9 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF15181D),
+                            color: const Color(0xFF04061B),
                             shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFF252B33), width: 1.2),
+                            border: Border.all(color: const Color(0xFF0B2A38), width: 1.2),
                             boxShadow: [
                               BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 10),
                             ],
@@ -1016,7 +1016,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                                   width: 14,
                                   height: 14,
                                   decoration: const BoxDecoration(
-                                    color: Color(0xFF38BDF8),
+                                    color: Color(0xFFFF7100),
                                     shape: BoxShape.circle,
                                   ),
                                   child: Center(
@@ -1038,9 +1038,9 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF15181D),
+                            color: const Color(0xFF04061B),
                             borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: const Color(0xFF252B33), width: 1.2),
+                            border: Border.all(color: const Color(0xFF0B2A38), width: 1.2),
                             boxShadow: [
                               BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 12, offset: const Offset(0, 3)),
                             ],
@@ -1078,9 +1078,9 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                           width: 44,
                           height: 44,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF15181D),
+                            color: const Color(0xFF04061B),
                             shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFF252B33), width: 1.2),
+                            border: Border.all(color: const Color(0xFF0B2A38), width: 1.2),
                             boxShadow: [
                               BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 10),
                             ],
@@ -1108,14 +1108,14 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                   height: 78,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: _isOnline ? const Color(0xFF22C55E) : const Color(0xFF3B82F6),
+                    color: _isOnline ? const Color(0xFF22C55E) : const Color(0xFFFF7100),
                     border: Border.all(
                       color: Colors.white.withValues(alpha: 0.4),
                       width: 3.5,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (_isOnline ? const Color(0xFF22C55E) : const Color(0xFF3B82F6)).withValues(alpha: 0.5),
+                        color: (_isOnline ? const Color(0xFF22C55E) : const Color(0xFFFF7100)).withValues(alpha: 0.5),
                         blurRadius: 20,
                         spreadRadius: 2,
                       ),
@@ -1145,9 +1145,9 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
             child: Container(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
               decoration: const BoxDecoration(
-                color: Color(0xFF15181D),
+                color: Color(0xFF04061B),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                border: Border(top: BorderSide(color: Color(0xFF252B33), width: 1.2)),
+                border: Border(top: BorderSide(color: Color(0xFF0B2A38), width: 1.2)),
                 boxShadow: [
                   BoxShadow(color: Colors.black54, blurRadius: 20, offset: Offset(0, -4)),
                 ],
@@ -1189,7 +1189,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                               ],
                             ],
                           ),
-                          const Icon(Icons.format_list_bulleted_rounded, color: Color(0xFF38BDF8), size: 20),
+                          const Icon(Icons.format_list_bulleted_rounded, color: Color(0xFFFF7100), size: 20),
                         ],
                       ),
                     ),
@@ -1204,9 +1204,9 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1E293B),
+                          color: const Color(0xFF023341),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
+                          border: Border.all(color: const Color(0xFFFF7100), width: 1.2),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1214,7 +1214,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('ACTIVE SHOOT IN PROGRESS', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 10, fontWeight: FontWeight.w800)),
+                                const Text('ACTIVE SHOOT IN PROGRESS', style: TextStyle(color: Color(0xFFFF7100), fontSize: 10, fontWeight: FontWeight.w800)),
                                 const SizedBox(height: 4),
                                 Text(_activeJob!['packageName'] ?? _activeJob!['package']?['name'] ?? 'Reel Shoot',
                                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
@@ -1222,7 +1222,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              decoration: BoxDecoration(color: const Color(0xFF38BDF8), borderRadius: BorderRadius.circular(20)),
+                              decoration: BoxDecoration(color: const Color(0xFFFF7100), borderRadius: BorderRadius.circular(20)),
                               child: const Text('Resume ➔', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ],
@@ -1236,9 +1236,9 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1C2027),
+                          color: const Color(0xFF023341),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFF252B33)),
+                          border: Border.all(color: const Color(0xFF0B2A38)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1267,7 +1267,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                               borderRadius: BorderRadius.circular(4),
                               child: LinearProgressIndicator(
                                 value: (_completedToday / _targetToday).clamp(0.0, 1.0),
-                                backgroundColor: const Color(0xFF252B33),
+                                backgroundColor: const Color(0xFF0B2A38),
                                 valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF22C55E)),
                                 minHeight: 6,
                               ),
@@ -1295,9 +1295,9 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0B0D10),
+                      color: const Color(0xFF000000),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFF252B33)),
+                      border: Border.all(color: const Color(0xFF0B2A38)),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -1341,7 +1341,7 @@ class _NavItem extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF15181D) : Colors.transparent,
+          color: isSelected ? const Color(0xFF04061B) : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
@@ -1349,7 +1349,7 @@ class _NavItem extends StatelessWidget {
           children: [
             Icon(
               isSelected ? activeIcon : icon,
-              color: isSelected ? const Color(0xFF38BDF8) : Colors.grey.shade500,
+              color: isSelected ? const Color(0xFFFF7100) : Colors.grey.shade500,
               size: 20,
             ),
             const SizedBox(height: 2),

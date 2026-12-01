@@ -155,12 +155,12 @@ class _PartnerOtpScreenState extends ConsumerState<PartnerOtpScreen> {
                   selectedColor: OrbitPartnerTheme.primary,
                   selectedFillColor: OrbitPartnerTheme.surfaceHigh,
                   inactiveColor: OrbitPartnerTheme.outlineFaint,
-                  inactiveFillColor: const Color(0xFF0A0A0A),
+                  inactiveFillColor: const Color(0xFF04061B),
                 ),
                 enableActiveFill: true,
                 textStyle: OrbitPartnerTheme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: const Color(0xFFFCF5E3),
                 ),
               ),
 

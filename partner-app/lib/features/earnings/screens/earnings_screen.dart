@@ -56,7 +56,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
     OrbitMotion.lightTap();
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF15181D),
+      backgroundColor: const Color(0xFF04061B),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(24),
@@ -75,9 +75,9 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF1C2027),
+                color: const Color(0xFF023341),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF252B33)),
+                border: Border.all(color: const Color(0xFF0B2A38)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -127,9 +127,9 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0D10),
+      backgroundColor: const Color(0xFF000000),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0B0D10),
+        backgroundColor: const Color(0xFF000000),
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 18),
@@ -148,7 +148,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
         centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF38BDF8)),
+            icon: const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFFFF7100)),
             onPressed: _showWithdrawModal,
           ),
         ],
@@ -197,9 +197,9 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
               height: 170,
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
               decoration: BoxDecoration(
-                color: const Color(0xFF15181D),
+                color: const Color(0xFF04061B),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFF252B33)),
+                border: Border.all(color: const Color(0xFF0B2A38)),
               ),
               child: Column(
                 children: [
@@ -222,8 +222,8 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                                 height: (100 * ratio).clamp(4.0, 100.0),
                                 decoration: BoxDecoration(
                                   color: isSel
-                                      ? const Color(0xFF3B82F6)
-                                      : (ratio > 0 ? const Color(0xFF1E3A5F) : const Color(0xFF1F242D)),
+                                      ? const Color(0xFFFF7100)
+                                      : (ratio > 0 ? const Color(0xFF054557) : const Color(0xFF023341)),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                               ),
@@ -231,7 +231,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                               Text(
                                 d['date']!,
                                 style: TextStyle(
-                                  color: isSel ? const Color(0xFF38BDF8) : Colors.grey.shade500,
+                                  color: isSel ? const Color(0xFFFF7100) : Colors.grey.shade500,
                                   fontSize: 11,
                                   fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
                                 ),
@@ -239,7 +239,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                               Text(
                                 d['day']!,
                                 style: TextStyle(
-                                  color: isSel ? const Color(0xFF38BDF8) : Colors.grey.shade600,
+                                  color: isSel ? const Color(0xFFFF7100) : Colors.grey.shade600,
                                   fontSize: 10,
                                   fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
                                 ),
@@ -265,9 +265,9 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF15181D),
+                color: const Color(0xFF04061B),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFF252B33)),
+                border: Border.all(color: const Color(0xFF0B2A38)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -280,7 +280,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                       Text(_onlineTime, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
                     ],
                   ),
-                  Container(width: 1, height: 32, color: const Color(0xFF252B33)),
+                  Container(width: 1, height: 32, color: const Color(0xFF0B2A38)),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -289,7 +289,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                       Text('$_completedTrips', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
                     ],
                   ),
-                  Container(width: 1, height: 32, color: const Color(0xFF252B33)),
+                  Container(width: 1, height: 32, color: const Color(0xFF0B2A38)),
                   const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -313,18 +313,18 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: const Color(0xFF15181D),
+                color: const Color(0xFF04061B),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFF252B33)),
+                border: Border.all(color: const Color(0xFF0B2A38)),
               ),
               child: Column(
                 children: [
                   _buildBreakdownRow('Net Fare / Base Shoots', '₹$_netFare'),
-                  const Divider(color: Color(0xFF252B33), height: 24),
+                  const Divider(color: Color(0xFF0B2A38), height: 24),
                   _buildBreakdownRow('Promotions & Surge', '₹$_promotions'),
-                  const Divider(color: Color(0xFF252B33), height: 24),
+                  const Divider(color: Color(0xFF0B2A38), height: 24),
                   _buildBreakdownRow('Client Tips', '₹$_tips'),
-                  const Divider(color: Color(0xFF38BDF8), height: 24, thickness: 1.2),
+                  const Divider(color: Color(0xFFFF7100), height: 24, thickness: 1.2),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

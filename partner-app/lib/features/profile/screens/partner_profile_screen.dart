@@ -60,7 +60,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF15181D),
+      backgroundColor: const Color(0xFF04061B),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(
@@ -80,7 +80,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
               const SizedBox(height: 18),
               const Row(
                 children: [
-                  Icon(Icons.person_rounded, color: Color(0xFF38BDF8), size: 22),
+                  Icon(Icons.person_rounded, color: Color(0xFFFF7100), size: 22),
                   SizedBox(width: 10),
                   Text('Personal Information', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                 ],
@@ -103,7 +103,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                 height: 50,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF38BDF8),
+                    backgroundColor: const Color(0xFFFF7100),
                     foregroundColor: Colors.black,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
@@ -143,7 +143,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF15181D),
+      backgroundColor: const Color(0xFF04061B),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
@@ -182,9 +182,9 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF1C2027),
+                    color: const Color(0xFF023341),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFF252B33)),
+                    border: Border.all(color: const Color(0xFF0B2A38)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -247,7 +247,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF15181D),
+      backgroundColor: const Color(0xFF04061B),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(24),
@@ -261,7 +261,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
             const SizedBox(height: 18),
             const Row(
               children: [
-                Icon(Icons.verified_user_rounded, color: Color(0xFF38BDF8), size: 22),
+                Icon(Icons.verified_user_rounded, color: Color(0xFFFF7100), size: 22),
                 SizedBox(width: 10),
                 Text('Documents & Verification', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
               ],
@@ -280,7 +280,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
               height: 48,
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFF38BDF8)),
+                  side: const BorderSide(color: Color(0xFFFF7100)),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 onPressed: () {
@@ -289,7 +289,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                     const SnackBar(content: Text('Document re-verification submitted to partner review desk')),
                   );
                 },
-                child: const Text('Re-upload or Update Documents', style: TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold)),
+                child: const Text('Re-upload or Update Documents', style: TextStyle(color: Color(0xFFFF7100), fontWeight: FontWeight.bold)),
               ),
             ),
           ],
@@ -306,7 +306,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF15181D),
+      backgroundColor: const Color(0xFF04061B),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
@@ -321,7 +321,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
               const SizedBox(height: 18),
               const Row(
                 children: [
-                  Icon(Icons.notifications_active_rounded, color: Color(0xFF9333EA), size: 22),
+                  Icon(Icons.notifications_active_rounded, color: Color(0xFFFF7100), size: 22),
                   SizedBox(width: 10),
                   Text('Dispatch Sound & Alerts', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                 ],
@@ -332,16 +332,16 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                 title: const Text('High Priority Sound Alerts', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                 subtitle: const Text('Plays custom sound on incoming booking dispatch', style: TextStyle(color: Colors.white60, fontSize: 12)),
                 value: tempSound,
-                activeThumbColor: const Color(0xFF9333EA),
+                activeThumbColor: const Color(0xFFFF7100),
                 onChanged: (val) => setModalState(() => tempSound = val),
               ),
-              const Divider(color: Color(0xFF252B33)),
+              const Divider(color: Color(0xFF0B2A38)),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Haptic Vibration Pulses', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                 subtitle: const Text('Heavy vibration when client request is nearby', style: TextStyle(color: Colors.white60, fontSize: 12)),
                 value: tempHaptics,
-                activeThumbColor: const Color(0xFF9333EA),
+                activeThumbColor: const Color(0xFFFF7100),
                 onChanged: (val) => setModalState(() => tempHaptics = val),
               ),
               const SizedBox(height: 20),
@@ -350,7 +350,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                 height: 48,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF9333EA),
+                    backgroundColor: const Color(0xFFFF7100),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: () {
@@ -376,7 +376,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF15181D),
+      backgroundColor: const Color(0xFF04061B),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(24),
@@ -390,7 +390,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
             const SizedBox(height: 18),
             const Row(
               children: [
-                Icon(Icons.support_agent_rounded, color: Color(0xFF38BDF8), size: 24),
+                Icon(Icons.support_agent_rounded, color: Color(0xFFFF7100), size: 24),
                 SizedBox(width: 10),
                 Text('Partner Operations & Help Desk', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
               ],
@@ -409,9 +409,9 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1C2027),
+                  color: const Color(0xFF023341),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF252B33)),
+                  border: Border.all(color: const Color(0xFF0B2A38)),
                 ),
                 child: const Row(
                   children: [
@@ -443,9 +443,9 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1C2027),
+                  color: const Color(0xFF023341),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF252B33)),
+                  border: Border.all(color: const Color(0xFF0B2A38)),
                 ),
                 child: const Row(
                   children: [
@@ -477,9 +477,9 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1C2027),
+                  color: const Color(0xFF023341),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF252B33)),
+                  border: Border.all(color: const Color(0xFF0B2A38)),
                 ),
                 child: const Row(
                   children: [
@@ -511,7 +511,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
         label,
-        style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8),
+        style: const TextStyle(color: Color(0xFFFF7100), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.8),
       ),
     );
   }
@@ -526,10 +526,10 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
         hintText: hint,
         hintStyle: const TextStyle(color: Colors.white38),
         filled: true,
-        fillColor: const Color(0xFF1C2027),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF252B33))),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF252B33))),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF38BDF8), width: 1.5)),
+        fillColor: const Color(0xFF023341),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0B2A38))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0B2A38))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFFF7100), width: 1.5)),
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       ),
     );
@@ -539,9 +539,9 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C2027),
+        color: const Color(0xFF023341),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF252B33)),
+        border: Border.all(color: const Color(0xFF0B2A38)),
       ),
       child: Row(
         children: [
@@ -755,7 +755,7 @@ class _ProfileSettingRow extends StatelessWidget {
           color: OrbitColors.surfaceElevated,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Icon(icon, color: const Color(0xFF38BDF8), size: 20),
+        child: Icon(icon, color: const Color(0xFFFF7100), size: 20),
       ),
       title: Text(title, style: OrbitTypography.titleSmall.copyWith(fontSize: 14, fontWeight: FontWeight.w600)),
       subtitle: Text(subtitle, style: OrbitTypography.bodySmall.copyWith(fontSize: 12)),

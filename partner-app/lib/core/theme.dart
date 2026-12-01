@@ -20,12 +20,12 @@ class OrbitPartnerTheme {
   // ── Brand Accent & Semantics ──────────────────────────────────────────────
   static const Color primary = OrbitColors.primary;
   static const Color primaryDim = OrbitColors.primaryDark;
-  static const Color primaryContainer = Color(0xFF1E1838);
-  static const Color onPrimary = Colors.white;
+  static const Color primaryContainer = OrbitColors.deepBlue;
+  static const Color onPrimary = OrbitColors.offWhite;
 
   static const Color secondary = OrbitColors.primaryLight;
-  static const Color secondaryContainer = Color(0xFF2A204E);
-  static const Color onSecondary = Colors.white;
+  static const Color secondaryContainer = OrbitColors.deepBlue;
+  static const Color onSecondary = OrbitColors.offWhite;
 
   static const Color tertiary = OrbitColors.info;
   static const Color tertiaryContainer = OrbitColors.surfaceHighlight;
@@ -79,11 +79,11 @@ class OrbitPartnerTheme {
       primary: primary,
       onPrimary: onPrimary,
       primaryContainer: primaryContainer,
-      onPrimaryContainer: Color(0xFFE0D8FF),
+      onPrimaryContainer: Color(0xFFFCF5E3),
       secondary: secondary,
       onSecondary: onSecondary,
       secondaryContainer: secondaryContainer,
-      onSecondaryContainer: Color(0xFFF0EBFF),
+      onSecondaryContainer: Color(0xFFFCF5E3),
       tertiary: tertiary,
       onTertiary: Colors.black,
       surface: surface,

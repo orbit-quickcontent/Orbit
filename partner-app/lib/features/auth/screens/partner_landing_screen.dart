@@ -107,7 +107,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
           ),
           decoration: const BoxDecoration(
-            color: Color(0xFF12161B),
+            color: Color(0xFF04061B),
             borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
             boxShadow: [
               BoxShadow(
@@ -142,7 +142,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                     height: 40,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF7C5CFF), Color(0xFF9B82FF)],
+                        colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
                       ),
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -163,7 +163,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                         ),
                         Text(
                           'Login with your credentials',
-                          style: TextStyle(color: Color(0xFF9AA3AE), fontSize: 13),
+                          style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 13),
                         ),
                       ],
                     ),
@@ -201,7 +201,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
               const Text(
                 'EMAIL',
                 style: TextStyle(
-                  color: Color(0xFF9AA3AE),
+                  color: Color(0xFFC9C2B2),
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.0,
@@ -214,22 +214,22 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                 style: const TextStyle(color: Colors.white, fontSize: 15),
                 decoration: InputDecoration(
                   hintText: 'partner@orbit.com',
-                  hintStyle: const TextStyle(color: Color(0xFF68717D), fontSize: 14),
-                  prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF7C5CFF), size: 20),
+                  hintStyle: const TextStyle(color: Color(0xFF8C877B), fontSize: 14),
+                  prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFFFF7100), size: 20),
                   filled: true,
-                  fillColor: const Color(0xFF181D23),
+                  fillColor: const Color(0xFF023341),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFF252B33)),
+                    borderSide: const BorderSide(color: Color(0xFF0B2A38)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFF252B33)),
+                    borderSide: const BorderSide(color: Color(0xFF0B2A38)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFF7C5CFF), width: 1.5),
+                    borderSide: const BorderSide(color: Color(0xFFFF7100), width: 1.5),
                   ),
                 ),
               ),
@@ -239,7 +239,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
               const Text(
                 'PASSWORD',
                 style: TextStyle(
-                  color: Color(0xFF9AA3AE),
+                  color: Color(0xFFC9C2B2),
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.0,
@@ -252,30 +252,30 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                 style: const TextStyle(color: Colors.white, fontSize: 15),
                 decoration: InputDecoration(
                   hintText: 'Enter password',
-                  hintStyle: const TextStyle(color: Color(0xFF68717D), fontSize: 14),
-                  prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF7C5CFF), size: 20),
+                  hintStyle: const TextStyle(color: Color(0xFF8C877B), fontSize: 14),
+                  prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFFFF7100), size: 20),
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                      color: const Color(0xFF68717D),
+                      color: const Color(0xFF8C877B),
                       size: 20,
                     ),
                     onPressed: () => setModalState(() => _obscurePassword = !_obscurePassword),
                   ),
                   filled: true,
-                  fillColor: const Color(0xFF181D23),
+                  fillColor: const Color(0xFF023341),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFF252B33)),
+                    borderSide: const BorderSide(color: Color(0xFF0B2A38)),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFF252B33)),
+                    borderSide: const BorderSide(color: Color(0xFF0B2A38)),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFF7C5CFF), width: 1.5),
+                    borderSide: const BorderSide(color: Color(0xFFFF7100), width: 1.5),
                   ),
                 ),
               ),
@@ -288,12 +288,12 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                 child: Container(
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF7C5CFF), Color(0xFF9B82FF)],
+                      colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
                     ),
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF7C5CFF).withValues(alpha: 0.35),
+                        color: const Color(0xFFFF7100).withValues(alpha: 0.35),
                         blurRadius: 16,
                         offset: const Offset(0, 6),
                       ),
@@ -413,7 +413,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('Google Sign-In requires a configured device. Use email/password login instead.'),
-            backgroundColor: const Color(0xFF181D23),
+            backgroundColor: const Color(0xFF023341),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
@@ -441,7 +441,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
           bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
         ),
         decoration: const BoxDecoration(
-          color: Color(0xFF12161B),
+          color: Color(0xFF04061B),
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           boxShadow: [
             BoxShadow(
@@ -476,7 +476,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                   height: 40,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF22C55E), Color(0xFF38BDF8)],
+                      colors: [Color(0xFF22C55E), Color(0xFFFF7100)],
                     ),
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -497,7 +497,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                       ),
                       Text(
                         'Join our creator network',
-                        style: TextStyle(color: Color(0xFF9AA3AE), fontSize: 13),
+                        style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 13),
                       ),
                     ],
                   ),
@@ -512,12 +512,12 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
               height: 52,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF181D23),
+                  backgroundColor: const Color(0xFF023341),
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    side: const BorderSide(color: Color(0xFF252B33)),
+                    side: const BorderSide(color: Color(0xFF0B2A38)),
                   ),
                 ),
                 onPressed: () async {
@@ -587,24 +587,24 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
               style: const TextStyle(color: Colors.white, fontSize: 14),
               decoration: InputDecoration(
                 labelText: 'Full Name',
-                labelStyle: const TextStyle(color: Color(0xFF68717D)),
+                labelStyle: const TextStyle(color: Color(0xFF8C877B)),
                 hintText: 'e.g. Utkarsh Sharma',
-                hintStyle: const TextStyle(color: Color(0xFF4B5563)),
-                prefixIcon: const Icon(Icons.person_outline, color: Color(0xFF7C5CFF), size: 20),
+                hintStyle: const TextStyle(color: Color(0xFF57544D)),
+                prefixIcon: const Icon(Icons.person_outline, color: Color(0xFFFF7100), size: 20),
                 filled: true,
-                fillColor: const Color(0xFF181D23),
+                fillColor: const Color(0xFF023341),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF252B33)),
+                  borderSide: const BorderSide(color: Color(0xFF0B2A38)),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF252B33)),
+                  borderSide: const BorderSide(color: Color(0xFF0B2A38)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF7C5CFF), width: 1.5),
+                  borderSide: const BorderSide(color: Color(0xFFFF7100), width: 1.5),
                 ),
               ),
             ),
@@ -617,24 +617,24 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
               style: const TextStyle(color: Colors.white, fontSize: 14),
               decoration: InputDecoration(
                 labelText: 'Email Address',
-                labelStyle: const TextStyle(color: Color(0xFF68717D)),
+                labelStyle: const TextStyle(color: Color(0xFF8C877B)),
                 hintText: 'e.g. yourname@gmail.com',
-                hintStyle: const TextStyle(color: Color(0xFF4B5563)),
-                prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFF7C5CFF), size: 20),
+                hintStyle: const TextStyle(color: Color(0xFF57544D)),
+                prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFFFF7100), size: 20),
                 filled: true,
-                fillColor: const Color(0xFF181D23),
+                fillColor: const Color(0xFF023341),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF252B33)),
+                  borderSide: const BorderSide(color: Color(0xFF0B2A38)),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF252B33)),
+                  borderSide: const BorderSide(color: Color(0xFF0B2A38)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF7C5CFF), width: 1.5),
+                  borderSide: const BorderSide(color: Color(0xFFFF7100), width: 1.5),
                 ),
               ),
             ),
@@ -685,25 +685,21 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0D10),
-      body: Stack(
+      backgroundColor: const Color(0xFF000000),
+      body: Column(
         children: [
-          // ── Top Area: Stylized Creator Scene ─────────────────────────
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: size.height * 0.55,
+          // ── Top Area: Stylized Creator Scene (Flexible) ──────────────
+          Expanded(
+            flex: 11,
             child: Container(
+              width: double.infinity,
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    Color(0xFF0B0D10),
-                    Color(0xFF12161B),
-                    Color(0xFF181D23),
+                    Color(0xFF000000),
+                    Color(0xFF04061B),
+                    Color(0xFF023341),
                   ],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
@@ -719,21 +715,19 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                   ),
 
                   // Animated glow orb
-                  Positioned(
-                    top: size.height * 0.15,
-                    left: size.width * 0.3,
+                  Center(
                     child: AnimatedBuilder(
                       animation: _pulseAnimation,
                       builder: (context, child) => Container(
-                        width: 120,
-                        height: 120,
+                        width: 110,
+                        height: 110,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF7C5CFF).withValues(alpha: 0.12 * _pulseAnimation.value),
-                              blurRadius: 80,
-                              spreadRadius: 30,
+                              color: const Color(0xFFFF7100).withValues(alpha: 0.12 * _pulseAnimation.value),
+                              blurRadius: 70,
+                              spreadRadius: 25,
                             ),
                           ],
                         ),
@@ -744,7 +738,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                   // Top App Bar
                   SafeArea(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -754,7 +748,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                                 'Orbit',
                                 style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 30,
+                                  fontSize: 28,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: -0.8,
                                 ),
@@ -765,10 +759,10 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                                 height: 8,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: const Color(0xFF7C5CFF),
+                                  color: const Color(0xFFFF7100),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: const Color(0xFF7C5CFF).withValues(alpha: 0.6),
+                                      color: const Color(0xFFFF7100).withValues(alpha: 0.6),
                                       blurRadius: 8,
                                       spreadRadius: 1,
                                     ),
@@ -778,21 +772,21 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                             ],
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF7C5CFF).withValues(alpha: 0.12),
+                              color: const Color(0xFFFF7100).withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFF7C5CFF).withValues(alpha: 0.3)),
+                              border: Border.all(color: const Color(0xFFFF7100).withValues(alpha: 0.3)),
                             ),
                             child: const Row(
                               children: [
-                                Icon(Icons.videocam_rounded, color: Color(0xFF7C5CFF), size: 14),
+                                Icon(Icons.videocam_rounded, color: Color(0xFFFF7100), size: 13),
                                 SizedBox(width: 4),
                                 Text(
                                   'PARTNER',
                                   style: TextStyle(
-                                    color: Color(0xFF9B82FF),
-                                    fontSize: 10,
+                                    color: Color(0xFFFF9238),
+                                    fontSize: 9.5,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 0.8,
                                   ),
@@ -807,39 +801,39 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
 
                   // Feature pills
                   Positioned(
-                    bottom: 20,
-                    left: 20,
+                    bottom: 12,
+                    left: 16,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0B0D10).withValues(alpha: 0.85),
+                        color: const Color(0xFF000000).withValues(alpha: 0.85),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF7C5CFF).withValues(alpha: 0.25)),
+                        border: Border.all(color: const Color(0xFFFF7100).withValues(alpha: 0.25)),
                       ),
                       child: const Row(
                         children: [
-                          Icon(Icons.bolt_rounded, color: Color(0xFF7C5CFF), size: 14),
-                          SizedBox(width: 5),
-                          Text('Instant Shoots', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                          Icon(Icons.bolt_rounded, color: Color(0xFFFF7100), size: 13),
+                          SizedBox(width: 4),
+                          Text('Instant Shoots', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
                   ),
                   Positioned(
-                    bottom: 20,
-                    right: 20,
+                    bottom: 12,
+                    right: 16,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0B0D10).withValues(alpha: 0.85),
+                        color: const Color(0xFF000000).withValues(alpha: 0.85),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: const Color(0xFF22C55E).withValues(alpha: 0.25)),
                       ),
                       child: const Row(
                         children: [
-                          Icon(Icons.payments_outlined, color: Color(0xFF22C55E), size: 14),
-                          SizedBox(width: 5),
-                          Text('Daily Payouts', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                          Icon(Icons.payments_outlined, color: Color(0xFF22C55E), size: 13),
+                          SizedBox(width: 4),
+                          Text('Daily Payouts', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     ),
@@ -849,190 +843,182 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
             ),
           ),
 
-          // ── Bottom Sheet: Dark-themed with Two CTAs ──────────────────
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            height: size.height * 0.48,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
-              decoration: BoxDecoration(
-                color: const Color(0xFF12161B),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-                border: Border(
-                  top: BorderSide(color: const Color(0xFF7C5CFF).withValues(alpha: 0.15), width: 1),
-                ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Colors.black45,
-                    blurRadius: 30,
-                    offset: Offset(0, -10),
-                  ),
-                ],
+          // ── Bottom Sheet: Responsive Container ───────────────────────
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+            decoration: BoxDecoration(
+              color: const Color(0xFF04061B),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border(
+                top: BorderSide(color: const Color(0xFFFF7100).withValues(alpha: 0.15), width: 1),
               ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black54,
+                  blurRadius: 30,
+                  offset: Offset(0, -10),
+                ),
+              ],
+            ),
+            child: SafeArea(
+              top: false,
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   // Welcome text
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Welcome to the',
-                        style: TextStyle(
-                          color: Color(0xFF9AA3AE),
-                          fontSize: 22,
-                          fontWeight: FontWeight.w400,
-                          height: 1.2,
-                        ),
-                      ),
-                      ShaderMask(
-                        blendMode: BlendMode.srcIn,
-                        shaderCallback: (bounds) => const LinearGradient(
-                          colors: [Color(0xFF7C5CFF), Color(0xFF9B82FF), Color(0xFF38BDF8)],
-                        ).createShader(bounds),
-                        child: const Text(
-                          'Creator Partner Hub',
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w900,
-                            height: 1.2,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Film on-demand reels for top brands.\nEarn same-day payouts.',
-                        style: TextStyle(color: Color(0xFF68717D), fontSize: 13, height: 1.5),
-                      ),
-                    ],
+                  const Text(
+                    'Welcome to the',
+                    style: TextStyle(
+                      color: Color(0xFFC9C2B2),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w400,
+                      height: 1.1,
+                    ),
                   ),
+                  ShaderMask(
+                    blendMode: BlendMode.srcIn,
+                    shaderCallback: (bounds) => const LinearGradient(
+                      colors: [Color(0xFFFF7100), Color(0xFFFF9238), Color(0xFFFF7100)],
+                    ).createShader(bounds),
+                    child: const Text(
+                      'Creator Partner Hub',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        height: 1.15,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Film on-demand reels for top brands.\nEarn same-day payouts.',
+                    style: TextStyle(color: Color(0xFF8C877B), fontSize: 12, height: 1.35),
+                  ),
+                  const SizedBox(height: 16),
 
                   // CTAs
-                  Column(
-                    children: [
-                      // Sign In CTA (Primary)
-                      SizedBox(
-                        width: double.infinity,
-                        height: 54,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF7C5CFF), Color(0xFF9B82FF)],
-                            ),
+                  // Sign In CTA (Primary)
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFFF7100).withValues(alpha: 0.35),
+                            blurRadius: 20,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          shadowColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF7C5CFF).withValues(alpha: 0.35),
-                                blurRadius: 20,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
                           ),
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                              shadowColor: Colors.transparent,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                            ),
-                            onPressed: _isLoading ? null : _showLoginModal,
-                            child: _isLoading
-                                ? const SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
-                                  )
-                                : const Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(Icons.login_rounded, color: Colors.white, size: 20),
-                                      SizedBox(width: 10),
-                                      Text(
-                                        'Sign In as Partner',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
+                        ),
+                        onPressed: _isLoading ? null : _showLoginModal,
+                        child: _isLoading
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                              )
+                            : const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.login_rounded, color: Colors.white, size: 18),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Sign In as Partner',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // New Partner / Apply (Secondary)
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFF252B33), width: 1.5),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            backgroundColor: const Color(0xFF181D23),
-                          ),
-                          onPressed: _showApplyModal,
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.person_add_outlined, color: Color(0xFF9AA3AE), size: 20),
-                              SizedBox(width: 10),
-                              Text(
-                                'New Partner? Apply Now',
-                                style: TextStyle(
-                                  color: Color(0xFFF5F7FA),
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
                       ),
-                      const SizedBox(height: 10),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
 
-                      // Client switcher
-                      GestureDetector(
-                        onTap: () {
-                          showDialog(
-                            context: context,
-                            builder: (dlgCtx) => AlertDialog(
-                              backgroundColor: const Color(0xFF181D23),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                              title: const Text('Book Shoots as Client', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                              content: const Text(
-                                'To book creators and request on-demand video reels for your brand, please open the Orbit Client App.',
-                                style: TextStyle(color: Color(0xFF9AA3AE), fontSize: 14),
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(dlgCtx),
-                                  child: const Text('Got it', style: TextStyle(color: Color(0xFF7C5CFF), fontWeight: FontWeight.bold)),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 4),
-                          child: Text(
-                            'or Book shoots as Client →',
+                  // New Partner / Apply (Secondary)
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFF0B2A38), width: 1.5),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        backgroundColor: const Color(0xFF023341),
+                      ),
+                      onPressed: _showApplyModal,
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.person_add_outlined, color: Color(0xFFC9C2B2), size: 18),
+                          SizedBox(width: 8),
+                          Text(
+                            'New Partner? Apply Now',
                             style: TextStyle(
-                              color: Color(0xFF7C5CFF),
-                              fontSize: 13,
+                              color: Color(0xFFFCF5E3),
+                              fontSize: 14,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Client switcher
+                  Center(
+                    child: GestureDetector(
+                      onTap: () {
+                        showDialog(
+                          context: context,
+                          builder: (dlgCtx) => AlertDialog(
+                            backgroundColor: const Color(0xFF023341),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                            title: const Text('Book Shoots as Client', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                            content: const Text(
+                              'To book creators and request on-demand video reels for your brand, please open the Orbit Client App.',
+                              style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 14),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(dlgCtx),
+                                child: const Text('Got it', style: TextStyle(color: Color(0xFFFF7100), fontWeight: FontWeight.bold)),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          'or Book shoots as Client →',
+                          style: TextStyle(
+                            color: Color(0xFFFF7100),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ],
               ),
@@ -1057,15 +1043,15 @@ class _CreatorScenePainter extends CustomPainter {
         center: const Alignment(0.4, -0.2),
         radius: 0.9,
         colors: [
-          const Color(0xFF7C5CFF).withValues(alpha: 0.12),
-          const Color(0xFF6366F1).withValues(alpha: 0.06),
+          const Color(0xFFFF7100).withValues(alpha: 0.12),
+          const Color(0xFFFF7100).withValues(alpha: 0.06),
           Colors.transparent,
         ],
       ).createShader(Rect.fromLTWH(0, 0, w, h));
     canvas.drawRect(Rect.fromLTWH(0, 0, w, h), glowPaint);
 
     // Architectural backdrop buildings
-    final buildingPaint = Paint()..color = const Color(0xFF181D23).withValues(alpha: 0.5);
+    final buildingPaint = Paint()..color = const Color(0xFF023341).withValues(alpha: 0.5);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.1, h * 0.22, w * 0.35, h * 0.5), const Radius.circular(8)),
       buildingPaint,
@@ -1077,13 +1063,13 @@ class _CreatorScenePainter extends CustomPainter {
 
     // Studio / Street Light Pole
     final polePaint = Paint()
-      ..color = const Color(0xFF252B33)
+      ..color = const Color(0xFF0B2A38)
       ..strokeWidth = 5
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset(w * 0.82, h * 0.12), Offset(w * 0.82, h * 0.65), polePaint);
 
     // Studio Softbox Light Bar
-    final softboxPaint = Paint()..color = const Color(0xFF9B82FF).withValues(alpha: 0.8);
+    final softboxPaint = Paint()..color = const Color(0xFFFF9238).withValues(alpha: 0.8);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.68, h * 0.10, w * 0.26, 16), const Radius.circular(6)),
       softboxPaint,
@@ -1101,14 +1087,14 @@ class _CreatorScenePainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          const Color(0xFF7C5CFF).withValues(alpha: 0.15),
+          const Color(0xFFFF7100).withValues(alpha: 0.15),
           Colors.transparent,
         ],
       ).createShader(Rect.fromLTWH(0, 0, w, h));
     canvas.drawPath(beamPath, beamPaint);
 
     // Mobile Creator Vehicle
-    final carBodyPaint = Paint()..color = const Color(0xFF7C5CFF).withValues(alpha: 0.7);
+    final carBodyPaint = Paint()..color = const Color(0xFFFF7100).withValues(alpha: 0.7);
     final carPath = Path()
       ..moveTo(-20, h * 0.72)
       ..lineTo(w * 0.38, h * 0.68)
@@ -1119,7 +1105,7 @@ class _CreatorScenePainter extends CustomPainter {
     canvas.drawPath(carPath, carBodyPaint);
 
     // Windshield
-    final windshieldPaint = Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.5);
+    final windshieldPaint = Paint()..color = const Color(0xFFFF7100).withValues(alpha: 0.5);
     final windPath = Path()
       ..moveTo(0, h * 0.44)
       ..lineTo(w * 0.18, h * 0.46)
@@ -1129,8 +1115,8 @@ class _CreatorScenePainter extends CustomPainter {
     canvas.drawPath(windPath, windshieldPaint);
 
     // Creator Silhouette
-    final personPaint = Paint()..color = const Color(0xFF0B0D10);
-    final skirtPaint = Paint()..color = const Color(0xFF7C5CFF).withValues(alpha: 0.8);
+    final personPaint = Paint()..color = const Color(0xFF000000);
+    final skirtPaint = Paint()..color = const Color(0xFFFF7100).withValues(alpha: 0.8);
 
     // Head
     canvas.drawCircle(Offset(w * 0.86, h * 0.32), 16, personPaint);
@@ -1149,21 +1135,21 @@ class _CreatorScenePainter extends CustomPainter {
     canvas.drawPath(skirtPath, skirtPaint);
 
     // Boots
-    final bootPaint = Paint()..color = const Color(0xFF0B0D10);
+    final bootPaint = Paint()..color = const Color(0xFF000000);
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.80, h * 0.62, 12, 28), const Radius.circular(4)), bootPaint);
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.88, h * 0.62, 12, 28), const Radius.circular(4)), bootPaint);
 
     // Cinema Gimbal Rig
     final gimbalPaint = Paint()
-      ..color = const Color(0xFF7C5CFF)
+      ..color = const Color(0xFFFF7100)
       ..strokeWidth = 3.5
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset(w * 0.76, h * 0.40), Offset(w * 0.72, h * 0.35), gimbalPaint);
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.66, h * 0.32, 20, 14), const Radius.circular(3)),
-      Paint()..color = const Color(0xFF181D23),
+      Paint()..color = const Color(0xFF023341),
     );
-    canvas.drawCircle(Offset(w * 0.67, h * 0.39), 4, Paint()..color = const Color(0xFF7C5CFF));
+    canvas.drawCircle(Offset(w * 0.67, h * 0.39), 4, Paint()..color = const Color(0xFFFF7100));
   }
 
   @override

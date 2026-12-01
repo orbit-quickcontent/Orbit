@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dio/dio.dart';
+import 'package:latlong2/latlong.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/api_client.dart';
 import '../../../shared/widgets/orbit_map_workspace.dart';
@@ -114,13 +115,18 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
     };
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0D10),
+      backgroundColor: const Color(0xFF000000),
       body: Stack(
         children: [
           // ── Background Live Map ───────────────────────────────────────────
-          const OrbitMapWorkspace(
+          OrbitMapWorkspace(
             isOnline: true,
             isNavigating: true,
+            destination: LatLng(
+              (booking['latitude'] as num?)?.toDouble() ?? 18.5620,
+              (booking['longitude'] as num?)?.toDouble() ?? 73.7880,
+            ),
+            destinationAddress: locationName,
           ),
 
           // ── Top Decline Button & Countdown Pill ───────────────────────────
@@ -135,9 +141,9 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF15181D),
+                        color: const Color(0xFF04061B),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFF252B33)),
+                        border: Border.all(color: const Color(0xFF0B2A38)),
                         boxShadow: [
                           BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 8),
                         ],
@@ -159,17 +165,17 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF15181D),
+                          color: const Color(0xFF04061B),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0xFF38BDF8), width: 1.2),
+                          border: Border.all(color: const Color(0xFFFF7100), width: 1.2),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.timer_outlined, color: Color(0xFF38BDF8), size: 15),
+                            const Icon(Icons.timer_outlined, color: Color(0xFFFF7100), size: 15),
                             const SizedBox(width: 4),
                             Text(
                               '${val}s',
-                              style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.w900, fontSize: 13),
+                              style: const TextStyle(color: Color(0xFFFF7100), fontWeight: FontWeight.w900, fontSize: 13),
                             ),
                           ],
                         ),
@@ -189,9 +195,9 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
               decoration: const BoxDecoration(
-                color: Color(0xFF15181D),
+                color: Color(0xFF04061B),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                border: Border(top: BorderSide(color: Color(0xFF252B33), width: 1.2)),
+                border: Border(top: BorderSide(color: Color(0xFF0B2A38), width: 1.2)),
                 boxShadow: [
                   BoxShadow(color: Colors.black87, blurRadius: 24, offset: Offset(0, -6)),
                 ],
@@ -209,12 +215,12 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF1E293B),
+                              color: const Color(0xFF023341),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Text(
                               'NEW ORBIT SHOOT',
-                              style: TextStyle(color: Color(0xFF38BDF8), fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+                              style: TextStyle(color: Color(0xFFFF7100), fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 0.8),
                             ),
                           ),
                         ],
@@ -259,9 +265,9 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1C2027),
+                          color: const Color(0xFF023341),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFF252B33)),
+                          border: Border.all(color: const Color(0xFF0B2A38)),
                         ),
                         child: Text(
                           '${distanceKm}km • ~${durationMin}min',
@@ -271,7 +277,7 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
                     ],
                   ),
 
-                  const Divider(color: Color(0xFF252B33), height: 24),
+                  const Divider(color: Color(0xFF0B2A38), height: 24),
 
                   // ── Location & Shoot Specs ──
                   Row(
@@ -279,10 +285,10 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1C2027),
+                          color: const Color(0xFF023341),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.location_on_outlined, color: Color(0xFF38BDF8), size: 20),
+                        child: const Icon(Icons.location_on_outlined, color: Color(0xFFFF7100), size: 20),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -304,7 +310,7 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1C2027),
+                      color: const Color(0xFF023341),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
@@ -327,9 +333,9 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0B0D10),
+                      color: const Color(0xFF000000),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF252B33)),
+                      border: Border.all(color: const Color(0xFF0B2A38)),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,

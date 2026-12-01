@@ -172,10 +172,10 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                           decoration: BoxDecoration(
-                            color: isSelected ? const Color(0xFF38BDF8) : OrbitColors.surfaceElevated,
+                            color: isSelected ? const Color(0xFFFF7100) : OrbitColors.surfaceElevated,
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color: isSelected ? const Color(0xFF38BDF8) : OrbitColors.borderSubtle,
+                              color: isSelected ? const Color(0xFFFF7100) : OrbitColors.borderSubtle,
                             ),
                           ),
                           child: Text(
@@ -202,7 +202,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
                   ? const Center(child: OrbitLoadingCard(height: 100))
                   : RefreshIndicator(
                       onRefresh: _loadHistory,
-                      color: const Color(0xFF38BDF8),
+                      color: const Color(0xFFFF7100),
                       backgroundColor: OrbitColors.surfaceElevated,
                       child: ListView.separated(
                         padding: const EdgeInsets.all(16),
@@ -226,11 +226,11 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
                                   width: 44,
                                   height: 44,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                                    color: const Color(0xFFFF7100).withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.3)),
+                                    border: Border.all(color: const Color(0xFFFF7100).withValues(alpha: 0.3)),
                                   ),
-                                  child: const Icon(Icons.movie_creation_outlined, size: 22, color: Color(0xFF38BDF8)),
+                                  child: const Icon(Icons.movie_creation_outlined, size: 22, color: Color(0xFFFF7100)),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -246,7 +246,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
                                       const SizedBox(height: 2),
                                       Text(
                                         packageName,
-                                        style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                                        style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 11.5),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -305,7 +305,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF15181D),
+      backgroundColor: const Color(0xFF04061B),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -327,7 +327,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
                   children: [
                     Text(clientName, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 2),
-                    Text(packageName, style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    Text(packageName, style: const TextStyle(color: Color(0xFFFF7100), fontSize: 12.5, fontWeight: FontWeight.w600)),
                   ],
                 ),
                 Container(
@@ -342,7 +342,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            const Divider(color: Color(0xFF252B33)),
+            const Divider(color: Color(0xFF0B2A38)),
             const SizedBox(height: 12),
             _buildDetailRow(Icons.location_on_outlined, 'Location', address),
             const SizedBox(height: 10),
@@ -354,7 +354,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
               _buildDetailRow(Icons.bolt_rounded, 'Surge & Speed Bonus', '+₹$bonus'),
             ],
             const SizedBox(height: 12),
-            const Divider(color: Color(0xFF252B33)),
+            const Divider(color: Color(0xFF0B2A38)),
             const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -369,8 +369,8 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
               height: 48,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1E293B),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Color(0xFF38BDF8))),
+                  backgroundColor: const Color(0xFF023341),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Color(0xFFFF7100))),
                 ),
                 onPressed: () {
                   Navigator.pop(ctx);
@@ -378,7 +378,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
                     const SnackBar(content: Text('Payout receipt saved to your downloads')),
                   );
                 },
-                child: const Text('Download Payout Receipt', style: TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold)),
+                child: const Text('Download Payout Receipt', style: TextStyle(color: Color(0xFFFF7100), fontWeight: FontWeight.bold)),
               ),
             ),
           ],
@@ -390,9 +390,9 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
   Widget _buildDetailRow(IconData icon, String label, String value) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF94A3B8), size: 18),
+        Icon(icon, color: const Color(0xFFC9C2B2), size: 18),
         const SizedBox(width: 10),
-        Text('$label: ', style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13)),
+        Text('$label: ', style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 13)),
         Expanded(
           child: Text(
             value,

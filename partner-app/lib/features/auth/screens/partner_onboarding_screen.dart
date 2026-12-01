@@ -39,7 +39,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
   void _showCityPicker() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF12161B),
+      backgroundColor: const Color(0xFF04061B),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(24),
@@ -47,7 +47,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Select Your Primary Base City', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+            const Text('Select Your Primary Base City', style: TextStyle(color: Color(0xFFFCF5E3), fontSize: 18, fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
             ...[
               {'city': 'Nagpur', 'state': 'All of MH'},
@@ -56,9 +56,9 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
               {'city': 'Bengaluru', 'state': 'All of Karnataka'},
             ].map((loc) => ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.location_on_outlined, color: Color(0xFF9AA3AE)),
-                  title: Text(loc['city']!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                  subtitle: Text(loc['state']!, style: const TextStyle(color: Color(0xFF68717D), fontSize: 12)),
+                  leading: const Icon(Icons.location_on_outlined, color: Color(0xFFC9C2B2)),
+                  title: Text(loc['city']!, style: const TextStyle(color: Color(0xFFFCF5E3), fontWeight: FontWeight.w600)),
+                  subtitle: Text(loc['state']!, style: const TextStyle(color: Color(0xFF8C877B), fontSize: 12)),
                   trailing: _selectedCity == loc['city'] ? const Icon(Icons.check_circle, color: Color(0xFF22C55E)) : null,
                   onTap: () {
                     setState(() {
@@ -82,7 +82,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
   }) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF12161B),
+      backgroundColor: const Color(0xFF04061B),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
@@ -97,12 +97,12 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Center(
-              child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+              child: Container(width: 40, height: 4, decoration: BoxDecoration(color: const Color(0xFF023341), borderRadius: BorderRadius.circular(2))),
             ),
             const SizedBox(height: 16),
-            Text(title, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+            Text(title, style: const TextStyle(color: Color(0xFFFCF5E3), fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
-            Text(subtitle, style: const TextStyle(color: Color(0xFF9AA3AE), fontSize: 13)),
+            Text(subtitle, style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 13)),
             const SizedBox(height: 20),
             content,
             const SizedBox(height: 24),
@@ -110,12 +110,12 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF7C5CFF), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF7100), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                 onPressed: () {
                   onSave();
                   Navigator.pop(ctx);
                 },
-                child: const Text('Save & Continue', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                child: const Text('Save & Continue', style: TextStyle(color: Color(0xFFFCF5E3), fontWeight: FontWeight.bold, fontSize: 15)),
               ),
             ),
           ],
@@ -127,7 +127,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
   void _showBottomReviewSheet(String userName) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF12161B),
+      backgroundColor: const Color(0xFF04061B),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) => Padding(
@@ -143,12 +143,12 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
                 IconButton(
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
-                  icon: const Icon(Icons.close, color: Colors.white, size: 24),
+                  icon: const Icon(Icons.close, color: Color(0xFFFCF5E3), size: 24),
                   onPressed: () => Navigator.pop(ctx),
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Help', style: TextStyle(color: Color(0xFF7C5CFF), fontWeight: FontWeight.w600)),
+                  child: const Text('Help', style: TextStyle(color: Color(0xFFFF7100), fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -157,7 +157,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
             Text(
               'Welcome back, ${userName.toLowerCase()}',
               style: const TextStyle(
-                color: Colors.white,
+                color: Color(0xFFFCF5E3),
                 fontSize: 24,
                 fontWeight: FontWeight.w900,
               ),
@@ -165,7 +165,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
             const SizedBox(height: 6),
             Text(
               'You have completed $_completedStepsCount step${_completedStepsCount > 1 ? 's' : ''} and there are only $_remainingStepsCount more steps left to start earning.',
-              style: const TextStyle(color: Color(0xFF9AA3AE), fontSize: 13, height: 1.35),
+              style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 13, height: 1.35),
             ),
             const SizedBox(height: 16),
 
@@ -178,12 +178,12 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: const Color(0xFF023341),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.shade200),
+                border: Border.all(color: const Color(0xFF0E4B5E)),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
+                    color: Colors.black.withValues(alpha: 0.25),
                     blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),
@@ -192,7 +192,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Review your signup choices', style: TextStyle(color: Colors.grey.shade600, fontSize: 13, fontWeight: FontWeight.w500)),
+                  const Text('Review your signup choices', style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 13, fontWeight: FontWeight.w500)),
                   const SizedBox(height: 10),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -203,30 +203,30 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEFF6FF),
+                              color: const Color(0xFFFF7100).withValues(alpha: 0.16),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.videocam_outlined, size: 13, color: Color(0xFF2563EB)),
+                                const Icon(Icons.videocam_outlined, size: 13, color: Color(0xFFFF7100)),
                                 const SizedBox(width: 4),
-                                Text(_selectedCategory, style: const TextStyle(color: Color(0xFF2563EB), fontSize: 11, fontWeight: FontWeight.w700)),
+                                Text(_selectedCategory, style: const TextStyle(color: Color(0xFFFF7100), fontSize: 11, fontWeight: FontWeight.w700)),
                               ],
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Text(_selectedCity, style: const TextStyle(color: Colors.black, fontSize: 16, fontWeight: FontWeight.bold)),
-                          Text('Can earn in: $_selectedState', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                          Text(_selectedCity, style: const TextStyle(color: Color(0xFFFCF5E3), fontSize: 16, fontWeight: FontWeight.bold)),
+                          Text('Can earn in: $_selectedState', style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 12)),
                         ],
                       ),
                       IconButton(
                         icon: Container(
                           padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
+                          decoration: const BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Colors.grey.shade100,
+                            color: Color(0xFF04061B),
                           ),
-                          child: const Icon(Icons.edit_outlined, size: 16, color: Colors.black),
+                          child: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFFFCF5E3)),
                         ),
                         onPressed: () {
                           Navigator.pop(ctx);
@@ -245,23 +245,23 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
+                const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Need help?', style: TextStyle(color: Colors.black, fontSize: 16, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 2),
-                      Text('Contact support if you need help to finish signup.', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                      Text('Need help?', style: TextStyle(color: Color(0xFFFCF5E3), fontSize: 16, fontWeight: FontWeight.bold)),
+                      SizedBox(height: 2),
+                      Text('Contact support if you need help to finish signup.', style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 12)),
                     ],
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Colors.grey.shade100,
+                    color: Color(0xFF023341),
                   ),
-                  child: const Icon(Icons.headset_mic_outlined, color: Colors.black87, size: 20),
+                  child: const Icon(Icons.headset_mic_outlined, color: Color(0xFFFF7100), size: 20),
                 ),
               ],
             ),
@@ -274,7 +274,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
               height: 54,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.black,
+                  backgroundColor: const Color(0xFFFF7100),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 onPressed: () async {
@@ -284,7 +284,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
                   nav.pop();
                   router.go('/work');
                 },
-                child: const Text('Continue', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                child: const Text('Continue', style: TextStyle(color: Color(0xFFFCF5E3), fontWeight: FontWeight.bold, fontSize: 16)),
               ),
             ),
           ],
@@ -302,7 +302,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
             margin: EdgeInsets.only(right: index < 5 ? 6 : 0),
             height: 6,
             decoration: BoxDecoration(
-              color: isFilled ? const Color(0xFF10B981) : Colors.grey.shade300,
+              color: isFilled ? const Color(0xFFFF7100) : const Color(0xFF023341),
               borderRadius: BorderRadius.circular(3),
             ),
           ),
@@ -332,7 +332,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
                   Text(
                     title,
                     style: const TextStyle(
-                      color: Color(0xFF0F172A),
+                      color: Color(0xFFFCF5E3),
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
@@ -342,8 +342,8 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
                     subtitle,
                     style: TextStyle(
                       color: isCompleted
-                          ? const Color(0xFF10B981)
-                          : (isRecommended ? const Color(0xFF2563EB) : Colors.grey.shade500),
+                          ? const Color(0xFF22C55E)
+                          : (isRecommended ? const Color(0xFFFF7100) : const Color(0xFF8C877B)),
                       fontSize: 13,
                       fontWeight: isCompleted || isRecommended ? FontWeight.w600 : FontWeight.normal,
                     ),
@@ -353,7 +353,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
             ),
             Icon(
               isCompleted ? Icons.check_circle : Icons.chevron_right_rounded,
-              color: isCompleted ? const Color(0xFF10B981) : Colors.grey.shade400,
+              color: isCompleted ? const Color(0xFF22C55E) : const Color(0xFF8C877B),
               size: isCompleted ? 20 : 24,
             ),
           ],
@@ -368,16 +368,16 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
     final userName = user.name?.isNotEmpty == true ? user.name! : 'utkarsh';
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFF000000),
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFF000000),
         elevation: 0,
         scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
         title: const Text(
           'Orbit',
           style: TextStyle(
-            color: Colors.black,
+            color: Color(0xFFFCF5E3),
             fontSize: 22,
             fontWeight: FontWeight.w900,
             letterSpacing: -0.5,
@@ -389,12 +389,13 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
+                color: const Color(0xFF04061B),
                 borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFF023341)),
               ),
               child: const Text(
                 'Help',
-                style: TextStyle(color: Colors.black, fontWeight: FontWeight.w600, fontSize: 13),
+                style: TextStyle(color: Color(0xFFFCF5E3), fontWeight: FontWeight.w600, fontSize: 13),
               ),
             ),
           ),
@@ -410,19 +411,19 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'Signing up for',
-                    style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                    style: TextStyle(color: Color(0xFF8C877B), fontSize: 12),
                   ),
                   const SizedBox(height: 2),
                   Row(
                     children: [
                       Text(
                         '$_selectedCity • $_selectedCategory • 🎥',
-                        style: const TextStyle(color: Colors.black, fontSize: 14, fontWeight: FontWeight.w700),
+                        style: const TextStyle(color: Color(0xFFFCF5E3), fontSize: 14, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(width: 4),
-                      const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.black, size: 20),
+                      const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFFFF7100), size: 20),
                     ],
                   ),
                 ],
@@ -435,7 +436,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
             Text(
               'Welcome, ${userName.toLowerCase()}',
               style: const TextStyle(
-                color: Color(0xFF0F172A),
+                color: Color(0xFFFCF5E3),
                 fontSize: 32,
                 fontWeight: FontWeight.w900,
                 letterSpacing: -0.8,
@@ -444,12 +445,12 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
             const SizedBox(height: 6),
             Text(
               'Complete $_remainingStepsCount more steps to start earning.',
-              style: TextStyle(color: Colors.grey.shade700, fontSize: 15),
+              style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 15),
             ),
 
             const SizedBox(height: 18),
 
-            // ── 6-Step Green Progress Bar ──────────────────────────────────
+            // ── 6-Step Progress Bar ──────────────────────────────────
             _buildProgressBar(),
 
             const SizedBox(height: 16),
@@ -474,7 +475,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
                 );
               },
             ),
-            const Divider(color: Color(0xFFF1F5F9), height: 1),
+            const Divider(color: Color(0xFF0B2A38), height: 1),
 
             // Step 2: Creator Portfolio
             _buildStepTile(
@@ -495,7 +496,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
                 );
               },
             ),
-            const Divider(color: Color(0xFFF1F5F9), height: 1),
+            const Divider(color: Color(0xFF0B2A38), height: 1),
 
             // Step 3: Aadhaar Card / ID
             _buildStepTile(
@@ -516,7 +517,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
                 );
               },
             ),
-            const Divider(color: Color(0xFFF1F5F9), height: 1),
+            const Divider(color: Color(0xFF0B2A38), height: 1),
 
             // Step 4: Profile Picture
             _buildStepTile(
@@ -533,18 +534,18 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
                       Container(
                         width: 60,
                         height: 60,
-                        decoration: BoxDecoration(color: Colors.grey.shade100, shape: BoxShape.circle),
-                        child: const Icon(Icons.camera_alt_outlined, color: Colors.black87),
+                        decoration: const BoxDecoration(color: Color(0xFF023341), shape: BoxShape.circle),
+                        child: const Icon(Icons.camera_alt_outlined, color: Color(0xFFFF7100)),
                       ),
                       const SizedBox(width: 14),
-                      const Text('Tap to choose photo from gallery', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w600)),
+                      const Text('Tap to choose photo from gallery', style: TextStyle(color: Color(0xFFFCF5E3), fontWeight: FontWeight.w600)),
                     ],
                   ),
                   onSave: () => setState(() => _stepProfilePicDone = true),
                 );
               },
             ),
-            const Divider(color: Color(0xFFF1F5F9), height: 1),
+            const Divider(color: Color(0xFF0B2A38), height: 1),
 
             // Step 5: Bank Account / UPI
             _buildStepTile(
@@ -565,7 +566,7 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
                 );
               },
             ),
-            const Divider(color: Color(0xFFF1F5F9), height: 1),
+            const Divider(color: Color(0xFF0B2A38), height: 1),
 
             // Step 6: Preferred Language & Categories
             _buildStepTile(
@@ -584,16 +585,16 @@ class _PartnerOnboardingScreenState extends ConsumerState<PartnerOnboardingScree
               height: 54,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.black,
+                  backgroundColor: const Color(0xFFFF7100),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 onPressed: () => _showBottomReviewSheet(userName),
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text('Review Application & Continue', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                    Text('Review Application & Continue', style: TextStyle(color: Color(0xFFFCF5E3), fontWeight: FontWeight.bold, fontSize: 15)),
                     SizedBox(width: 8),
-                    Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
+                    Icon(Icons.arrow_forward_rounded, color: Color(0xFFFCF5E3), size: 18),
                   ],
                 ),
               ),

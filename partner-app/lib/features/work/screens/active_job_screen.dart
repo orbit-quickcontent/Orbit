@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/api_client.dart';
 import '../../../shared/widgets/orbit_map_workspace.dart';
@@ -152,8 +153,8 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const Scaffold(
-        backgroundColor: Color(0xFF0B0D10),
-        body: Center(child: CircularProgressIndicator(color: Color(0xFF38BDF8))),
+        backgroundColor: Color(0xFF000000),
+        body: Center(child: CircularProgressIndicator(color: Color(0xFFFF7100))),
       );
     }
 
@@ -169,13 +170,17 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     final earning = _booking?['partnerSalary'] ?? _booking?['earning'] ?? 500;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0B0D10),
+      backgroundColor: const Color(0xFF000000),
       body: Stack(
         children: [
           // ── 1. Fullscreen Navigation Map Workspace ────────────────────────
           OrbitMapWorkspace(
             isOnline: true,
             isNavigating: stageIdx <= 1,
+            destination: LatLng(
+              (_booking?['latitude'] as num?)?.toDouble() ?? 18.5620,
+              (_booking?['longitude'] as num?)?.toDouble() ?? 73.7880,
+            ),
             destinationAddress: locationName,
           ),
 
@@ -187,9 +192,9 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF15181D),
+                    color: const Color(0xFF04061B),
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFF252B33), width: 1.2),
+                    border: Border.all(color: const Color(0xFF0B2A38), width: 1.2),
                     boxShadow: [
                       BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 16, offset: const Offset(0, 4)),
                     ],
@@ -200,10 +205,10 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1E293B),
+                          color: const Color(0xFF023341),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.turn_right_rounded, color: Color(0xFF38BDF8), size: 28),
+                        child: const Icon(Icons.turn_right_rounded, color: Color(0xFFFF7100), size: 28),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -231,9 +236,9 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               decoration: const BoxDecoration(
-                color: Color(0xFF15181D),
+                color: Color(0xFF04061B),
                 borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                border: Border(top: BorderSide(color: Color(0xFF252B33), width: 1.2)),
+                border: Border(top: BorderSide(color: Color(0xFF0B2A38), width: 1.2)),
                 boxShadow: [
                   BoxShadow(color: Colors.black87, blurRadius: 24, offset: Offset(0, -6)),
                 ],
@@ -260,7 +265,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                             IconButton(
                               icon: Container(
                                 padding: const EdgeInsets.all(8),
-                                decoration: const BoxDecoration(color: Color(0xFF1E293B), shape: BoxShape.circle),
+                                decoration: const BoxDecoration(color: Color(0xFF023341), shape: BoxShape.circle),
                                 child: const Icon(Icons.call_outlined, color: Colors.white, size: 18),
                               ),
                               onPressed: () {},
@@ -268,7 +273,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                             IconButton(
                               icon: Container(
                                 padding: const EdgeInsets.all(8),
-                                decoration: const BoxDecoration(color: Color(0xFF1E293B), shape: BoxShape.circle),
+                                decoration: const BoxDecoration(color: Color(0xFF023341), shape: BoxShape.circle),
                                 child: const Icon(Icons.chat_bubble_outline_rounded, color: Colors.white, size: 18),
                               ),
                               onPressed: () {},
@@ -280,7 +285,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined, color: Color(0xFF38BDF8), size: 16),
+                        const Icon(Icons.location_on_outlined, color: Color(0xFFFF7100), size: 16),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(locationName, style: const TextStyle(color: OrbitColors.textSecondary, fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -326,7 +331,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                       height: 54,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF00E5FF),
+                          backgroundColor: const Color(0xFFFF7100),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                         ),
                         onPressed: _isActionRunning ? null : () => _updateStatus('start-shoot'),
@@ -370,9 +375,9 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1C2027),
+                        color: const Color(0xFF023341),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF252B33)),
+                        border: Border.all(color: const Color(0xFF0B2A38)),
                       ),
                       child: Column(
                         children: [
@@ -413,7 +418,7 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text('UPLOAD FOOTAGE', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
-                        Text('${(_uploadProgress * 100).toInt()}%', style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold, fontSize: 16)),
+                        Text('${(_uploadProgress * 100).toInt()}%', style: const TextStyle(color: Color(0xFFFF7100), fontWeight: FontWeight.bold, fontSize: 16)),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -423,8 +428,8 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                       borderRadius: BorderRadius.circular(4),
                       child: LinearProgressIndicator(
                         value: _uploadProgress,
-                        backgroundColor: const Color(0xFF252B33),
-                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8)),
+                        backgroundColor: const Color(0xFF0B2A38),
+                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFF7100)),
                         minHeight: 8,
                       ),
                     ),

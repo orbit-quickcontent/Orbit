@@ -36,7 +36,7 @@ class OrbitShadows {
   // Primary glow (GO button, active states)
   static final List<BoxShadow> primaryGlow = [
     BoxShadow(
-      color: const Color(0xFF7C5CFF).withValues(alpha: 0.35),
+      color: const Color(0xFFFF7100).withValues(alpha: 0.35),
       blurRadius: 20,
       spreadRadius: 2,
     ),
