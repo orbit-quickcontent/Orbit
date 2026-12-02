@@ -28,10 +28,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useAppStore } from "@/lib/store";
 import { AVATAR_COLORS, AVATAR_PRESETS } from "@/lib/constants";
-import { getInitials } from "@/lib/utils";
 import { type UserRole } from "@/lib/types";
 import { toast } from "sonner";
-import { auth as firebaseAuth } from "@/lib/firebase";
 import OTPVerification from "./otp-verification";
 
 type LoginStep = "profile" | "otp";
@@ -108,8 +106,6 @@ export default function LoginPage() {
       ? AVATAR_PRESETS.find(p => p.id === selectedAvatarPreset)
       : null;
 
-    const isSocial = user.authProvider === "google" || user.authProvider === "apple" || isSocialLogin;
-    
     const userPayload = {
       name: name.trim(),
       email: email.trim(),
@@ -601,41 +597,36 @@ export default function LoginPage() {
                   </div>
 
                   {/* Continue Button */}
-                  {(() => {
-                    const isSocial = user.authProvider === "google" || user.authProvider === "apple" || isSocialLogin;
-                    return (
-                      <>
-                        <Button
-                          onClick={handleProfileComplete}
-                          disabled={!name.trim() || !email.trim()}
-                          className={`w-full mt-6 font-bold py-6 text-base transition-all duration-300 ${
-                            !name.trim() || !email.trim()
-                              ? "bg-white/5 text-muted-foreground/40 cursor-not-allowed"
-                              : isAccentCyan
-                              ? "bg-gradient-to-r from-orbit-cyan to-orbit-purple text-white hover:opacity-90 shadow-lg shadow-orbit-cyan/20"
-                              : "bg-gradient-to-r from-orbit-purple to-orbit-cyan text-white hover:opacity-90 shadow-lg shadow-orbit-purple/20"
-                          }`}
-                        >
-                          <Sparkles className="w-4 h-4 mr-2 text-orbit-cyan animate-pulse" />
-                          Sign In & Enter
-                          <ArrowRight className="w-4 h-4 ml-2" />
-                        </Button>
+                  <>
+                    <Button
+                      onClick={handleProfileComplete}
+                      disabled={!name.trim() || !email.trim()}
+                      className={`w-full mt-6 font-bold py-6 text-base transition-all duration-300 ${
+                        !name.trim() || !email.trim()
+                          ? "bg-white/5 text-muted-foreground/40 cursor-not-allowed"
+                          : isAccentCyan
+                          ? "bg-gradient-to-r from-orbit-cyan to-orbit-purple text-white hover:opacity-90 shadow-lg shadow-orbit-cyan/20"
+                          : "bg-gradient-to-r from-orbit-purple to-orbit-cyan text-white hover:opacity-90 shadow-lg shadow-orbit-purple/20"
+                      }`}
+                    >
+                      <Sparkles className="w-4 h-4 mr-2 text-orbit-cyan animate-pulse" />
+                      Sign In & Enter
+                      <ArrowRight className="w-4 h-4 ml-2" />
+                    </Button>
 
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setName("Demo Creator");
-                            setEmail("demo@orbit-quickcontent.com");
-                            setUser({ name: "Demo Creator", email: "demo@orbit-quickcontent.com", isVerified: true });
-                            if (selectedRole) login(selectedRole);
-                          }}
-                          className="w-full mt-3 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs font-semibold text-orbit-cyan transition-colors"
-                        >
-                          Instant Guest Demo Login
-                        </button>
-                      </>
-                    );
-                  })()}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setName("Demo Creator");
+                        setEmail("demo@orbit-quickcontent.com");
+                        setUser({ name: "Demo Creator", email: "demo@orbit-quickcontent.com", isVerified: true });
+                        if (selectedRole) login(selectedRole);
+                      }}
+                      className="w-full mt-3 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs font-semibold text-orbit-cyan transition-colors"
+                    >
+                      Instant Guest Demo Login
+                    </button>
+                  </>
 
                   {/* Footer links */}
                   <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 mt-6">

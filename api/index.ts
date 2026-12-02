@@ -1,17 +1,31 @@
-import type { VercelRequest, VercelResponse } from '@vercel/node';
+import type { IncomingMessage, ServerResponse } from 'http';
 import app from '../backend/src/server';
 
+interface ServerlessResponse extends ServerResponse {
+  status?: (code: number) => ServerlessResponse;
+  json?: (body: unknown) => ServerlessResponse;
+}
+
 // Serverless function entrypoint for Vercel
-export default function handler(req: VercelRequest, res: VercelResponse) {
+export default function handler(req: IncomingMessage, res: ServerlessResponse) {
   try {
-    return (app as any)(req, res);
-  } catch (error: any) {
+    return (app as (req: IncomingMessage, res: ServerlessResponse) => unknown)(req, res);
+  } catch (error: unknown) {
     console.error('Unhandled serverless function crash:', error);
     if (!res.headersSent) {
-      res.status(500).json({
+      const payload = {
         error: 'Serverless invocation error',
-        message: error?.message || 'Unknown internal error',
-      });
+        message: error instanceof Error ? error.message : 'Unknown internal error',
+      };
+      if (typeof res.status === 'function') {
+        const statusRes = res.status(500);
+        if (typeof statusRes?.json === 'function') {
+          return statusRes.json(payload);
+        }
+      }
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(payload));
     }
   }
 }

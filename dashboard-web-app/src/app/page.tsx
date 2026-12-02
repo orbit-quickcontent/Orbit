@@ -6,7 +6,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import {
   LayoutDashboard,
@@ -19,24 +18,17 @@ import {
   FileText,
   Activity,
   Settings,
-  HelpCircle,
   Search,
   Bell,
   Sun,
   Moon,
   ChevronDown,
   LogOut,
-  FolderLock,
   HardDrive,
-  UserCheck,
   RefreshCw,
   Plus,
   KeyRound
 } from "lucide-react";
-
-// Mock SaaS Analytics charts data
-const revenueChartData = [0, 0, 0, 0, 0, 0, 0]; // In Lakhs or thousands
-const userChartData = [0, 0, 0, 0, 0, 0, 0];
 
 export default function AdminDashboard() {
   const [activeModule, setActiveModule] = useState<string>("overview");
@@ -48,11 +40,11 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState<boolean>(false);
   const [togglingVerify, setTogglingVerify] = useState<string | null>(null);
 
-  const [seeding, setSeeding] = useState<boolean>(false);
+  const [seeding] = useState<boolean>(false);
 
   // States for database entities
   const [partners, setPartners] = useState<any[]>([]);
-  const [clients, setClients] = useState<any[]>([]);
+  const [clients] = useState<any[]>([]);
   const [bookings, setBookings] = useState<any[]>([]);
   const [logs, setLogs] = useState<any[]>([]);
   const [partnerCodes, setPartnerCodes] = useState<any[]>([]);
@@ -217,7 +209,6 @@ export default function AdminDashboard() {
   };
 
   const totalRevenue = bookings.reduce((sum, b) => sum + (b.packagePrice || 0), 0);
-  const cloudStorageUsed = (bookings.length * 12.5).toFixed(1); // 12.5 GB per shoot
   const cloudStoragePercent = Math.min(100, Math.round((bookings.length * 12.5 / 5000) * 100)); // 5000 GB = 5 TB
 
   const getRevenueChartPoints = () => {

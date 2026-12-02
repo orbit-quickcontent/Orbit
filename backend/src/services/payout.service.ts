@@ -1,6 +1,5 @@
 import crypto from "crypto";
 
-const PAYMENT_GATEWAY = process.env.PAYMENT_GATEWAY || "DIRECT_SETTLEMENT";
 const PAYOUT_API_KEY = process.env.PAYOUT_API_KEY || "";
 const PAYOUT_SECRET = process.env.PAYOUT_SECRET || "";
 
@@ -79,9 +78,6 @@ export async function executePayout(
   bookingId: string
 ): Promise<PayoutResult> {
   const hasPayoutCredentials = PAYOUT_API_KEY && PAYOUT_SECRET;
-
-  // Idempotency Key = bookingId + amount to avoid duplicate payout transfers
-  const idempotencyKey = crypto.createHash("sha256").update(`${bookingId}:${amount}`).digest("hex");
 
   if (!hasPayoutCredentials) {
     console.warn("[Payout Service] Running Payout Transfer in Mock Sandbox Mode. (No PAYOUT_API_KEY in .env)");

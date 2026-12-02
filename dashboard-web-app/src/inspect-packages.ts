@@ -1,5 +1,5 @@
 import { db } from './lib/firebase';
-import { collection, getDocs, deleteDoc, doc } from 'firebase/firestore';
+import { collection, getDocs } from 'firebase/firestore';
 
 async function inspect() {
   console.log("Fetching packages from Firestore...");

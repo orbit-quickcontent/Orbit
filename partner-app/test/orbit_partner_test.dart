@@ -8,9 +8,12 @@ import 'package:partner_app/shared/widgets/orbit_card.dart';
 void main() {
   group('Partner App Design Tokens & Analytics', () {
     test('Tokens match unified ORBIT specification', () {
-      expect(OrbitColors.background, const Color(0xFF08090D));
-      expect(OrbitColors.primary, const Color(0xFF7C3AED));
-      expect(OrbitColors.secondary, const Color(0xFF00D9FF));
+      expect(OrbitColors.background, const Color(0xFF000000));
+      expect(OrbitColors.surface, const Color(0xFF04061B));
+      expect(OrbitColors.surfaceElevated, const Color(0xFF023341));
+      expect(OrbitColors.primary, const Color(0xFFFF7100));
+      expect(OrbitColors.secondary, const Color(0xFFFF7100));
+      expect(OrbitColors.textPrimary, const Color(0xFFFCF5E3));
     });
 
     test('Partner analytics logs online/offline and dispatch transitions', () {
@@ -63,7 +66,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Today\'s Earnings'), findsOneWidget);
+      expect(find.text('TODAY\'S EARNINGS'), findsOneWidget);
       expect(find.text('₹1,500'), findsOneWidget);
       expect(find.text('3 jobs completed'), findsOneWidget);
     });

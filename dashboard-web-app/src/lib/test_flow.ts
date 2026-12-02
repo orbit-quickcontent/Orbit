@@ -1,15 +1,7 @@
-import { NextRequest } from 'next/server';
 import { firestoreDb } from './db';
-import { POST as bookingListPost } from '../client/backend/user-handlers'; // Wait, let's verify if user-handlers handles POST user or POST booking. Let's make sure.
-// Ah, booking list handlers are in '../client/backend/booking-list-handlers'
 import { POST as createBooking } from '../client/backend/booking-list-handlers';
 import { POST as dispatchBooking } from '../partner/backend/booking-dispatch-handlers';
 import { POST as acceptBooking } from '../partner/backend/booking-accept-handlers';
-
-
-async function wait(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 async function test() {
   console.log('=== STARTING END-TO-END FLOW TEST ===');
@@ -115,16 +107,6 @@ async function test() {
 
   // 6. Complete Sync
   console.log('\n--- Step 5: Complete Sync (Upload Footage) ---');
-  const syncRequest = new NextRequest(`http://localhost:3000/api/bookings/${bookingId}/sync-complete`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      footageUrls: ['http://aws-s3-test-bucket/1.mp4', 'http://aws-s3-test-bucket/2.mp4'],
-      fileName: '1.mp4',
-      fileSize: 5242880
-    })
-  });
-
   const syncRes = await fetch(`http://localhost:5000/api/bookings/${bookingId}/sync-complete`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

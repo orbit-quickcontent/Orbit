@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Play, CheckCircle, Clock, LogOut, Video, Plus, Sparkles, Briefcase } from "lucide-react";
+import { Play, CheckCircle, Clock, LogOut, Video, Plus, Sparkles } from "lucide-react";
 
 export default function EditorDashboard() {
   const router = useRouter();

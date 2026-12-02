@@ -2,7 +2,6 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth-options";
 import { firestoreDb } from "./db";
 import { NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
 
 export interface SessionUser {
   id: string;

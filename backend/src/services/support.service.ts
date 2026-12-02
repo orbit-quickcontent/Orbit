@@ -25,7 +25,7 @@ export class SupportService {
   static initLiveChat(io: Server) {
     io.on('connection', (socket) => {
       socket.on('join_chat', (data) => {
-        const { userId, role } = data;
+        const { userId } = data;
         const room = `chat:${userId}`;
         socket.join(room);
         logger.info(`User ${userId} joined chat room ${room}`);

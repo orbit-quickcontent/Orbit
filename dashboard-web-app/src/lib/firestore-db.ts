@@ -8,8 +8,7 @@ import {
   updateDoc,
   query,
   where as fsWhere,
-  orderBy as fsOrderBy,
-  limit as fsLimit
+  orderBy as fsOrderBy
 } from 'firebase/firestore';
 
 // ─── Default Demo Seed Data ──────────────────────────────────────────────────
@@ -48,77 +47,6 @@ const defaultPackages = [
       "Priority editing queue"
     ],
     popular: true
-  }
-];
-
-const defaultClientUser = {
-  id: "usr-demo",
-  email: "demo@orbitlogic.io",
-  name: "Test User",
-  phone: "+91 98765 43210",
-  role: "USER",
-  avatarType: "color",
-  avatar: "from-orbit-cyan to-orbit-purple",
-  isOnline: true,
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString()
-};
-
-const defaultPartnerUsers = [
-  {
-    id: "usr-arjun",
-    email: "arjun@orbitlogic.io",
-    name: "Arjun Kapoor",
-    phone: "+91 99999 88888",
-    role: "PARTNER",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  },
-  {
-    id: "usr-priya",
-    email: "priya@orbitlogic.io",
-    name: "Priya Sharma",
-    phone: "+91 99999 77777",
-    role: "PARTNER",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  }
-];
-
-const defaultPartnerProfiles = [
-  {
-    id: "prt-arjun",
-    userId: "usr-arjun",
-    location: "Bandra West, Mumbai",
-    latitude: 19.0596,
-    longitude: 72.8295,
-    availability: true,
-    isVerified: true,
-    rating: 4.9,
-    completedProjects: 48,
-    deviceInfo: "iPhone 15 Pro Max",
-    walletBalance: 24500.0,
-    pendingClearance: 4200.0,
-    totalWithdrawn: 12000.0,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  },
-  {
-    id: "prt-priya",
-    userId: "usr-priya",
-    location: "Andheri East, Mumbai",
-    latitude: 19.1136,
-    longitude: 72.8697,
-    availability: true,
-    isVerified: true,
-    rating: 4.8,
-    completedProjects: 32,
-    deviceInfo: "Google Pixel 8 Pro",
-    walletBalance: 16200.0,
-    pendingClearance: 1900.0,
-    totalWithdrawn: 8500.0,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
   }
 ];
 

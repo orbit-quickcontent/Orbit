@@ -52,7 +52,6 @@ export default function OTPVerification({ email, role, onVerified, onBack }: OTP
   const [error, setError] = useState("");
   const [verified, setVerified] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(30);
-  const [demoOtp, setDemoOtp] = useState<string | null>(null);
   const [useApiFallback, setUseApiFallback] = useState(false);
   const cooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const verifyCalledRef = useRef(false);
@@ -83,7 +82,6 @@ export default function OTPVerification({ email, role, onVerified, onBack }: OTP
   const sendOtp = useCallback(async () => {
     setSendingOtp(true);
     setError("");
-    setDemoOtp(null);
 
     try {
       let generatedOtp: string | undefined;
@@ -105,7 +103,6 @@ export default function OTPVerification({ email, role, onVerified, onBack }: OTP
           description: "This helper toast is only displayed in development.",
           duration: 10000,
         });
-        setDemoOtp(generatedOtp);
       }
 
       setResendCooldown(30);

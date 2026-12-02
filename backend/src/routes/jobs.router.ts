@@ -11,7 +11,7 @@ const router = Router();
 
 router.post('/:queueName', async (req, res) => {
   const { queueName } = req.params;
-  const { jobName, data } = req.body;
+  const { data } = req.body;
 
   try {
     if (queueName === 'orbit-dispatch') {

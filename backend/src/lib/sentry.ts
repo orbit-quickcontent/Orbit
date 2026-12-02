@@ -1,7 +1,6 @@
 import * as Sentry from '@sentry/node';
-import { nodeProfilingIntegration } from '@sentry/profiling-node';
 
-export function initSentry(app: import('express').Express) {
+export function initSentry(_app: import('express').Express) {
   if (process.env.SENTRY_DSN) {
     Sentry.init({
       dsn: process.env.SENTRY_DSN,

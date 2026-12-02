@@ -148,7 +148,7 @@ router.get('/bookings', async (req, res) => {
 
 // GET /api/admin/withdrawals
 router.get('/withdrawals', async (req, res) => {
-  const { status, page = '1' } = req.query;
+  const { status } = req.query;
   const where: any = {};
   if (status) where.status = status;
 

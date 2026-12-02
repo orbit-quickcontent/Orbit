@@ -14,15 +14,6 @@ import { validateBody, bookingSchema } from '@/lib/validation'
 import { logAudit } from '@/lib/auth-server'
 import { generatePresignedUrl } from '@/lib/security'
 
-interface CreateBookingBody {
-  userId: string
-  packageId: string
-  bookingDate: string
-  timeSlot: string
-  location?: string
-  notes?: string
-}
-
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url)

@@ -1,5 +1,4 @@
 import prisma from './lib/prisma';
-import bcrypt from 'bcryptjs';
 import { logger } from './lib/logger';
 
 async function seed() {

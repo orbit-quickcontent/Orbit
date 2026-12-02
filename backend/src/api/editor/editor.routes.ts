@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import prisma from '../../lib/prisma';
 import { authenticate, authorize } from '../../middleware/auth.middleware';
-import { emitToEditor, emitToBooking, emitToClient, SOCKET_EVENTS } from '../../services/socket.service';
+import { emitToBooking, emitToClient, SOCKET_EVENTS } from '../../services/socket.service';
 import { creditPartnerEarning } from '../../services/wallet.service';
 import { logger } from '../../lib/logger';
 
@@ -60,7 +60,7 @@ router.post('/jobs/:id/claim', authenticate, authorize('EDITOR'), async (req, re
   const bookingId = req.params.id;
 
   try {
-    const result = await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({
         where: { id: bookingId },
         select: { status: true, editorId: true, userId: true },
