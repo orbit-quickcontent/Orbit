@@ -1,5 +1,9 @@
-import java.util.Properties
+import com.android.build.api.dsl.ApplicationExtension
 import java.io.FileInputStream
+import java.util.Properties
+import org.gradle.kotlin.dsl.configure
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
 plugins {
     id("com.android.application")
@@ -9,7 +13,7 @@ plugins {
     id("com.google.gms.google-services")
 }
 
-android {
+extensions.configure<ApplicationExtension> {
     namespace = "com.orbit.client"
     compileSdk = 36
 
@@ -24,10 +28,6 @@ android {
             force("androidx.core:core:1.15.0")
             force("androidx.core:core-ktx:1.15.0")
         }
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
     }
 
     signingConfigs {
@@ -86,6 +86,12 @@ android {
                 "proguard-rules.pro"
             )
         }
+    }
+}
+
+extensions.configure<KotlinAndroidProjectExtension> {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 
