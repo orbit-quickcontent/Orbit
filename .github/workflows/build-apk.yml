@@ -36,6 +36,11 @@ jobs:
           cache: true
           cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:"
 
+      - name: Configure Flutter JDK
+        run: |
+          java -version
+          flutter config --jdk-dir="$JAVA_HOME"
+
       - name: Gradle Cache
         uses: gradle/actions/setup-gradle@v4
 
@@ -73,6 +78,11 @@ jobs:
           channel: 'stable'
           cache: true
           cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:"
+
+      - name: Configure Flutter JDK
+        run: |
+          java -version
+          flutter config --jdk-dir="$JAVA_HOME"
 
       - name: Gradle Cache
         uses: gradle/actions/setup-gradle@v4

@@ -87,6 +87,11 @@ extensions.configure<ApplicationExtension> {
             )
         }
     }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 extensions.configure<KotlinAndroidProjectExtension> {

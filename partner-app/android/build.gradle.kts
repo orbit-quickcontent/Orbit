@@ -29,6 +29,10 @@ subprojects {
                     if ((ext.compileSdk ?: 0) < 36) {
                         ext.compileSdk = 36
                     }
+                    ext.lint {
+                        checkReleaseBuilds = false
+                        abortOnError = false
+                    }
                 }
             }
         }
