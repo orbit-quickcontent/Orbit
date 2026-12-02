@@ -41,7 +41,6 @@
     "examples",
     "mini-services",
     "functions",
-    "src/app/_api_backup",
     "src/cleanup-packages.ts",
     "src/inspect-packages.ts",
     "src/lib/test_flow.ts"
