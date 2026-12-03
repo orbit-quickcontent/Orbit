@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/orbit_theme.dart';
 import 'orbit_button.dart';
+import 'orbit_card.dart';
 
-/// Zero-State Component (Clear explanation + Actionable next step)
+/// Zero-State Component
 class OrbitEmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -21,46 +23,42 @@ class OrbitEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(OrbitSpacing.space32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: OrbitColors.surfaceElevated,
-                shape: BoxShape.circle,
-                border: Border.all(color: OrbitColors.borderMedium, width: 1),
-              ),
-              child: Icon(icon, size: 36, color: OrbitColors.secondary),
+    final palette = OrbitPalette.of(context);
+    return OrbitCard(
+      padding: const EdgeInsets.all(OrbitSpacing.space24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: palette.surfaceMuted,
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: OrbitSpacing.space24),
-            Text(
-              title,
-              style: OrbitTypography.headingMedium,
-              textAlign: TextAlign.center,
+            child: Icon(icon, size: 24, color: palette.textPrimary),
+          ),
+          const SizedBox(height: OrbitSpacing.space16),
+          Text(
+            title,
+            style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: OrbitSpacing.space8),
+          Text(
+            description,
+            style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+            textAlign: TextAlign.center,
+          ),
+          if (ctaLabel != null && onCtaPressed != null) ...[
+            const SizedBox(height: OrbitSpacing.space20),
+            OrbitPrimaryButton(
+              label: ctaLabel!,
+              height: OrbitSpacing.minTouchTarget,
+              onPressed: onCtaPressed,
             ),
-            const SizedBox(height: OrbitSpacing.space8),
-            Text(
-              description,
-              style: OrbitTypography.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-            if (ctaLabel != null && onCtaPressed != null) ...[
-              const SizedBox(height: OrbitSpacing.space32),
-              SizedBox(
-                width: 220,
-                child: OrbitPrimaryButton(
-                  label: ctaLabel!,
-                  onPressed: onCtaPressed,
-                ),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }
@@ -74,44 +72,48 @@ class OrbitErrorState extends StatelessWidget {
 
   const OrbitErrorState({
     super.key,
-    this.title = 'Something went wrong',
-    this.description = 'We encountered an error loading this data. Please try again.',
+    this.title = 'Couldn\'t load right now',
+    this.description = 'Check your connection and try again.',
     required this.onRetry,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(OrbitSpacing.space32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: OrbitColors.danger.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-                border: Border.all(color: OrbitColors.danger.withValues(alpha: 0.3)),
-              ),
-              child: const Icon(Icons.warning_amber_rounded, size: 36, color: OrbitColors.danger),
+    final palette = OrbitPalette.of(context);
+    return OrbitCard(
+      padding: const EdgeInsets.all(OrbitSpacing.space24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: palette.dangerSurface,
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: OrbitSpacing.space20),
-            Text(title, style: OrbitTypography.headingMedium, textAlign: TextAlign.center),
-            const SizedBox(height: OrbitSpacing.space8),
-            Text(description, style: OrbitTypography.bodyMedium, textAlign: TextAlign.center),
-            const SizedBox(height: OrbitSpacing.space24),
-            SizedBox(
-              width: 180,
-              child: OrbitSecondaryButton(
-                label: 'Try Again',
-                icon: Icons.refresh,
-                onPressed: onRetry,
-              ),
-            ),
-          ],
-        ),
+            child: Icon(LucideIcons.circleAlert, size: 24, color: palette.danger),
+          ),
+          const SizedBox(height: OrbitSpacing.space16),
+          Text(
+            title,
+            style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: OrbitSpacing.space8),
+          Text(
+            description,
+            style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: OrbitSpacing.space20),
+          OrbitSecondaryButton(
+            label: 'Try again',
+            icon: LucideIcons.refreshCw,
+            height: OrbitSpacing.minTouchTarget,
+            onPressed: onRetry,
+          ),
+        ],
       ),
     );
   }

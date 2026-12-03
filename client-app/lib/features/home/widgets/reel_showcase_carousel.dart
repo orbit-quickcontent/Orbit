@@ -1,6 +1,9 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../shared/widgets/orbit_button.dart';
+import '../../../shared/widgets/orbit_card.dart';
+import '../../../shared/widgets/orbit_loading.dart';
 
 class SampleReelItem {
   final String id;
@@ -10,8 +13,7 @@ class SampleReelItem {
   final String views;
   final double rating;
   final String creatorName;
-  final List<Color> gradient;
-  final IconData categoryIcon;
+  final String imageAsset;
 
   const SampleReelItem({
     required this.id,
@@ -21,8 +23,7 @@ class SampleReelItem {
     required this.views,
     required this.rating,
     required this.creatorName,
-    required this.gradient,
-    required this.categoryIcon,
+    required this.imageAsset,
   });
 }
 
@@ -35,8 +36,7 @@ const List<SampleReelItem> defaultSampleReels = [
     views: '18.4K',
     rating: 4.9,
     creatorName: 'Arjun K. (Pro Creator)',
-    gradient: [Color(0xFF023341), Color(0xFF041C2A), Color(0xFF04061B)],
-    categoryIcon: Icons.checkroom_rounded,
+    imageAsset: 'assets/images/reel_fashion.jpg',
   ),
   SampleReelItem(
     id: 'reel_2',
@@ -46,8 +46,7 @@ const List<SampleReelItem> defaultSampleReels = [
     views: '24.1K',
     rating: 5.0,
     creatorName: 'Neha S. (Food Cinematographer)',
-    gradient: [Color(0xFF4A2200), Color(0xFF281202), Color(0xFF04061B)],
-    categoryIcon: Icons.restaurant_rounded,
+    imageAsset: 'assets/images/reel_food.jpg',
   ),
   SampleReelItem(
     id: 'reel_3',
@@ -57,8 +56,7 @@ const List<SampleReelItem> defaultSampleReels = [
     views: '31.2K',
     rating: 4.9,
     creatorName: 'Vikram R. (Action Filmmaker)',
-    gradient: [Color(0xFF023341), Color(0xFF031F29), Color(0xFF04061B)],
-    categoryIcon: Icons.fitness_center_rounded,
+    imageAsset: 'assets/images/reel_fitness.jpg',
   ),
   SampleReelItem(
     id: 'reel_4',
@@ -68,8 +66,7 @@ const List<SampleReelItem> defaultSampleReels = [
     views: '15.8K',
     rating: 4.8,
     creatorName: 'Rohan D. (Drone & Arch)',
-    gradient: [Color(0xFF064457), Color(0xFF022633), Color(0xFF04061B)],
-    categoryIcon: Icons.apartment_rounded,
+    imageAsset: 'assets/images/reel_realestate.jpg',
   ),
   SampleReelItem(
     id: 'reel_5',
@@ -79,362 +76,381 @@ const List<SampleReelItem> defaultSampleReels = [
     views: '42.0K',
     rating: 5.0,
     creatorName: 'Priya M. (Product Specialist)',
-    gradient: [Color(0xFF331802), Color(0xFF190C06), Color(0xFF04061B)],
-    categoryIcon: Icons.devices_rounded,
+    imageAsset: 'assets/images/reel_tech.jpg',
   ),
 ];
 
-class OrbitReelShowcaseCarousel extends StatefulWidget {
+/// Existing categories derived directly from the showcase catalogue.
+List<String> get defaultReelCategories => [
+      'All',
+      ...defaultSampleReels.map((r) => r.category),
+    ];
+
+class OrbitReelShowcaseCarousel extends StatelessWidget {
   final List<SampleReelItem> reels;
+  final bool isLoading;
   final VoidCallback? onBookNow;
 
   const OrbitReelShowcaseCarousel({
     super.key,
     this.reels = defaultSampleReels,
+    this.isLoading = false,
     this.onBookNow,
   });
 
-  @override
-  State<OrbitReelShowcaseCarousel> createState() => _OrbitReelShowcaseCarouselState();
-}
-
-class _OrbitReelShowcaseCarouselState extends State<OrbitReelShowcaseCarousel> {
-  late final ScrollController _scrollController;
-  Timer? _autoScrollTimer;
-  bool _isUserInteracting = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController = ScrollController();
-    _startAutoScroll();
-  }
-
-  @override
-  void dispose() {
-    _autoScrollTimer?.cancel();
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _startAutoScroll() {
-    _autoScrollTimer?.cancel();
-    _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 40), (_) {
-      if (!_isUserInteracting && _scrollController.hasClients) {
-        final maxScroll = _scrollController.position.maxScrollExtent;
-        final currentScroll = _scrollController.offset;
-        final nextScroll = currentScroll + 1.2;
-
-        if (nextScroll >= maxScroll) {
-          _scrollController.jumpTo(0);
-        } else {
-          _scrollController.jumpTo(nextScroll);
-        }
-      }
-    });
-  }
-
-  void _pauseAutoScroll() {
-    setState(() => _isUserInteracting = true);
-  }
-
-  void _resumeAutoScrollAfterDelay() {
-    Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _isUserInteracting = false);
-    });
-  }
-
   void _openReelModal(BuildContext context, SampleReelItem reel) {
-    _pauseAutoScroll();
     OrbitMotion.lightTap();
+    final palette = OrbitPalette.of(context);
 
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
-      backgroundColor: OrbitColors.surface,
+      backgroundColor: palette.isDark ? palette.surfaceElevated : palette.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(OrbitRadius.r20)),
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+            left: OrbitSpacing.sidePadding,
+            right: OrbitSpacing.sidePadding,
+            top: OrbitSpacing.space12,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + OrbitSpacing.space24,
           ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-            Center(
-              child: Container(
-                width: 44,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: OrbitColors.borderMedium,
-                  borderRadius: BorderRadius.circular(2),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: palette.borderMedium,
+                      borderRadius: OrbitRadius.pill,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Video Mockup Container
-            Container(
-              height: 240,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                gradient: LinearGradient(
-                  colors: reel.gradient,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                const SizedBox(height: OrbitSpacing.space20),
+                ClipRRect(
+                  borderRadius: OrbitRadius.card,
+                  child: SizedBox(
+                    height: 260,
+                    width: double.infinity,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.asset(
+                          reel.imageAsset,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: palette.surfaceMuted,
+                            child: Center(
+                              child: Icon(
+                                LucideIcons.film,
+                                size: 32,
+                                color: palette.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                Color(0x7304061B),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Center(
+                          child: Container(
+                            width: 52,
+                            height: 52,
+                            decoration: const BoxDecoration(
+                              color: Color(0xCC04061B),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              LucideIcons.play,
+                              size: 22,
+                              color: palette.textOnDark,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          bottom: OrbitSpacing.space12,
+                          left: OrbitSpacing.space12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: OrbitSpacing.space12,
+                              vertical: OrbitSpacing.space4,
+                            ),
+                            decoration: const BoxDecoration(
+                              color: Color(0xCC04061B),
+                              borderRadius: OrbitRadius.pill,
+                            ),
+                            child: Text(
+                              '${reel.category} · ${reel.duration}',
+                              style: OrbitTypography.captionSemiBold.copyWith(
+                                color: palette.textOnDark,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                border: Border.all(color: OrbitColors.borderMedium),
-              ),
-              child: Stack(
-                children: [
-                  Center(
-                    child: Container(
-                      width: 60,
-                      height: 60,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withValues(alpha: 0.2),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 2),
-                      ),
-                      child: const Icon(Icons.play_arrow_rounded, size: 36, color: Colors.white),
-                    ),
-                  ),
-                  Positioned(
-                    top: 14,
-                    right: 14,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.remove_red_eye_outlined, size: 14, color: Colors.white70),
-                          const SizedBox(width: 4),
-                          Text(reel.views, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 14,
-                    left: 14,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(reel.categoryIcon, size: 14, color: OrbitColors.secondary),
-                          const SizedBox(width: 4),
-                          Text(reel.category, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-            Text(reel.title, style: OrbitTypography.headingMedium),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                const Icon(Icons.star_rounded, size: 16, color: Colors.amber),
-                const SizedBox(width: 4),
+                const SizedBox(height: OrbitSpacing.space20),
                 Text(
-                  '${reel.rating} • Shot by ${reel.creatorName}',
-                  style: OrbitTypography.bodySmall.copyWith(color: OrbitColors.textSecondary),
+                  reel.title,
+                  style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                ),
+                const SizedBox(height: OrbitSpacing.space8),
+                Row(
+                  children: [
+                    Icon(LucideIcons.star, size: 16, color: palette.textPrimary),
+                    const SizedBox(width: OrbitSpacing.space4),
+                    Expanded(
+                      child: Text(
+                        '${reel.rating} · Shot by ${reel.creatorName}',
+                        style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: OrbitSpacing.space24),
+                OrbitPrimaryButton(
+                  label: 'Book a shoot in this style',
+                  icon: LucideIcons.video,
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    onBookNow?.call();
+                  },
                 ),
               ],
             ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  widget.onBookNow?.call();
-                },
-                icon: const Icon(Icons.bolt_rounded, color: OrbitColors.textPrimary),
-                label: const Text(
-                  'BOOK A SHOOT IN THIS STYLE',
-                  style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5, color: OrbitColors.textPrimary),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: OrbitColors.secondary,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
-    ),
-  ),
-).whenComplete(_resumeAutoScrollAfterDelay);
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final displayList = [...widget.reels, ...widget.reels, ...widget.reels, ...widget.reels];
+    final palette = OrbitPalette.of(context);
 
-    return Listener(
-      onPointerDown: (_) => _pauseAutoScroll(),
-      onPointerUp: (_) => _resumeAutoScrollAfterDelay(),
-      child: SizedBox(
-        height: 225,
-        child: ListView.builder(
-          controller: _scrollController,
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          itemCount: displayList.length,
-          itemBuilder: (context, index) {
-            final reel = displayList[index];
-            return Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: GestureDetector(
-                onTap: () => _openReelModal(context, reel),
-                child: Container(
-                  width: 160,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    gradient: LinearGradient(
-                      colors: reel.gradient,
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
-                    border: Border.all(
-                      color: OrbitColors.borderMedium,
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.35),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Stack(
-                    children: [
-                      // Top Badges
-                      Positioned(
-                        top: 8,
-                        left: 8,
-                        right: 8,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.65),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                reel.duration,
-                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.65),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.star_rounded, size: 10, color: Colors.amber),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    '${reel.rating}',
-                                    style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Center Glowing Play Button
-                      Center(
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.black.withValues(alpha: 0.45),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.5),
-                          ),
-                          child: const Icon(
-                            Icons.play_arrow_rounded,
-                            color: Colors.white,
-                            size: 28,
-                          ),
-                        ),
-                      ),
-
-                      // Bottom Info
-                      Positioned(
-                        bottom: 8,
-                        left: 8,
-                        right: 8,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              reel.category.toUpperCase(),
-                              style: TextStyle(
-                                color: OrbitColors.secondary.withValues(alpha: 0.9),
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.5,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              reel.title,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                height: 1.15,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+    if (isLoading) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.sidePadding),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: List.generate(
+            3,
+            (index) => Padding(
+              padding: EdgeInsets.only(right: index < 2 ? OrbitSpacing.cardGap : 0),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  OrbitLoadingSkeleton(width: 152, height: 270, borderRadius: OrbitRadius.r20),
+                  SizedBox(height: OrbitSpacing.space8),
+                  OrbitLoadingSkeleton(width: 96, height: 12, borderRadius: 6),
+                  SizedBox(height: OrbitSpacing.space4),
+                  OrbitLoadingSkeleton(width: 136, height: 16, borderRadius: 6),
+                ],
               ),
-            );
-          },
+            ),
+          ),
         ),
+      );
+    }
+
+    if (reels.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.sidePadding),
+        child: OrbitCard(
+          padding: const EdgeInsets.all(OrbitSpacing.space24),
+          child: SizedBox(
+            width: double.infinity,
+            child: Text(
+              'No reels in this category yet.',
+              style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
+
+    const double cardWidth = 152;
+    const double thumbHeight = cardWidth * 16 / 9; // 9:16 portrait ratio
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.sidePadding),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: List.generate(reels.length, (index) {
+          final reel = reels[index];
+          return Padding(
+            padding: EdgeInsets.only(right: index < reels.length - 1 ? OrbitSpacing.cardGap : 0),
+            child: SizedBox(
+              width: cardWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // 9:16 video thumbnail
+                  ClipRRect(
+                    borderRadius: OrbitRadius.card,
+                    child: SizedBox(
+                      width: cardWidth,
+                      height: thumbHeight,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.asset(
+                            reel.imageAsset,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              color: palette.surfaceMuted,
+                              child: Center(
+                                child: Icon(
+                                  LucideIcons.film,
+                                  size: 28,
+                                  color: palette.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: 64,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Colors.transparent, Color(0x9904061B)],
+                                ),
+                              ),
+                            ),
+                          ),
+                          Center(
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: const BoxDecoration(
+                                color: Color(0xB304061B),
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                LucideIcons.play,
+                                color: palette.textOnDark,
+                                size: 16,
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: OrbitSpacing.space8,
+                            right: OrbitSpacing.space8,
+                            bottom: OrbitSpacing.space8,
+                            child: Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              runSpacing: OrbitSpacing.space4,
+                              spacing: OrbitSpacing.space4,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: OrbitSpacing.space8,
+                                    vertical: OrbitSpacing.space4,
+                                  ),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xCC04061B),
+                                    borderRadius: OrbitRadius.pill,
+                                  ),
+                                  child: Text(
+                                    reel.duration,
+                                    style: OrbitTypography.captionSemiBold.copyWith(
+                                      color: palette.textOnDark,
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: OrbitSpacing.space8,
+                                    vertical: OrbitSpacing.space4,
+                                  ),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xCC04061B),
+                                    borderRadius: OrbitRadius.pill,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        LucideIcons.star,
+                                        size: 12,
+                                        color: palette.textOnDark,
+                                      ),
+                                      const SizedBox(width: OrbitSpacing.space4),
+                                      Text(
+                                        '${reel.rating}',
+                                        style: OrbitTypography.captionSemiBold.copyWith(
+                                          color: palette.textOnDark,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Positioned.fill(
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () => _openReelModal(context, reel),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: OrbitSpacing.space8),
+                  Text(
+                    reel.category,
+                    style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    reel.title,
+                    style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
       ),
     );
   }

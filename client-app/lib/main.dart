@@ -17,13 +17,7 @@ void main() async {
     return true;
   };
 
-  // Set system UI overlay style
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: Color(0xFF000000),
-    systemNavigationBarIconBrightness: Brightness.light,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(OrbitTheme.lightSystemUi);
 
   // Lock to portrait
   try {
@@ -49,21 +43,27 @@ class OrbitClientApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
+    final themeMode = ref.watch(themeModeProvider);
+
     return MaterialApp.router(
       title: 'ORBIT',
       debugShowCheckedModeBanner: false,
-      theme: OrbitClientTheme.theme,
+      theme: OrbitTheme.lightTheme,
+      darkTheme: OrbitTheme.darkTheme,
+      themeMode: themeMode,
       routerConfig: router,
       builder: (context, child) {
+        final palette = OrbitPalette.of(context);
+        SystemChrome.setSystemUIOverlayStyle(OrbitTheme.systemUiFor(context));
         ErrorWidget.builder = (FlutterErrorDetails details) {
-          return const Material(
-            color: Color(0xFF000000),
+          return Material(
+            color: palette.background,
             child: Center(
               child: Padding(
-                padding: EdgeInsets.all(24.0),
+                padding: const EdgeInsets.all(24.0),
                 child: Text(
                   'Something went wrong. Please restart the app.',
-                  style: TextStyle(color: Color(0xFFFCF5E3), fontSize: 14),
+                  style: OrbitTypography.body.copyWith(color: palette.textPrimary),
                   textAlign: TextAlign.center,
                 ),
               ),

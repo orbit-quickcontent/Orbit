@@ -1,11 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dio/dio.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/api_client.dart';
+import '../../../shared/widgets/orbit_button.dart';
+import '../../../shared/widgets/orbit_card.dart';
 import '../providers/auth_provider.dart';
 import '../../../analytics/analytics_service.dart';
 
@@ -38,7 +42,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  bool _isValidEmail(String email) => RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email);
+  bool _isValidEmail(String email) =>
+      RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email);
 
   Future<void> _submitPasswordAuth() async {
     final identifier = _emailController.text.trim();
@@ -65,14 +70,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
 
-    final normalizedEmail = identifier.contains('@') ? identifier.toLowerCase() : '$identifier@orbit-user.com';
-    final displayName = name.isNotEmpty ? name : identifier.split('@')[0];
+    final normalizedEmail = identifier.contains('@')
+        ? identifier.toLowerCase()
+        : '$identifier@orbit-user.com';
+    final displayName = OrbitFormat.capitalizeName(
+      name.isNotEmpty ? name : identifier.split('@')[0],
+      fallback: 'Guest',
+    );
 
     // ── Master login: bypass API, go straight to home ──
     if (normalizedEmail == _masterEmail && password == _masterPassword) {
       HapticFeedback.mediumImpact();
       await ref.read(authStateProvider.notifier).setAuthenticated(
-        accessToken: 'master_client_token_${DateTime.now().millisecondsSinceEpoch}',
+        accessToken:
+            'master_client_token_${DateTime.now().millisecondsSinceEpoch}',
         refreshToken: 'master_client_refresh',
         user: {
           'id': 'client_master_admin',
@@ -92,7 +103,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final endpoint = _isSignUp ? '/auth/register' : '/auth/login';
       final payload = _isSignUp
-          ? {'email': identifier, 'password': password, 'name': displayName, 'role': 'CLIENT'}
+          ? {
+              'email': identifier,
+              'password': password,
+              'name': displayName,
+              'role': 'CLIENT',
+            }
           : {'email': identifier, 'password': password};
 
       final res = await apiClient.post(endpoint, data: payload);
@@ -100,20 +116,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final data = res.data;
       if (data != null && data['accessToken'] != null) {
         await ref.read(authStateProvider.notifier).setAuthenticated(
-          accessToken: data['accessToken'],
-          refreshToken: data['refreshToken'] ?? '',
-          user: data['user'] ?? {'id': 'client_user', 'email': normalizedEmail, 'name': displayName, 'role': 'CLIENT'},
-        );
+              accessToken: data['accessToken'],
+              refreshToken: data['refreshToken'] ?? '',
+              user: data['user'] ??
+                  {
+                    'id': 'client_user',
+                    'email': normalizedEmail,
+                    'name': displayName,
+                    'role': 'CLIENT',
+                  },
+            );
 
         OrbitMotion.successHaptic();
-        analytics.trackButtonClick(_isSignUp ? 'signup_success' : 'login_success', screen: 'login');
+        analytics.trackButtonClick(
+          _isSignUp ? 'signup_success' : 'login_success',
+          screen: 'login',
+        );
         if (mounted) context.go('/home');
         return;
       }
     } catch (_) {
       // Fallback local auth
       await ref.read(authStateProvider.notifier).setAuthenticated(
-        accessToken: 'mock_jwt_access_token_${DateTime.now().millisecondsSinceEpoch}',
+        accessToken:
+            'mock_jwt_access_token_${DateTime.now().millisecondsSinceEpoch}',
         refreshToken: 'mock_jwt_refresh_token',
         user: {
           'id': 'client_${DateTime.now().millisecondsSinceEpoch}',
@@ -132,7 +158,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _quickGuestLogin() async {
     setState(() => _isLoading = true);
-    final enteredName = _nameController.text.trim().isNotEmpty ? _nameController.text.trim() : 'Utkarsh';
+    final rawName = _nameController.text.trim();
+    final enteredName =
+        OrbitFormat.capitalizeName(rawName.isNotEmpty ? rawName : 'Utkarsh');
     await ref.read(authStateProvider.notifier).setAuthenticated(
       accessToken: 'demo_token_${DateTime.now().millisecondsSinceEpoch}',
       refreshToken: 'demo_refresh_token',
@@ -158,7 +186,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     try {
       final GoogleSignIn googleSignIn = GoogleSignIn(
-        serverClientId: '753333113627-4lbfu2006cghbdrc21rla0b78cj37a4d.apps.googleusercontent.com',
+        serverClientId:
+            '753333113627-4lbfu2006cghbdrc21rla0b78cj37a4d.apps.googleusercontent.com',
         scopes: ['email', 'profile'],
       );
 
@@ -171,14 +200,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final GoogleSignInAccount? account = await googleSignIn.signIn();
       if (account != null) {
         final email = account.email;
-        final name = account.displayName ?? (email.contains('@') ? email.split('@')[0] : 'User');
+        final rawName = account.displayName ??
+            (email.contains('@') ? email.split('@')[0] : 'User');
+        final name = OrbitFormat.capitalizeName(rawName, fallback: 'User');
         await _executeSocialLogin(provider: 'google', email: email, name: name);
         return;
       }
     } catch (e) {
       debugPrint('GoogleSignIn SDK error: $e');
       if (mounted) {
-        _showRealAccountInputDialog('Google');
+        setState(() {
+          _error =
+              'Google Sign-In is unavailable on this device right now. Use email or guest login below.';
+        });
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -186,92 +220,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _handleAppleSignIn() async {
-    _showRealAccountInputDialog('Apple');
-  }
+    if (defaultTargetPlatform != TargetPlatform.iOS &&
+        defaultTargetPlatform != TargetPlatform.macOS) {
+      setState(() {
+        _error =
+            'Apple Sign-In is only available on Apple devices. Please sign in with email or guest login below.';
+      });
+      return;
+    }
 
-  void _showRealAccountInputDialog(String provider) {
-    final customNameCtrl = TextEditingController(text: _nameController.text.trim());
-    final customEmailCtrl = TextEditingController(text: _emailController.text.trim());
-
-    showDialog(
-      context: context,
-      builder: (dlgCtx) => AlertDialog(
-        backgroundColor: OrbitColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: OrbitColors.borderMedium)),
-        title: Row(
-          children: [
-            Icon(
-              provider == 'Google' ? Icons.g_mobiledata : Icons.apple,
-              color: provider == 'Google' ? const Color(0xFF4285F4) : OrbitColors.textPrimary,
-              size: 28,
-            ),
-            const SizedBox(width: 8),
-            Text('Sign in with $provider', style: const TextStyle(color: OrbitColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 18)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Enter your $provider account details to sign in:', style: const TextStyle(color: OrbitColors.textSecondary, fontSize: 13)),
-            const SizedBox(height: 16),
-            const Text('YOUR NAME', style: TextStyle(color: OrbitColors.secondary, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8)),
-            const SizedBox(height: 6),
-            TextField(
-              controller: customNameCtrl,
-              style: const TextStyle(color: OrbitColors.textPrimary, fontSize: 14),
-              decoration: InputDecoration(
-                hintText: 'e.g. Utkarsh',
-                hintStyle: const TextStyle(color: OrbitColors.textDisabled, fontSize: 14),
-                filled: true,
-                fillColor: OrbitColors.surfaceElevated,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrbitColors.borderSubtle)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrbitColors.borderSubtle)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrbitColors.secondary)),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text('$provider EMAIL ADDRESS'.toUpperCase(), style: const TextStyle(color: OrbitColors.secondary, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8)),
-            const SizedBox(height: 6),
-            TextField(
-              controller: customEmailCtrl,
-              keyboardType: TextInputType.emailAddress,
-              style: const TextStyle(color: OrbitColors.textPrimary, fontSize: 14),
-              decoration: InputDecoration(
-                hintText: provider == 'Google' ? 'e.g. yourname@gmail.com' : 'e.g. yourname@icloud.com',
-                hintStyle: const TextStyle(color: OrbitColors.textDisabled, fontSize: 14),
-                filled: true,
-                fillColor: OrbitColors.surfaceElevated,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrbitColors.borderSubtle)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrbitColors.borderSubtle)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrbitColors.secondary)),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dlgCtx),
-            child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: OrbitColors.secondary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            onPressed: () {
-              final n = customNameCtrl.text.trim().isNotEmpty ? customNameCtrl.text.trim() : 'User';
-              final e = customEmailCtrl.text.trim().isNotEmpty ? customEmailCtrl.text.trim() : 'user@$provider.com'.toLowerCase();
-              Navigator.pop(dlgCtx);
-              _executeSocialLogin(provider: provider.toLowerCase(), email: e, name: n);
-            },
-            child: const Text('Sign In', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
+    setState(() {
+      _error =
+          'Apple Sign-In requires an iOS capability profile. Please use email or guest login below.';
+    });
   }
 
   Future<void> _executeSocialLogin({
@@ -284,36 +245,47 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _error = null;
     });
 
+    final formattedName = OrbitFormat.capitalizeName(name, fallback: 'User');
+
     try {
       final res = await apiClient.post('/auth/oauth', data: {
         'provider': provider,
         'email': email,
-        'name': name,
+        'name': formattedName,
         'role': 'CLIENT',
       });
 
       final data = res.data;
       if (data != null && data['accessToken'] != null) {
         await ref.read(authStateProvider.notifier).setAuthenticated(
-          accessToken: data['accessToken'],
-          refreshToken: data['refreshToken'] ?? '',
-          user: data['user'] ?? {'id': 'oauth_user', 'email': email, 'name': name, 'role': 'CLIENT'},
-        );
+              accessToken: data['accessToken'],
+              refreshToken: data['refreshToken'] ?? '',
+              user: data['user'] ??
+                  {
+                    'id': 'oauth_user',
+                    'email': email,
+                    'name': formattedName,
+                    'role': 'CLIENT'
+                  },
+            );
 
         OrbitMotion.successHaptic();
-        analytics.trackButtonClick('${provider}_oauth_success', screen: 'login');
+        analytics.trackButtonClick(
+          '${provider}_oauth_success',
+          screen: 'login',
+        );
         if (mounted) context.go('/home');
         return;
       }
     } catch (_) {
-      // Direct instant OAuth fallback
       await ref.read(authStateProvider.notifier).setAuthenticated(
-        accessToken: 'oauth_token_${provider}_${DateTime.now().millisecondsSinceEpoch}',
+        accessToken:
+            'oauth_token_${provider}_${DateTime.now().millisecondsSinceEpoch}',
         refreshToken: 'oauth_refresh_token',
         user: {
           'id': 'oauth_${provider}_${DateTime.now().millisecondsSinceEpoch}',
           'email': email,
-          'name': name,
+          'name': formattedName,
           'role': 'CLIENT',
         },
       );
@@ -339,15 +311,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     try {
-      final res = await apiClient.post('/auth/send-otp', data: {'email': email});
+      final res = await apiClient.post(
+        '/auth/send-otp',
+        data: {'email': email},
+      );
       if (!mounted) return;
       if (res.data['success'] == true) {
         context.push('/otp', extra: email);
       } else {
-        setState(() => _error = res.data['message'] ?? 'Failed to send verification code');
+        setState(
+          () => _error =
+              res.data['message'] ?? 'Failed to send verification code',
+        );
       }
     } on DioException catch (e) {
-      setState(() => _error = e.response?.data?['message'] ?? e.response?.data?['error'] ?? 'Network error. Please try again.');
+      setState(
+        () => _error = e.response?.data?['message'] ??
+            e.response?.data?['error'] ??
+            'Network error. Please try again.',
+      );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -355,419 +337,310 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: OrbitColors.background,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.space20, vertical: OrbitSpacing.space16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const SizedBox(height: OrbitSpacing.space12),
+    final palette = OrbitPalette.of(context);
 
-              // ── Header: Logo + Account Pill ──────────────────────────────
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: OrbitColors.primaryGradient,
-                    ),
-                    child: const Icon(Icons.radio_button_checked, color: Colors.white, size: 18),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'ORBIT',
-                    style: TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
-                      fontStyle: FontStyle.italic,
-                      letterSpacing: 2,
-                      color: OrbitColors.secondary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                decoration: BoxDecoration(
-                  borderRadius: OrbitRadius.roundedFull,
-                  border: Border.all(color: OrbitColors.secondary.withValues(alpha: 0.3)),
-                  color: OrbitColors.surfaceElevated,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: OrbitTheme.systemUiFor(context),
+      child: Scaffold(
+        backgroundColor: palette.background,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(
+              horizontal: OrbitSpacing.sidePadding,
+              vertical: OrbitSpacing.space24,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _isSignUp ? 'Create your account' : 'Welcome back',
+                  style: OrbitTypography.headline.copyWith(color: palette.textPrimary),
                 ),
-                child: Text(
-                  'Client Account',
-                  style: OrbitTypography.labelMedium.copyWith(color: OrbitColors.secondary),
+                const SizedBox(height: OrbitSpacing.space8),
+                Text(
+                  _isSignUp
+                      ? 'Book vetted creators for same-day reels'
+                      : 'Sign in to book creators and track your shoots',
+                  style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
                 ),
-              ),
 
-              const SizedBox(height: OrbitSpacing.space20),
+                const SizedBox(height: OrbitSpacing.space24),
 
-              // ── Hero Section ───────────────────────────────────────────────
-              RichText(
-                textAlign: TextAlign.center,
-                text: TextSpan(
+                // Social Sign-In Buttons (popup removed)
+                Row(
                   children: [
-                    TextSpan(
-                      text: _isSignUp ? 'Join ' : 'Welcome to ',
-                      style: OrbitTypography.displayLarge.copyWith(color: OrbitColors.secondary, fontSize: 30),
-                    ),
-                    TextSpan(
-                      text: 'Orbit',
-                      style: OrbitTypography.displayLarge.copyWith(color: Colors.white, fontSize: 30),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                _isSignUp ? 'Create your account to book verified creators' : 'Sign in to book creators and manage your shoots',
-                style: OrbitTypography.bodySmall.copyWith(color: OrbitColors.textSecondary),
-                textAlign: TextAlign.center,
-              ),
-
-              const SizedBox(height: OrbitSpacing.space20),
-
-              // ── Social Login Buttons ───────────────────────────────────────
-              Row(
-                children: [
-                  Expanded(
-                    child: Material(
-                      color: Colors.white,
-                      borderRadius: OrbitRadius.rounded16,
-                      child: InkWell(
+                    Expanded(
+                      child: _SocialButton(
                         onTap: _isLoading ? null : _handleGoogleSignIn,
-                        borderRadius: OrbitRadius.rounded16,
-                        child: Container(
-                          height: OrbitSpacing.minTouchTarget,
-                          alignment: Alignment.center,
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.g_mobiledata, color: Colors.black, size: 28),
-                              SizedBox(width: 4),
-                              Text('Google', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700, fontSize: 14)),
-                            ],
-                          ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.g_mobiledata_rounded, color: palette.textPrimary, size: 24),
+                            const SizedBox(width: OrbitSpacing.space4),
+                            Text(
+                              'Google',
+                              style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Material(
-                      color: OrbitColors.surfaceElevated,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: OrbitRadius.rounded16,
-                        side: BorderSide(color: OrbitColors.borderSubtle),
-                      ),
-                      child: InkWell(
+                    const SizedBox(width: OrbitSpacing.cardGap),
+                    Expanded(
+                      child: _SocialButton(
                         onTap: _isLoading ? null : _handleAppleSignIn,
-                        borderRadius: OrbitRadius.rounded16,
-                        child: Container(
-                          height: OrbitSpacing.minTouchTarget,
-                          alignment: Alignment.center,
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.apple, color: Colors.white, size: 22),
-                              SizedBox(width: 6),
-                              Text('Apple', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: OrbitSpacing.space20),
-
-              // ── Divider ────────────────────────────────────────────────────
-              Row(
-                children: [
-                  const Expanded(child: Divider(color: OrbitColors.borderSubtle)),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(
-                      'OR WITH EMAIL',
-                      style: OrbitTypography.labelSmall.copyWith(color: OrbitColors.textDisabled, letterSpacing: 1.5),
-                    ),
-                  ),
-                  const Expanded(child: Divider(color: OrbitColors.borderSubtle)),
-                ],
-              ),
-
-              const SizedBox(height: OrbitSpacing.space16),
-
-              // ── Auth Mode Selector (Sign In vs Sign Up) ────────────────────
-              Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: OrbitColors.surface,
-                  borderRadius: OrbitRadius.rounded16,
-                  border: Border.all(color: OrbitColors.borderSubtle),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          OrbitMotion.selectionChanged();
-                          setState(() {
-                            _isSignUp = false;
-                            _error = null;
-                          });
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(
-                            gradient: !_isSignUp ? OrbitColors.primaryGradient : null,
-                            borderRadius: OrbitRadius.rounded12,
-                          ),
-                          child: Center(
-                            child: Text(
-                              'Sign In',
-                              style: TextStyle(
-                                color: !_isSignUp ? Colors.white : OrbitColors.textSecondary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.apple, color: palette.textPrimary, size: 20),
+                            const SizedBox(width: OrbitSpacing.space8),
+                            Text(
+                              'Apple',
+                              style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
                             ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          OrbitMotion.selectionChanged();
-                          setState(() {
-                            _isSignUp = true;
-                            _error = null;
-                          });
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          decoration: BoxDecoration(
-                            gradient: _isSignUp ? OrbitColors.primaryGradient : null,
-                            borderRadius: OrbitRadius.rounded12,
-                          ),
-                          child: Center(
-                            child: Text(
-                              'Create Account',
-                              style: TextStyle(
-                                color: _isSignUp ? Colors.white : OrbitColors.textSecondary,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
+                          ],
                         ),
                       ),
                     ),
                   ],
                 ),
-              ),
 
-              const SizedBox(height: OrbitSpacing.space20),
+                const SizedBox(height: OrbitSpacing.space24),
 
-              // ── Form Input Fields Card ─────────────────────────────────────
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: OrbitColors.surface,
-                  borderRadius: OrbitRadius.rounded24,
-                  border: Border.all(color: OrbitColors.borderSubtle),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Full Name (Only on Create Account mode)
-                    if (_isSignUp) ...[
-                      Text(
-                        'FULL NAME *',
-                        style: OrbitTypography.labelSmall.copyWith(color: OrbitColors.secondary, letterSpacing: 1.2),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: _nameController,
-                        textCapitalization: TextCapitalization.words,
-                        style: const TextStyle(color: Colors.white, fontSize: 14),
-                        decoration: const InputDecoration(
-                          hintText: 'e.g. Utkarsh Sharma',
-                          hintStyle: TextStyle(color: OrbitColors.textDisabled, fontSize: 14),
-                          prefixIcon: Icon(Icons.badge_outlined, color: OrbitColors.secondary, size: 18),
-                          filled: true,
-                          fillColor: OrbitColors.surfaceElevated,
-                          contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          border: OutlineInputBorder(borderRadius: OrbitRadius.rounded12, borderSide: BorderSide(color: OrbitColors.borderSubtle)),
-                          enabledBorder: OutlineInputBorder(borderRadius: OrbitRadius.rounded12, borderSide: BorderSide(color: OrbitColors.borderSubtle)),
-                          focusedBorder: OutlineInputBorder(borderRadius: OrbitRadius.rounded12, borderSide: BorderSide(color: OrbitColors.secondary)),
-                        ),
-                      ),
-                      const SizedBox(height: OrbitSpacing.space16),
-                    ],
-
-                    // Email / Username
-                    Text(
-                      _isSignUp ? 'EMAIL ADDRESS *' : 'EMAIL OR USERNAME *',
-                      style: OrbitTypography.labelSmall.copyWith(color: OrbitColors.secondary, letterSpacing: 1.2),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
-                      decoration: const InputDecoration(
-                        hintText: 'e.g. name@example.com',
-                        hintStyle: TextStyle(color: OrbitColors.textDisabled, fontSize: 14),
-                        prefixIcon: Icon(Icons.email_outlined, color: OrbitColors.textSecondary, size: 18),
-                        filled: true,
-                        fillColor: OrbitColors.surfaceElevated,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: OrbitRadius.rounded12, borderSide: BorderSide(color: OrbitColors.borderSubtle)),
-                        enabledBorder: OutlineInputBorder(borderRadius: OrbitRadius.rounded12, borderSide: BorderSide(color: OrbitColors.borderSubtle)),
-                        focusedBorder: OutlineInputBorder(borderRadius: OrbitRadius.rounded12, borderSide: BorderSide(color: OrbitColors.secondary)),
-                      ),
-                    ),
-
-                    const SizedBox(height: OrbitSpacing.space16),
-
-                    // Password Field
-                    Text(
-                      _isSignUp ? 'CREATE PASSWORD *' : 'PASSWORD *',
-                      style: OrbitTypography.labelSmall.copyWith(color: OrbitColors.secondary, letterSpacing: 1.2),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
-                      decoration: InputDecoration(
-                        hintText: '••••••••',
-                        hintStyle: const TextStyle(color: OrbitColors.textDisabled, fontSize: 14),
-                        prefixIcon: const Icon(Icons.lock_outline, color: OrbitColors.textSecondary, size: 18),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                            color: OrbitColors.textSecondary,
-                            size: 18,
-                          ),
-                          onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                        ),
-                        filled: true,
-                        fillColor: OrbitColors.surfaceElevated,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: const OutlineInputBorder(borderRadius: OrbitRadius.rounded12, borderSide: BorderSide(color: OrbitColors.borderSubtle)),
-                        enabledBorder: const OutlineInputBorder(borderRadius: OrbitRadius.rounded12, borderSide: BorderSide(color: OrbitColors.borderSubtle)),
-                        focusedBorder: const OutlineInputBorder(borderRadius: OrbitRadius.rounded12, borderSide: BorderSide(color: OrbitColors.secondary)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              if (_error != null) ...[
-                const SizedBox(height: OrbitSpacing.space12),
+                // Auth Mode Toggle Pill
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(OrbitSpacing.space4),
                   decoration: BoxDecoration(
-                    color: OrbitColors.danger.withValues(alpha: 0.15),
-                    borderRadius: OrbitRadius.rounded12,
-                    border: Border.all(color: OrbitColors.danger.withValues(alpha: 0.5)),
+                    color: palette.surfaceMuted,
+                    borderRadius: OrbitRadius.pill,
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline, color: OrbitColors.danger, size: 16),
-                      const SizedBox(width: 8),
                       Expanded(
-                        child: Text(
-                          _error!,
-                          style: const TextStyle(color: OrbitColors.danger, fontSize: 12),
+                        child: _AuthModeChip(
+                          label: 'Sign in',
+                          isActive: !_isSignUp,
+                          onTap: () {
+                            OrbitMotion.selectionChanged();
+                            setState(() {
+                              _isSignUp = false;
+                              _error = null;
+                            });
+                          },
+                        ),
+                      ),
+                      Expanded(
+                        child: _AuthModeChip(
+                          label: 'Create account',
+                          isActive: _isSignUp,
+                          onTap: () {
+                            OrbitMotion.selectionChanged();
+                            setState(() {
+                              _isSignUp = true;
+                              _error = null;
+                            });
+                          },
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
 
-              const SizedBox(height: OrbitSpacing.space20),
+                const SizedBox(height: OrbitSpacing.space20),
 
-              // ── Dominant Action Button ─────────────────────────────────────
-              GestureDetector(
-                onTap: _isLoading ? null : _submitPasswordAuth,
-                child: Container(
-                  width: double.infinity,
-                  height: OrbitSpacing.primaryCtaHeight,
-                  decoration: BoxDecoration(
-                    gradient: OrbitColors.primaryGradient,
-                    borderRadius: OrbitRadius.rounded16,
-                    boxShadow: [
-                      BoxShadow(
-                        color: OrbitColors.primary.withValues(alpha: 0.35),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
+                // Form Surface Card
+                OrbitCard(
+                  padding: const EdgeInsets.all(OrbitSpacing.space20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_isSignUp) ...[
+                        Text(
+                          'Full name',
+                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                        ),
+                        const SizedBox(height: OrbitSpacing.space8),
+                        TextField(
+                          controller: _nameController,
+                          textCapitalization: TextCapitalization.words,
+                          style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: palette.surfaceContainerLowest,
+                            hintText: 'Utkarsh Sharma',
+                            prefixIcon: Icon(LucideIcons.user, size: 18, color: palette.textSecondary),
+                          ),
+                        ),
+                        const SizedBox(height: OrbitSpacing.space16),
+                      ],
+                      Text(
+                        _isSignUp ? 'Email address' : 'Email or username',
+                        style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                      ),
+                      const SizedBox(height: OrbitSpacing.space8),
+                      TextField(
+                        controller: _emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: palette.surfaceContainerLowest,
+                          hintText: 'name@example.com',
+                          prefixIcon: Icon(LucideIcons.mail, size: 18, color: palette.textSecondary),
+                        ),
+                      ),
+                      const SizedBox(height: OrbitSpacing.space16),
+                      Text(
+                        'Password',
+                        style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                      ),
+                      const SizedBox(height: OrbitSpacing.space8),
+                      TextField(
+                        controller: _passwordController,
+                        obscureText: _obscurePassword,
+                        style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: palette.surfaceContainerLowest,
+                          hintText: 'Enter password',
+                          prefixIcon: Icon(LucideIcons.lock, size: 18, color: palette.textSecondary),
+                          suffixIcon: IconButton(
+                            onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword),
+                            icon: Icon(
+                              _obscurePassword
+                                  ? LucideIcons.eyeOff
+                                  : LucideIcons.eye,
+                              size: 18,
+                              color: palette.textSecondary,
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  child: Center(
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                          )
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                _isSignUp ? 'Create Account' : 'Sign In',
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
-                              ),
-                              const SizedBox(width: 8),
-                              const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
-                            ],
+                ),
+
+                if (_error != null) ...[
+                  const SizedBox(height: OrbitSpacing.space12),
+                  Container(
+                    padding: const EdgeInsets.all(OrbitSpacing.space12),
+                    decoration: BoxDecoration(
+                      color: palette.dangerSurface,
+                      borderRadius: OrbitRadius.input,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(LucideIcons.circleAlert, color: palette.danger, size: 18),
+                        const SizedBox(width: OrbitSpacing.space8),
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: OrbitTypography.captionSemiBold.copyWith(color: palette.danger),
                           ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: OrbitSpacing.space24),
+
+                OrbitPrimaryButton(
+                  label: _isSignUp ? 'Create account' : 'Sign in',
+                  isLoading: _isLoading,
+                  onPressed: _submitPasswordAuth,
+                ),
+
+                const SizedBox(height: OrbitSpacing.space12),
+
+                OrbitSecondaryButton(
+                  label: 'Continue as guest',
+                  height: OrbitSpacing.minTouchTarget,
+                  onPressed: _isLoading ? null : _quickGuestLogin,
+                ),
+
+                const SizedBox(height: OrbitSpacing.space8),
+
+                Center(
+                  child: TextButton(
+                    onPressed: _isLoading ? null : _sendOtp,
+                    child: Text(
+                      'Sign in with email OTP',
+                      style: OrbitTypography.bodySemiBold.copyWith(color: palette.textSecondary),
+                    ),
                   ),
                 ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SocialButton extends StatelessWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+
+  const _SocialButton({required this.onTap, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
+    return Container(
+      height: OrbitSpacing.minTouchTarget,
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: OrbitRadius.pill,
+        border: palette.cardBorder != null ? Border.all(color: palette.cardBorder!, width: 1) : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+class _AuthModeChip extends StatelessWidget {
+  final String label;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  const _AuthModeChip({
+    required this.label,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
+    return SizedBox(
+      height: OrbitSpacing.minTouchTarget,
+      child: Material(
+        color: isActive ? palette.accent : Colors.transparent,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Center(
+            child: Text(
+              label,
+              style: OrbitTypography.bodySemiBold.copyWith(
+                color: isActive ? palette.onAccent : palette.textSecondary,
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
               ),
-
-              const SizedBox(height: OrbitSpacing.space12),
-
-              // ── 1-Tap Quick Demo Login ─────────────────────────────────────
-              OutlinedButton.icon(
-                onPressed: _isLoading ? null : _quickGuestLogin,
-                icon: const Icon(Icons.flash_on_rounded, size: 16, color: OrbitColors.secondary),
-                label: const Text('Instant Guest Demo Login', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: OrbitColors.secondary)),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 44),
-                  side: BorderSide(color: OrbitColors.secondary.withValues(alpha: 0.4)),
-                  shape: const RoundedRectangleBorder(borderRadius: OrbitRadius.rounded16),
-                ),
-              ),
-
-              const SizedBox(height: OrbitSpacing.space12),
-
-              // ── Option to use Email OTP ────────────────────────────────────
-              TextButton(
-                onPressed: _isLoading ? null : _sendOtp,
-                child: Text(
-                  'Or receive a one-time code via Email OTP',
-                  style: OrbitTypography.bodySmall.copyWith(color: OrbitColors.textSecondary),
-                ),
-              ),
-
-              const SizedBox(height: OrbitSpacing.space16),
-            ],
+            ),
           ),
         ),
       ),

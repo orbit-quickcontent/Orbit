@@ -1,216 +1,54 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'theme/orbit_theme.dart';
 export 'theme/orbit_theme.dart';
 
-/// ORBIT Client App — Kinetic Noir Design System
-/// Colors extracted from stitch_universal_app_creator DESIGN.md
+/// Backward-compatible adapter delegating to the unified light design system in `orbit_theme.dart`.
 class OrbitClientTheme {
   OrbitClientTheme._();
 
-  // ── Core Palette (Black bg + Midnight Ink + Deep Blue + Orange + Off White) ─
-  static const Color background = Color(0xFF000000);
-  static const Color surfaceContainerLowest = Color(0xFF02030D);
-  static const Color surfaceContainerLow = Color(0xFF04061B);
-  static const Color surface = Color(0xFF04061B);
-  static const Color surfaceHigh = Color(0xFF023341);
-  static const Color surfaceHighest = Color(0xFF054557);
-  static const Color surfaceBright = Color(0xFF0A566B);
+  static const Color background = OrbitColors.background;
+  static const Color surfaceContainerLowest = OrbitColors.surfaceContainerLowest;
+  static const Color surfaceContainerLow = OrbitColors.surface;
+  static const Color surface = OrbitColors.surface;
+  static const Color surfaceHigh = OrbitColors.surfaceMuted;
+  static const Color surfaceHighest = OrbitColors.surfaceHighlight;
+  static const Color surfaceBright = OrbitColors.surfaceHighlight;
 
-  // ── Primary (Orbit Orange) ──────────────────────────────────────────────────
-  static const Color primary = Color(0xFFFF7100);
-  static const Color primaryContainer = Color(0xFF023341);
-  static const Color primaryFixed = Color(0xFFFF7100);
-  static const Color onPrimary = Color(0xFFFCF5E3);
-  static const Color onPrimaryContainer = Color(0xFFFF9238);
+  static const Color primary = OrbitColors.accent;
+  static const Color primaryContainer = OrbitColors.surfaceMuted;
+  static const Color primaryFixed = OrbitColors.accent;
+  static const Color onPrimary = OrbitColors.onAccent;
+  static const Color onPrimaryContainer = OrbitColors.textPrimary;
 
-  // ── Secondary (Warm Orange / Deep Blue) ─────────────────────────────────────
-  static const Color secondary = Color(0xFFFF9238);
-  static const Color secondaryContainer = Color(0xFF023341);
-  static const Color onSecondary = Color(0xFF04061B);
-  static const Color onSecondaryContainer = Color(0xFFFCF5E3);
+  static const Color secondary = OrbitColors.accent;
+  static const Color secondaryContainer = OrbitColors.surfaceMuted;
+  static const Color onSecondary = OrbitColors.onAccent;
+  static const Color onSecondaryContainer = OrbitColors.textPrimary;
 
-  // ── Text Colors (Off White) ─────────────────────────────────────────────────
-  static const Color onSurface = Color(0xFFFCF5E3);
-  static const Color onSurfaceVariant = Color(0xFFC9C2B2);
-  static const Color onBackground = onSurface;
-  static const Color outline = Color(0xFF8C877B);
-  static const Color outlineVariant = Color(0xFF0B2A38);
-  static const Color border = outlineVariant;
+  static const Color onSurface = OrbitColors.textPrimary;
+  static const Color onSurfaceVariant = OrbitColors.textSecondary;
+  static const Color onBackground = OrbitColors.textPrimary;
+  static const Color outline = OrbitColors.borderMedium;
+  static const Color outlineVariant = OrbitColors.borderSubtle;
+  static const Color border = OrbitColors.borderSubtle;
 
-  // ── Semantic ────────────────────────────────────────────────────────────────
-  static const Color error = Color(0xFFFFB4AB);
-  static const Color errorContainer = Color(0xFF93000A);
-  static const Color success = Color(0xFF4ADE80);
+  static const Color error = OrbitColors.danger;
+  static const Color errorContainer = OrbitColors.dangerSurface;
+  static const Color success = OrbitColors.success;
 
-  // ── Brand Colors ────────────────────────────────────────────────────────────
-  static const Color spaceNavy = Color(0xFF023341);
-  static const Color brandCyan = Color(0xFFFF7100);
-  static const Color brandPurple = Color(0xFFFF9238);
+  static const Color spaceNavy = OrbitColors.navBar;
+  static const Color brandCyan = OrbitColors.accent;
+  static const Color brandPurple = OrbitColors.accent;
 
-  // ── Gradient: Signature Orbit Orange gradient ───────────────────────────────
+  @Deprecated('Use solid OrbitColors.accent instead of gradients')
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
-    begin: Alignment.centerLeft,
-    end: Alignment.centerRight,
+    colors: [OrbitColors.accent, OrbitColors.accent],
   );
 
-  static const LinearGradient primaryGradientVertical = LinearGradient(
-    colors: [Color(0xFFFF7100), Color(0xFFCC5A00)],
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-  );
-
-  static const LinearGradient glowGradient = LinearGradient(
-    colors: [Color(0x28FF7100), Color(0x28023341)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  // ── Typography ──────────────────────────────────────────────────────────────
-  static TextTheme get textTheme => TextTheme(
-    // Display — Montserrat ExtraBold 32px
-    displayLarge: GoogleFonts.montserrat(
-      fontSize: 32, fontWeight: FontWeight.w800,
-      color: onSurface, letterSpacing: -0.64, height: 1.2,
-    ),
-    // Headline — Montserrat Bold 24px
-    headlineLarge: GoogleFonts.montserrat(
-      fontSize: 24, fontWeight: FontWeight.w700,
-      color: onSurface, height: 1.3,
-    ),
-    headlineMedium: GoogleFonts.montserrat(
-      fontSize: 20, fontWeight: FontWeight.w700,
-      color: onSurface, height: 1.3,
-    ),
-    headlineSmall: GoogleFonts.montserrat(
-      fontSize: 16, fontWeight: FontWeight.w700,
-      color: onSurface, height: 1.3,
-    ),
-    // Title — Plus Jakarta Sans SemiBold
-    titleLarge: GoogleFonts.plusJakartaSans(
-      fontSize: 18, fontWeight: FontWeight.w600,
-      color: onSurface, height: 1.5,
-    ),
-    titleMedium: GoogleFonts.plusJakartaSans(
-      fontSize: 16, fontWeight: FontWeight.w600,
-      color: onSurface, height: 1.5,
-    ),
-    // Body — Plus Jakarta Sans
-    bodyLarge: GoogleFonts.plusJakartaSans(
-      fontSize: 16, fontWeight: FontWeight.w400,
-      color: onSurface, height: 1.6,
-    ),
-    bodyMedium: GoogleFonts.plusJakartaSans(
-      fontSize: 14, fontWeight: FontWeight.w400,
-      color: onSurface, height: 1.5,
-    ),
-    bodySmall: GoogleFonts.plusJakartaSans(
-      fontSize: 12, fontWeight: FontWeight.w400,
-      color: onSurfaceVariant, height: 1.4,
-    ),
-    // Label — Space Grotesk Bold (for metadata, tags)
-    labelLarge: GoogleFonts.spaceGrotesk(
-      fontSize: 13, fontWeight: FontWeight.w700,
-      color: onSurface, letterSpacing: 0.5,
-    ),
-    labelMedium: GoogleFonts.spaceGrotesk(
-      fontSize: 12, fontWeight: FontWeight.w700,
-      color: onSurfaceVariant, letterSpacing: 1.2,
-    ),
-    labelSmall: GoogleFonts.spaceGrotesk(
-      fontSize: 11, fontWeight: FontWeight.w700,
-      color: onSurfaceVariant, letterSpacing: 1.2,
-    ),
-  );
-
-  // ── ThemeData ───────────────────────────────────────────────────────────────
-  static ThemeData get theme => ThemeData(
-    useMaterial3: true,
-    brightness: Brightness.dark,
-    scaffoldBackgroundColor: background,
-    colorScheme: const ColorScheme(
-      brightness: Brightness.dark,
-      primary: primaryFixed,
-      onPrimary: onPrimary,
-      primaryContainer: primaryContainer,
-      onPrimaryContainer: onPrimaryContainer,
-      secondary: secondary,
-      onSecondary: onSecondary,
-      secondaryContainer: secondaryContainer,
-      onSecondaryContainer: onSecondaryContainer,
-      surface: surface,
-      onSurface: onSurface,
-      error: error,
-      onError: Color(0xFF690005),
-      outline: outline,
-      outlineVariant: outlineVariant,
-    ),
-    textTheme: textTheme,
-    appBarTheme: AppBarTheme(
-      backgroundColor: background,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      centerTitle: false,
-      titleTextStyle: GoogleFonts.montserrat(
-        fontSize: 20, fontWeight: FontWeight.w700, color: onSurface,
-      ),
-      iconTheme: const IconThemeData(color: onSurface),
-    ),
-    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      selectedItemColor: primaryFixed,
-      unselectedItemColor: outline,
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: surfaceContainerLowest,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: outlineVariant),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: outlineVariant),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: primaryFixed, width: 1.5),
-      ),
-      hintStyle: GoogleFonts.plusJakartaSans(
-        fontSize: 14, color: outline, fontWeight: FontWeight.w400,
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        padding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    ),
-    cardTheme: CardThemeData(
-      color: surfaceContainerLow,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: outlineVariant, width: 0.5),
-      ),
-    ),
-    dividerTheme: const DividerThemeData(color: outlineVariant, thickness: 0.5),
-    snackBarTheme: SnackBarThemeData(
-      backgroundColor: surfaceHighest,
-      contentTextStyle: GoogleFonts.plusJakartaSans(color: onSurface),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      behavior: SnackBarBehavior.floating,
-    ),
-  );
+  static TextTheme get textTheme => OrbitTheme.lightTheme.textTheme;
+  static ThemeData get theme => OrbitTheme.lightTheme;
 }
 
-// ── Shared Widgets ────────────────────────────────────────────────────────────
-
-/// Gradient CTA button — The signature Blue→Purple button
 class OrbitGradientButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -223,7 +61,7 @@ class OrbitGradientButton extends StatelessWidget {
     required this.label,
     this.onPressed,
     this.isLoading = false,
-    this.height = 52,
+    this.height = OrbitSpacing.primaryCtaHeight,
     this.width,
   });
 
@@ -232,28 +70,23 @@ class OrbitGradientButton extends StatelessWidget {
     return SizedBox(
       height: height,
       width: width ?? double.infinity,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: onPressed == null
-              ? const LinearGradient(colors: [Color(0xFF3A3A3A), Color(0xFF3A3A3A)])
-              : OrbitClientTheme.primaryGradient,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: onPressed == null
-              ? []
-              : [BoxShadow(color: const Color(0xFFFF7100).withValues(alpha: 0.28), blurRadius: 16, offset: const Offset(0, 4))],
-        ),
-        child: ElevatedButton(
-          onPressed: isLoading ? null : onPressed,
-          child: isLoading
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Color(0xFFFCF5E3), strokeWidth: 2))
-              : Text(label, style: GoogleFonts.montserrat(fontSize: 16, fontWeight: FontWeight.w700, color: const Color(0xFFFCF5E3))),
-        ),
+      child: ElevatedButton(
+        onPressed: isLoading ? null : onPressed,
+        child: isLoading
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(color: OrbitColors.onAccent, strokeWidth: 2),
+              )
+            : Text(
+                label,
+                style: OrbitTypography.bodyBold.copyWith(color: OrbitColors.onAccent),
+              ),
       ),
     );
   }
 }
 
-/// Glass card — Midnight Ink card with Deep Blue border
 class OrbitGlassCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry? padding;
@@ -263,24 +96,23 @@ class OrbitGlassCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding,
-    this.borderRadius = 16,
+    this.borderRadius = OrbitRadius.r20,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: padding ?? const EdgeInsets.all(20),
+      padding: padding ?? const EdgeInsets.all(OrbitSpacing.space20),
       decoration: BoxDecoration(
-        color: const Color(0xFF04061B),
+        color: OrbitColors.surface,
         borderRadius: BorderRadius.circular(borderRadius),
-        border: Border.all(color: const Color(0xFF023341), width: 1.0),
+        boxShadow: OrbitShadows.card,
       ),
       child: child,
     );
   }
 }
 
-/// Gradient text widget
 class OrbitGradientText extends StatelessWidget {
   final String text;
   final TextStyle? style;
@@ -289,15 +121,13 @@ class OrbitGradientText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ShaderMask(
-      blendMode: BlendMode.srcIn,
-      shaderCallback: (bounds) => OrbitClientTheme.primaryGradient.createShader(bounds),
-      child: Text(text, style: style),
+    return Text(
+      text,
+      style: (style ?? OrbitTypography.headline).copyWith(color: OrbitColors.textPrimary),
     );
   }
 }
 
-/// Status chip
 class OrbitStatusChip extends StatelessWidget {
   final String label;
   final Color color;
@@ -313,18 +143,14 @@ class OrbitStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.space12, vertical: OrbitSpacing.space4),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
+        borderRadius: OrbitRadius.pill,
       ),
       child: Text(
         label,
-        style: GoogleFonts.spaceGrotesk(
-          fontSize: 11, fontWeight: FontWeight.w700,
-          color: color, letterSpacing: 0.8,
-        ),
+        style: OrbitTypography.captionSemiBold.copyWith(color: color),
       ),
     );
   }

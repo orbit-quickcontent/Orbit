@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'theme/orbit_theme.dart';
 import '../analytics/analytics_service.dart';
 
@@ -10,7 +11,12 @@ class MainShell extends StatelessWidget {
   int _locationToIndex(String location) {
     if (location.startsWith('/home')) return 0;
     if (location.startsWith('/packages')) return 1;
-    if (location.startsWith('/history') || location.startsWith('/activity') || location.startsWith('/notifications') || location.startsWith('/booking')) return 2;
+    if (location.startsWith('/history') ||
+        location.startsWith('/activity') ||
+        location.startsWith('/notifications') ||
+        location.startsWith('/booking')) {
+      return 2;
+    }
     if (location.startsWith('/profile')) return 3;
     return 0;
   }
@@ -41,12 +47,13 @@ class MainShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).matchedLocation;
     final currentIndex = _locationToIndex(location);
+    final palette = OrbitPalette.of(context);
 
     return Scaffold(
-      backgroundColor: OrbitColors.background,
+      backgroundColor: palette.background,
       body: child,
       extendBody: true,
-      bottomNavigationBar: _OrbitBottomNav(
+      bottomNavigationBar: _OrbitFloatingNavBar(
         currentIndex: currentIndex,
         onTap: (i) => _onItemTapped(context, i),
       ),
@@ -54,37 +61,68 @@ class MainShell extends StatelessWidget {
   }
 }
 
-class _OrbitBottomNav extends StatelessWidget {
+class _OrbitFloatingNavBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
-  const _OrbitBottomNav({required this.currentIndex, required this.onTap});
+
+  const _OrbitFloatingNavBar({
+    required this.currentIndex,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: OrbitColors.surface.withValues(alpha: 0.95),
-        border: const Border(top: BorderSide(color: OrbitColors.borderMedium, width: 1)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.5),
-            blurRadius: 24,
-            offset: const Offset(0, -4),
-          ),
-        ],
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final palette = OrbitPalette.of(context);
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        OrbitSpacing.sidePadding,
+        0,
+        OrbitSpacing.sidePadding,
+        bottomInset > 0 ? bottomInset + OrbitSpacing.space8 : OrbitSpacing.space16,
       ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.space12, vertical: OrbitSpacing.space8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _NavItem(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'Home', index: 0, currentIndex: currentIndex, onTap: onTap),
-              _NavItem(icon: Icons.movie_outlined, activeIcon: Icons.movie_rounded, label: 'Packages', index: 1, currentIndex: currentIndex, onTap: onTap),
-              _NavItem(icon: Icons.video_library_outlined, activeIcon: Icons.video_library_rounded, label: 'My Shoots', index: 2, currentIndex: currentIndex, onTap: onTap),
-              _NavItem(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'Profile', index: 3, currentIndex: currentIndex, onTap: onTap),
-            ],
-          ),
+      child: Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: palette.navBar,
+          borderRadius: OrbitRadius.pill,
+          border: palette.navBarBorder != null
+              ? Border.all(color: palette.navBarBorder!, width: 1)
+              : null,
+          boxShadow: palette.isDark ? null : OrbitShadows.floatingNav,
+        ),
+        child: Row(
+          children: [
+            _NavItem(
+              icon: LucideIcons.house,
+              label: 'Home',
+              index: 0,
+              currentIndex: currentIndex,
+              onTap: onTap,
+            ),
+            _NavItem(
+              icon: LucideIcons.package,
+              label: 'Packages',
+              index: 1,
+              currentIndex: currentIndex,
+              onTap: onTap,
+            ),
+            _NavItem(
+              icon: LucideIcons.clapperboard,
+              label: 'My Shoots',
+              index: 2,
+              currentIndex: currentIndex,
+              onTap: onTap,
+            ),
+            _NavItem(
+              icon: LucideIcons.user,
+              label: 'Profile',
+              index: 3,
+              currentIndex: currentIndex,
+              onTap: onTap,
+            ),
+          ],
         ),
       ),
     );
@@ -92,14 +130,14 @@ class _OrbitBottomNav extends StatelessWidget {
 }
 
 class _NavItem extends StatelessWidget {
-  final IconData icon, activeIcon;
+  final IconData icon;
   final String label;
-  final int index, currentIndex;
+  final int index;
+  final int currentIndex;
   final ValueChanged<int> onTap;
 
   const _NavItem({
     required this.icon,
-    required this.activeIcon,
     required this.label,
     required this.index,
     required this.currentIndex,
@@ -108,44 +146,55 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
     final isActive = index == currentIndex;
-    return GestureDetector(
-      onTap: () => onTap(index),
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 68,
-        height: 52,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedContainer(
-              duration: OrbitMotion.micro,
-              curve: OrbitMotion.standard,
-              height: 3,
-              width: isActive ? 20 : 0,
-              margin: const EdgeInsets.only(bottom: 4),
-              decoration: BoxDecoration(
-                gradient: isActive ? OrbitColors.primaryGradient : null,
-                borderRadius: OrbitRadius.roundedFull,
+    final fg = isActive ? palette.onAccent : palette.navInactive;
+
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: isActive,
+        label: label,
+        child: Material(
+          color: isActive ? palette.accent : Colors.transparent,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            splashColor: isActive
+                ? palette.accentPressed.withValues(alpha: 0.3)
+                : palette.textOnDark.withValues(alpha: 0.08),
+            onTap: () => onTap(index),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: OrbitSpacing.space4,
+                  vertical: OrbitSpacing.space8,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 20, color: fg),
+                    const SizedBox(height: 3),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: OrbitTypography.caption.copyWith(
+                          fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            Icon(
-              isActive ? activeIcon : icon,
-              color: isActive ? OrbitColors.secondary : OrbitColors.textMuted,
-              size: 22,
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: OrbitTypography.labelSmall.copyWith(
-                fontSize: 11,
-                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                color: isActive ? OrbitColors.textPrimary : OrbitColors.textMuted,
-                letterSpacing: 0,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

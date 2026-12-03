@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/api_client.dart';
 import '../../../core/theme/orbit_theme.dart';
+import '../../../shared/widgets/orbit_button.dart';
 import '../../../shared/widgets/orbit_card.dart';
 import '../../../shared/widgets/orbit_status.dart';
 import '../../../shared/widgets/orbit_loading.dart';
@@ -24,7 +27,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   List<Map<String, dynamic>> _recentBookings = [];
   Map<String, dynamic>? _activeBooking;
   bool _isLoading = true;
+  bool _hasError = false;
   String _currentLocation = 'Locating...';
+  String _selectedCategory = 'All';
+
   @override
   void initState() {
     super.initState();
@@ -39,12 +45,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
-          if (mounted) setState(() => _currentLocation = 'Tap to select location');
+          if (mounted) setState(() => _currentLocation = 'Select location');
           return;
         }
       }
       if (permission == LocationPermission.deniedForever) {
-        if (mounted) setState(() => _currentLocation = 'Tap to select location');
+        if (mounted) setState(() => _currentLocation = 'Select location');
         return;
       }
 
@@ -53,42 +59,72 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         timeLimit: const Duration(seconds: 6),
       );
 
-      final placemarks = await placemarkFromCoordinates(position.latitude, position.longitude);
+      final placemarks = await placemarkFromCoordinates(
+        position.latitude,
+        position.longitude,
+      );
       if (placemarks.isNotEmpty && mounted) {
         final place = placemarks.first;
-        final subLoc = place.subLocality?.isNotEmpty == true ? place.subLocality : null;
-        final loc = place.locality?.isNotEmpty == true ? place.locality : place.subAdministrativeArea;
-        final admin = place.administrativeArea?.isNotEmpty == true ? place.administrativeArea : place.country;
+        final subLoc =
+            place.subLocality?.isNotEmpty == true ? place.subLocality : null;
+        final loc = place.locality?.isNotEmpty == true
+            ? place.locality
+            : place.subAdministrativeArea;
+        final admin = place.administrativeArea?.isNotEmpty == true
+            ? place.administrativeArea
+            : place.country;
 
-        final parts = [subLoc ?? loc, admin].where((e) => e != null && e.isNotEmpty).toList();
+        final parts = [
+          subLoc ?? loc,
+          admin,
+        ].where((e) => e != null && e.isNotEmpty).toList();
         setState(() {
-          _currentLocation = parts.isNotEmpty ? parts.join(', ') : 'Live GPS Location';
+          _currentLocation =
+              parts.isNotEmpty ? parts.join(', ') : 'Current location';
         });
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _currentLocation = 'Tap to select location');
+        setState(() => _currentLocation = 'Select location');
       }
     }
   }
 
   Future<void> _loadData() async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _hasError = false;
+      });
+    }
+
     try {
       final res = await apiClient.get('/bookings', params: {'limit': '5'});
-      final bookings = List<Map<String, dynamic>>.from(res.data['bookings'] ?? []);
+      final bookings = List<Map<String, dynamic>>.from(
+        res.data['bookings'] ?? [],
+      );
 
       if (mounted) {
         setState(() {
           _recentBookings = bookings;
           _activeBooking = bookings.cast<Map<String, dynamic>?>().firstWhere(
-                (b) => b != null && !['COMPLETED', 'CANCELLED', 'DELIVERED'].contains(b['status']),
+                (b) =>
+                    b != null &&
+                    !['COMPLETED', 'CANCELLED', 'DELIVERED']
+                        .contains(b['status']),
                 orElse: () => null,
               );
           _isLoading = false;
+          _hasError = false;
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _hasError = _recentBookings.isEmpty;
+        });
+      }
     }
   }
 
@@ -104,400 +140,508 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
     final user = ref.watch(authStateProvider);
-    final userName = user.name?.isNotEmpty == true ? user.name! : 'Utkarsh';
-    final userInitials = userName.isNotEmpty
-        ? userName.split(' ').map((n) => n[0]).take(2).join('').toUpperCase()
-        : 'U';
+    final userInitials = OrbitFormat.initials(user.name, fallback: 'U');
+    final categories = defaultReelCategories;
+    final filteredReels = _selectedCategory == 'All'
+        ? defaultSampleReels
+        : defaultSampleReels
+            .where((r) => r.category == _selectedCategory)
+            .toList();
 
-    return Scaffold(
-      backgroundColor: OrbitColors.background,
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          onRefresh: () async {
-            await Future.wait([_loadData(), _detectLiveLocation()]);
-          },
-          color: OrbitColors.secondary,
-          backgroundColor: OrbitColors.surfaceElevated,
-          child: ListView(
-            padding: const EdgeInsets.only(
-              left: OrbitSpacing.space20,
-              right: OrbitSpacing.space20,
-              top: OrbitSpacing.space16,
-              bottom: 110, // Space for bottom nav
-            ),
-            children: [
-              // ── Header (Live User & Live GPS Address) ─────────────────
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        GestureDetector(
-                          onTap: () => context.push('/profile'),
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: const BoxDecoration(
-                              gradient: OrbitColors.primaryGradient,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: Text(
-                                userInitials,
-                                style: OrbitTypography.titleSmall.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+    final bottomBarClearance = 112 + MediaQuery.paddingOf(context).bottom;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: OrbitTheme.systemUiFor(context),
+      child: Scaffold(
+        backgroundColor: palette.background,
+        body: SafeArea(
+          bottom: false,
+          child: RefreshIndicator(
+            onRefresh: () async {
+              await Future.wait([_loadData(), _detectLiveLocation()]);
+            },
+            color: palette.accent,
+            backgroundColor: palette.surface,
+            child: ListView(
+              padding: EdgeInsets.only(
+                top: OrbitSpacing.space12,
+                bottom: bottomBarClearance,
+              ),
+              children: [
+                // ── 1. Header ─────────────────────────────────────────────────
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: OrbitSpacing.sidePadding),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Material(
+                          color: Colors.transparent,
+                          borderRadius: OrbitRadius.input,
+                          child: InkWell(
+                            borderRadius: OrbitRadius.input,
+                            onTap: () => context.push('/location-picker',
+                                extra: 'pkg_standard'),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                  minHeight: OrbitSpacing.minTouchTarget),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    vertical: OrbitSpacing.space4),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      'Shoot at',
+                                      style: OrbitTypography.captionSemiBold.copyWith(
+                                        color: palette.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            _currentLocation,
+                                            style: OrbitTypography.bodyBold.copyWith(
+                                              color: palette.textPrimary,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(
+                                            width: OrbitSpacing.space4),
+                                        Icon(
+                                          LucideIcons.chevronDown,
+                                          size: 16,
+                                          color: palette.textPrimary,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: OrbitSpacing.space12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Hi, $userName',
-                                style: OrbitTypography.titleMedium.copyWith(fontWeight: FontWeight.bold),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(width: OrbitSpacing.space12),
+                      _HeaderCircleButton(
+                        tooltip: 'Notifications',
+                        onTap: () => context.push('/notifications'),
+                        backgroundColor: palette.surface,
+                        borderColor: palette.cardBorder,
+                        child: Icon(
+                          LucideIcons.bell,
+                          size: 20,
+                          color: palette.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: OrbitSpacing.space8),
+                      _HeaderCircleButton(
+                        tooltip: 'Profile',
+                        onTap: () => context.push('/profile'),
+                        backgroundColor: palette.navBar,
+                        borderColor: palette.navBarBorder,
+                        child: Text(
+                          userInitials,
+                          style: OrbitTypography.captionBold.copyWith(
+                            color: palette.textOnDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: OrbitSpacing.space16),
+
+                // ── 2. Hero Card ──────────────────────────────────────────────
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: OrbitSpacing.sidePadding),
+                  child: ClipRRect(
+                    borderRadius: OrbitRadius.card,
+                    child: SizedBox(
+                      height: 360,
+                      width: double.infinity,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.asset(
+                            'assets/images/hero_creator.jpg',
+                            fit: BoxFit.cover,
+                            alignment: Alignment.topCenter,
+                            errorBuilder: (_, __, ___) => Container(
+                              color: palette.surfaceMuted,
+                              child: Center(
+                                child: Icon(
+                                  LucideIcons.video,
+                                  size: 36,
+                                  color: palette.textSecondary,
+                                ),
                               ),
-                              const SizedBox(height: 2),
-                              GestureDetector(
-                                onTap: () => context.push('/location-picker', extra: 'pkg_standard'),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.location_on, size: 14, color: OrbitColors.secondary),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        _currentLocation,
-                                        style: OrbitTypography.bodySmall.copyWith(color: OrbitColors.textSecondary),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                            ),
+                          ),
+                          // Soft midnight-ink dark fade at the bottom
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Color(0x6604061B),
+                                  Color(0xEB04061B),
+                                ],
+                                stops: [0.35, 0.62, 1.0],
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: OrbitSpacing.space20,
+                            right: OrbitSpacing.space20,
+                            bottom: OrbitSpacing.space20,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Create your next reel.',
+                                  style: OrbitTypography.headline.copyWith(
+                                    color: palette.textOnDark,
+                                  ),
+                                ),
+                                const SizedBox(height: OrbitSpacing.space8),
+                                Text(
+                                  'Creator arrives in 15 mins · Same-day edit',
+                                  style: OrbitTypography.body.copyWith(
+                                    color: palette.textOnDarkSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: OrbitSpacing.space16),
+                                OrbitPrimaryButton(
+                                  label: 'Book a shoot',
+                                  height: OrbitSpacing.minTouchTarget,
+                                  onPressed: () => _onBookShootPressed(),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: OrbitSpacing.sectionGap),
+
+                // ── 3. Scrollable Category Chips ──────────────────────────────
+                SizedBox(
+                  height: OrbitSpacing.minTouchTarget,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: OrbitSpacing.sidePadding),
+                    itemCount: categories.length,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(width: OrbitSpacing.space8),
+                    itemBuilder: (context, index) {
+                      final category = categories[index];
+                      final isSelected = category == _selectedCategory;
+                      return Container(
+                        decoration: BoxDecoration(
+                          color: isSelected ? palette.accent : palette.surface,
+                          borderRadius: OrbitRadius.pill,
+                          border: !isSelected && palette.cardBorder != null
+                              ? Border.all(color: palette.cardBorder!, width: 1)
+                              : null,
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          shape: const StadiumBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            customBorder: const StadiumBorder(),
+                            onTap: () {
+                              OrbitMotion.selectionChanged();
+                              setState(() => _selectedCategory = category);
+                            },
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: OrbitSpacing.minTouchTarget),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.space20),
+                                child: Center(
+                                  child: Text(
+                                    category,
+                                    style: (isSelected ? OrbitTypography.bodyBold : OrbitTypography.bodySemiBold).copyWith(
+                                      color: isSelected ? palette.onAccent : palette.textPrimary,
                                     ),
-                                    const SizedBox(width: 2),
-                                    const Icon(Icons.keyboard_arrow_down_rounded, size: 14, color: OrbitColors.textMuted),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+
+                const SizedBox(height: OrbitSpacing.sectionGap),
+
+                // ── 4. Recent work ────────────────────────────────────────────
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: OrbitSpacing.sidePadding),
+                  child: Text(
+                    'Recent work',
+                    style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                  ),
+                ),
+                const SizedBox(height: OrbitSpacing.cardGap),
+                OrbitReelShowcaseCarousel(
+                  reels: filteredReels,
+                  onBookNow: () => _onBookShootPressed(),
+                ),
+
+                const SizedBox(height: OrbitSpacing.sectionGap),
+
+                // ── 5. Shoot packages ─────────────────────────────────────────
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: OrbitSpacing.sidePadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Shoot packages',
+                              style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => context.push('/packages'),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(
+                                  OrbitSpacing.minTouchTarget,
+                                  OrbitSpacing.minTouchTarget),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: OrbitSpacing.space12),
+                            ),
+                            child: Text(
+                              'View all',
+                              style: OrbitTypography.bodySemiBold.copyWith(color: palette.textSecondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: OrbitSpacing.cardGap),
+                      _PackageCard(
+                        title: 'Personalized',
+                        price: '₹1999',
+                        subtitle: 'Individual creators, personal events',
+                        features: const [
+                          '1 cinematic reel (30–60 sec)',
+                          'Professional color grading',
+                          'Background score licensing',
+                        ],
+                        onSelect: () =>
+                            _onBookShootPressed(packageId: 'pkg_quick'),
+                      ),
+                      const SizedBox(height: OrbitSpacing.cardGap),
+                      _PackageCard(
+                        title: 'Professional (UGC)',
+                        price: '₹4999',
+                        subtitle: 'Brands, businesses & high-growth creators',
+                        features: const [
+                          '3 high-impact reels (30–60 sec)',
+                          'Custom motion graphics & hooks',
+                          'Priority same-day delivery',
+                        ],
+                        onSelect: () =>
+                            _onBookShootPressed(packageId: 'pkg_standard'),
+                      ),
+                      const SizedBox(height: OrbitSpacing.cardGap),
+                      _PackageCard(
+                        title: 'Commercial & Ads',
+                        price: '₹8999',
+                        subtitle:
+                            'Multi-cam, product commercials & campaign ads',
+                        features: const [
+                          '5 cinematic reels + 4K master files',
+                          'Professional lighting & audio setup',
+                          'Full commercial usage rights',
+                        ],
+                        onSelect: () =>
+                            _onBookShootPressed(packageId: 'pkg_ad_campaign'),
+                      ),
+
+                      if (_activeBooking != null) ...[
+                        const SizedBox(height: OrbitSpacing.sectionGap),
+                        OrbitCard(
+                          onTap: () =>
+                              context.push('/booking/${_activeBooking!['id']}'),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: palette.accent,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  LucideIcons.video,
+                                  size: 20,
+                                  color: palette.onAccent,
+                                ),
+                              ),
+                              const SizedBox(width: OrbitSpacing.space12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Active shoot in progress',
+                                      style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Tap to track creator and shoot status',
+                                      style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ],
                                 ),
                               ),
+                              Icon(LucideIcons.chevronRight, size: 18, color: palette.textSecondary),
                             ],
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  // ── Top Header Action: Notification Bell (Matching Screenshot) ──
-                  GestureDetector(
-                    onTap: () => context.push('/notifications'),
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: OrbitColors.surfaceElevated,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: OrbitColors.borderSubtle, width: 1),
-                      ),
-                      child: const Center(
-                        child: Icon(Icons.notifications_none_rounded, color: OrbitColors.textPrimary, size: 22),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
 
-              const SizedBox(height: OrbitSpacing.space16),
+                      const SizedBox(height: OrbitSpacing.sectionGap),
 
-              // ── 1. Hero Booking Card ("Create your next reel.") ──────────────
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: OrbitColors.surface,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: OrbitColors.borderSubtle, width: 1.2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.5),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Badge: HYPERLOCAL • PRO CREATORS
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: OrbitColors.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: OrbitColors.primary.withValues(alpha: 0.5), width: 1),
-                      ),
-                      child: const Text(
-                        'HYPERLOCAL • PRO CREATORS',
-                        style: TextStyle(
-                          color: OrbitColors.primary,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.0,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Title: Create your next reel.
-                    const Text(
-                      'Create your next reel.',
-                      style: TextStyle(
-                        color: OrbitColors.textPrimary,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
-                        height: 1.15,
-                        letterSpacing: -0.6,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Subtitle
-                    const Text(
-                      'Professional creators arrive in 15 mins. Edited and\ndelivered same-day.',
-                      style: TextStyle(
-                        color: OrbitColors.textSecondary,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w400,
-                        height: 1.45,
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-
-                    // Gradient Booking CTA Button
-                    GestureDetector(
-                      onTap: () => _onBookShootPressed(),
-                      child: Container(
-                        width: double.infinity,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(26),
-                          gradient: OrbitColors.primaryGradient,
-                          boxShadow: [
-                            BoxShadow(
-                              color: OrbitColors.primary.withValues(alpha: 0.4),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
+                      // ── Recent shoots (skeleton / error / empty / loaded) ───
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Recent shoots',
+                              style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          ],
-                        ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.movie_creation_outlined, color: OrbitColors.textPrimary, size: 20),
-                            SizedBox(width: 10),
-                            Text(
-                              'BOOK NEW SHOOT',
-                              style: TextStyle(
-                                color: OrbitColors.textPrimary,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 0.8,
+                          ),
+                          if (_recentBookings.isNotEmpty)
+                            TextButton(
+                              onPressed: () => context.push('/history'),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(
+                                    OrbitSpacing.minTouchTarget,
+                                    OrbitSpacing.minTouchTarget),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: OrbitSpacing.space12),
+                              ),
+                              child: Text(
+                                'History',
+                                style: OrbitTypography.bodySemiBold.copyWith(color: palette.textSecondary),
                               ),
                             ),
-                          ],
+                        ],
+                      ),
+                      const SizedBox(height: OrbitSpacing.cardGap),
+                      if (_isLoading) ...[
+                        const OrbitLoadingCard(height: 84),
+                        const OrbitLoadingCard(height: 84),
+                      ] else if (_hasError) ...[
+                        OrbitErrorState(
+                          title: 'Couldn\'t load recent shoots',
+                          description: 'Check your connection and try again.',
+                          onRetry: _loadData,
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // ── 2. Video Reels Showcase ──────────────────────────────
-              OrbitReelShowcaseCarousel(
-                onBookNow: () => _onBookShootPressed(),
-              ),
-
-              const SizedBox(height: OrbitSpacing.space24),
-
-              // ── 3. Shoot Packages Section (Matching Screenshot) ──────────────
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Shoot Packages',
-                    style: TextStyle(
-                      color: OrbitColors.textPrimary,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () => context.push('/packages'),
-                    child: const Text(
-                      'View All',
-                      style: TextStyle(
-                        color: OrbitColors.primary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // Package 1: Personalized (₹1999)
-              _PackageCard(
-                title: 'Personalized',
-                price: '₹1999',
-                subtitle: 'Individual creators, personal events',
-                features: const [
-                  '1 cinematic reel (30–60 sec)',
-                  'Professional color grading',
-                  'Background score licensing',
-                ],
-                onBook: () => _onBookShootPressed(packageId: 'pkg_quick'),
-              ),
-
-              const SizedBox(height: 14),
-
-              // Package 2: Professional (UGC) (₹4999)
-              _PackageCard(
-                title: 'Professional (UGC)',
-                price: '₹4999',
-                isPopular: true,
-                subtitle: 'Brands, businesses & high-growth creators',
-                features: const [
-                  '3 high-impact reels (30–60 sec)',
-                  'Custom motion graphics & hooks',
-                  'Priority same-day delivery',
-                ],
-                onBook: () => _onBookShootPressed(packageId: 'pkg_standard'),
-              ),
-
-              const SizedBox(height: 14),
-
-              // Package 3: Commercial & Ads (₹8999)
-              _PackageCard(
-                title: 'Commercial & Ads',
-                price: '₹8999',
-                subtitle: 'Multi-cam, product commercials & campaign ads',
-                features: const [
-                  '5 cinematic reels + 4K master files',
-                  'Professional lighting & audio setup',
-                  'Full commercial usage rights',
-                ],
-                onBook: () => _onBookShootPressed(packageId: 'pkg_ad_campaign'),
-              ),
-
-              const SizedBox(height: OrbitSpacing.space24),
-
-              // ── Active Booking Alert (If any) ─────────────────────────
-              if (_activeBooking != null) ...[
-                OrbitCard(
-                  backgroundColor: OrbitColors.primary.withValues(alpha: 0.12),
-                  border: Border.all(color: OrbitColors.primary.withValues(alpha: 0.4), width: 1),
-                  onTap: () => context.push('/booking/${_activeBooking!['id']}'),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: const BoxDecoration(
-                          color: OrbitColors.primary,
-                          shape: BoxShape.circle,
+                      ] else if (_recentBookings.isEmpty) ...[
+                        OrbitEmptyState(
+                          icon: LucideIcons.clapperboard,
+                          title: 'No past shoots yet',
+                          description:
+                              'Book a creator nearby for same-day edited reels.',
+                          ctaLabel: 'Book a shoot',
+                          onCtaPressed: () => _onBookShootPressed(),
                         ),
-                        child: const Icon(Icons.videocam_rounded, size: 20, color: Colors.white),
-                      ),
-                      const SizedBox(width: OrbitSpacing.space12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Active Shoot in Progress', style: OrbitTypography.titleSmall),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Tap to track videographer & shoot status',
-                              style: OrbitTypography.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right, color: OrbitColors.secondary),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: OrbitSpacing.space16),
-              ],
-
-              // ── Recent Activity / Zero State ──────────────────────────
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Recent Shoots', style: OrbitTypography.headingMedium),
-                  if (_recentBookings.isNotEmpty)
-                    TextButton(
-                      onPressed: () => context.push('/history'),
-                      child: Text('History', style: OrbitTypography.labelMedium.copyWith(color: OrbitColors.secondary)),
-                    ),
-                ],
-              ),
-              const SizedBox(height: OrbitSpacing.space8),
-
-              if (_isLoading) ...[
-                const OrbitLoadingCard(height: 80),
-              ] else if (_recentBookings.isEmpty) ...[
-                OrbitEmptyState(
-                  icon: Icons.movie_outlined,
-                  title: 'No past shoots yet',
-                  description: 'Experience seamless on-demand video production with certified creators.',
-                  ctaLabel: 'Book your first shoot',
-                  onCtaPressed: () => _onBookShootPressed(),
-                ),
-              ] else ...[
-                ..._recentBookings.map((b) => Padding(
-                      padding: const EdgeInsets.only(bottom: OrbitSpacing.space12),
-                      child: OrbitCard(
-                        onTap: () => context.push('/booking/${b['id']}'),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: const BoxDecoration(
-                                color: OrbitColors.surfaceHighlight,
-                                borderRadius: OrbitRadius.rounded12,
-                              ),
-                              child: const Icon(Icons.videocam_outlined, color: OrbitColors.secondary, size: 22),
-                            ),
-                            const SizedBox(width: OrbitSpacing.space12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                      ] else ...[
+                        ..._recentBookings.map(
+                          (b) => Padding(
+                            padding: const EdgeInsets.only(
+                                bottom: OrbitSpacing.cardGap),
+                            child: OrbitCard(
+                              onTap: () => context.push('/booking/${b['id']}'),
+                              child: Row(
                                 children: [
-                                  Text(
-                                    b['package']?['name'] ?? 'Video Shoot',
-                                    style: OrbitTypography.titleSmall,
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: palette.surfaceMuted,
+                                      borderRadius: OrbitRadius.input,
+                                    ),
+                                    child: Icon(
+                                      LucideIcons.video,
+                                      color: palette.textPrimary,
+                                      size: 20,
+                                    ),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    b['address'] ?? 'Confirmed Location',
-                                    style: OrbitTypography.bodySmall,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  const SizedBox(width: OrbitSpacing.space12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          b['package']?['name'] ??
+                                              'Video shoot',
+                                          style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          b['address'] ?? 'Confirmed location',
+                                          style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
                                   ),
+                                  const SizedBox(width: OrbitSpacing.space8),
+                                  OrbitStatusPill.fromStatus(
+                                      b['status']?.toString() ?? 'PENDING'),
                                 ],
                               ),
                             ),
-                            OrbitStatusPill.fromStatus(b['status'] ?? 'PENDING'),
-                          ],
+                          ),
                         ),
-                      ),
-                    )),
+                      ],
+                    ],
+                  ),
+                ),
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -505,160 +649,128 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-/// Shoot Package Card Widget (Matching Screenshot)
+class _HeaderCircleButton extends StatelessWidget {
+  final Widget child;
+  final VoidCallback onTap;
+  final Color backgroundColor;
+  final Color? borderColor;
+  final String tooltip;
+
+  const _HeaderCircleButton({
+    required this.child,
+    required this.onTap,
+    required this.backgroundColor,
+    required this.tooltip,
+    this.borderColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Container(
+        width: OrbitSpacing.minTouchTarget,
+        height: OrbitSpacing.minTouchTarget,
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          shape: BoxShape.circle,
+          border: borderColor != null ? Border.all(color: borderColor!, width: 1) : null,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () {
+              OrbitMotion.lightTap();
+              onTap();
+            },
+            child: Center(child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PackageCard extends StatelessWidget {
   final String title;
   final String price;
   final String subtitle;
   final List<String> features;
-  final bool isPopular;
-  final VoidCallback onBook;
+  final VoidCallback onSelect;
 
   const _PackageCard({
     required this.title,
     required this.price,
     required this.subtitle,
     required this.features,
-    this.isPopular = false,
-    required this.onBook,
+    required this.onSelect,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: OrbitColors.surface,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: isPopular ? OrbitColors.primary.withValues(alpha: 0.5) : OrbitColors.borderSubtle,
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+    final palette = OrbitPalette.of(context);
+    return OrbitCard(
+      padding: const EdgeInsets.all(OrbitSpacing.space20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Row 1: Title (+ Popular Tag) & Price
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: OrbitColors.textPrimary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  if (isPopular) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: OrbitColors.primary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: OrbitColors.primary.withValues(alpha: 0.45)),
-                      ),
-                      child: const Text(
-                        'POPULAR',
-                        style: TextStyle(
-                          color: OrbitColors.primary,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
+              Expanded(
+                child: Text(
+                  title,
+                  style: OrbitTypography.cardTitle.copyWith(color: palette.textPrimary),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
+              const SizedBox(width: OrbitSpacing.space12),
               Text(
                 price,
-                style: const TextStyle(
-                  color: OrbitColors.primary,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
-                ),
+                style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
               ),
             ],
           ),
-          const SizedBox(height: 4),
-
-          // Subtitle
+          const SizedBox(height: OrbitSpacing.space4),
           Text(
             subtitle,
-            style: const TextStyle(
-              color: OrbitColors.textSecondary,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w400,
-            ),
+            style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
           ),
-          const SizedBox(height: 14),
-
-          // Features List
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            children: features.map((f) {
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.check_circle_outline_rounded, color: OrbitColors.primary, size: 14),
-                  const SizedBox(width: 5),
-                  Text(
-                    f,
-                    style: const TextStyle(
-                      color: OrbitColors.textPrimary,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              );
-            }).toList(),
-          ),
-
-          const SizedBox(height: 18),
-
-          // Book This Package Button
-          GestureDetector(
-            onTap: () {
-              OrbitMotion.lightTap();
-              onBook();
-            },
-            child: Container(
-              width: double.infinity,
-              height: 46,
-              decoration: BoxDecoration(
-                color: OrbitColors.surfaceElevated,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: OrbitColors.borderStrong, width: 1),
-              ),
-              child: const Center(
-                child: Text(
-                  'Book This Package',
-                  style: TextStyle(
-                    color: OrbitColors.textPrimary,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.2,
+          const SizedBox(height: OrbitSpacing.space16),
+          ...features.take(3).map(
+                (feature) => Padding(
+                  padding: const EdgeInsets.only(bottom: OrbitSpacing.space8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Icon(
+                          LucideIcons.check,
+                          size: 16,
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(width: OrbitSpacing.space8),
+                      Expanded(
+                        child: Text(
+                          feature,
+                          style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
+          const SizedBox(height: OrbitSpacing.space8),
+          OrbitPrimaryButton(
+            label: 'Select',
+            height: OrbitSpacing.minTouchTarget,
+            onPressed: onSelect,
           ),
         ],
       ),

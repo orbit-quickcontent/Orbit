@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/orbit_theme.dart';
 
 /// Visual Booking Step Timeline Component
@@ -46,6 +47,7 @@ class OrbitBookingTimeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
     final currentIndex = _getCurrentStepIndex();
 
     return Column(
@@ -58,7 +60,6 @@ class OrbitBookingTimeline extends StatelessWidget {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Timeline Node & Connector
             Column(
               children: [
                 Container(
@@ -66,40 +67,27 @@ class OrbitBookingTimeline extends StatelessWidget {
                   height: 28,
                   decoration: BoxDecoration(
                     color: isCompleted
-                        ? OrbitColors.success
+                        ? palette.success
                         : isCurrent
-                            ? OrbitColors.secondary
-                            : OrbitColors.surfaceHighlight,
+                            ? palette.accent
+                            : palette.surfaceHighlight,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isCurrent ? Colors.white : Colors.transparent,
-                      width: 2,
-                    ),
-                    boxShadow: isCurrent
-                        ? [
-                            BoxShadow(
-                              color: OrbitColors.secondary.withValues(alpha: 0.4),
-                              blurRadius: 10,
-                              offset: const Offset(0, 2),
-                            ),
-                          ]
-                        : null,
                   ),
                   child: Center(
                     child: isCompleted
-                        ? const Icon(Icons.check, size: 16, color: Colors.white)
+                        ? Icon(LucideIcons.check, size: 15, color: palette.textOnDark)
                         : isCurrent
                             ? Container(
                                 width: 8,
                                 height: 8,
-                                decoration: const BoxDecoration(
-                                  color: Colors.white,
+                                decoration: BoxDecoration(
+                                  color: palette.onAccent,
                                   shape: BoxShape.circle,
                                 ),
                               )
                             : Text(
                                 '${index + 1}',
-                                style: OrbitTypography.labelSmall.copyWith(color: OrbitColors.textMuted),
+                                style: OrbitTypography.captionBold.copyWith(color: palette.textSecondary),
                               ),
                   ),
                 ),
@@ -107,26 +95,19 @@ class OrbitBookingTimeline extends StatelessWidget {
                   Container(
                     width: 2,
                     height: 32,
-                    color: isCompleted ? OrbitColors.success : OrbitColors.borderSubtle,
+                    color: isCompleted ? palette.success : palette.borderSubtle,
                   ),
               ],
             ),
             const SizedBox(width: OrbitSpacing.space16),
-
-            // Step Label
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(top: 4.0),
                 child: Text(
                   step['label']!,
                   style: isCurrent
-                      ? OrbitTypography.titleSmall.copyWith(
-                          color: OrbitColors.textPrimary,
-                          fontWeight: FontWeight.w700,
-                        )
-                      : isCompleted
-                          ? OrbitTypography.bodyMedium.copyWith(color: OrbitColors.textSecondary)
-                          : OrbitTypography.bodyMedium.copyWith(color: OrbitColors.textMuted),
+                      ? OrbitTypography.bodyBold.copyWith(color: palette.textPrimary)
+                      : OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
                 ),
               ),
             ),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/orbit_theme.dart';
 
-/// Primary Dominant Action Button (Von Restorff & Fitts's Law compliant)
+/// Primary Pill Action Button (#FF7100 Orange fill, #04061B Midnight Ink label, flat)
 class OrbitPrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -22,67 +22,68 @@ class OrbitPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
     final isEnabled = onPressed != null && !isLoading;
+    final effectiveHeight = height < OrbitSpacing.minTouchTarget ? OrbitSpacing.minTouchTarget : height;
 
     return Semantics(
       button: true,
       enabled: isEnabled,
       label: label,
-      child: Container(
-        height: height,
-        constraints: const BoxConstraints(minWidth: double.infinity, minHeight: OrbitSpacing.minTouchTarget),
-        decoration: BoxDecoration(
-          gradient: isEnabled ? (gradient ?? OrbitColors.primaryGradient) : null,
-          color: isEnabled ? null : OrbitColors.surfaceHighlight,
-          borderRadius: OrbitRadius.roundedFull,
-          boxShadow: isEnabled
-              ? [
-                  BoxShadow(
-                    color: OrbitColors.primary.withValues(alpha: 0.35),
-                    blurRadius: 18,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : null,
-        ),
+      child: SizedBox(
+        width: double.infinity,
+        height: effectiveHeight,
         child: Material(
-          color: Colors.transparent,
+          color: isEnabled ? palette.accent : palette.surfaceHighlight,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
-            borderRadius: OrbitRadius.roundedFull,
+            customBorder: const StadiumBorder(),
+            splashColor: palette.accentPressed.withValues(alpha: 0.35),
+            highlightColor: palette.accentPressed.withValues(alpha: 0.25),
             onTap: isEnabled
                 ? () {
                     OrbitMotion.lightTap();
                     onPressed!();
                   }
                 : null,
-            child: Center(
-              child: isLoading
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (icon != null) ...[
-                          Icon(icon, size: 20, color: isEnabled ? Colors.white : OrbitColors.textDisabled),
-                          const SizedBox(width: OrbitSpacing.space8),
-                        ],
-                        Text(
-                          label,
-                          style: OrbitTypography.titleSmall.copyWith(
-                            color: isEnabled ? Colors.white : OrbitColors.textDisabled,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.2,
-                          ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.space20),
+              child: Center(
+                child: isLoading
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          valueColor: AlwaysStoppedAnimation<Color>(palette.onAccent),
                         ),
-                      ],
-                    ),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (icon != null) ...[
+                            Icon(
+                              icon,
+                              size: 18,
+                              color: isEnabled ? palette.onAccent : palette.textDisabled,
+                            ),
+                            const SizedBox(width: OrbitSpacing.space8),
+                          ],
+                          Flexible(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: OrbitTypography.bodyBold.copyWith(
+                                color: isEnabled ? palette.onAccent : palette.textDisabled,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
             ),
           ),
         ),
@@ -91,7 +92,7 @@ class OrbitPrimaryButton extends StatelessWidget {
   }
 }
 
-/// Secondary Outlined / Subtle Action Button
+/// Secondary Pill Action Button
 class OrbitSecondaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -110,47 +111,51 @@ class OrbitSecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
     final isEnabled = onPressed != null;
+    final effectiveHeight = height < OrbitSpacing.minTouchTarget ? OrbitSpacing.minTouchTarget : height;
+    final fg = textColor ?? palette.textPrimary;
 
     return Semantics(
       button: true,
       enabled: isEnabled,
       label: label,
-      child: Container(
-        height: height,
-        constraints: const BoxConstraints(minWidth: double.infinity, minHeight: OrbitSpacing.minTouchTarget),
-        decoration: BoxDecoration(
-          color: OrbitColors.surfaceElevated,
-          borderRadius: OrbitRadius.roundedFull,
-          border: Border.all(color: OrbitColors.borderMedium, width: 1),
-        ),
+      child: SizedBox(
+        width: double.infinity,
+        height: effectiveHeight,
         child: Material(
-          color: Colors.transparent,
+          color: palette.surfaceMuted,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
-            borderRadius: OrbitRadius.roundedFull,
+            customBorder: const StadiumBorder(),
             onTap: isEnabled
                 ? () {
                     OrbitMotion.lightTap();
                     onPressed!();
                   }
                 : null,
-            child: Center(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 20, color: textColor ?? OrbitColors.textSecondary),
-                    const SizedBox(width: OrbitSpacing.space8),
-                  ],
-                  Text(
-                    label,
-                    style: OrbitTypography.titleSmall.copyWith(
-                      color: textColor ?? OrbitColors.textPrimary,
-                      fontWeight: FontWeight.w600,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.space20),
+              child: Center(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 18, color: fg),
+                      const SizedBox(width: OrbitSpacing.space8),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: OrbitTypography.bodySemiBold.copyWith(color: fg),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

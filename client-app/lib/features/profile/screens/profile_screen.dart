@@ -1,8 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/api_client.dart';
+import '../../../core/theme/orbit_theme.dart';
+import '../../../shared/widgets/orbit_bottom_sheet.dart';
+import '../../../shared/widgets/orbit_button.dart';
+import '../../../shared/widgets/orbit_card.dart';
 import '../../auth/providers/auth_provider.dart';
+
+const String _kPushNotificationsKey = 'orbit_push_notifications_enabled';
+const String _kSoundEffectsKey = 'orbit_sound_effects_enabled';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -13,438 +23,675 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Map<String, dynamic>? _profile;
+  bool _notificationsEnabled = true;
+  bool _soundEffectsEnabled = true;
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadPreferences();
   }
 
   Future<void> _load() async {
     try {
       final res = await apiClient.get('/auth/me');
-      setState(() => _profile = res.data);
+      if (mounted && res.data is Map<String, dynamic>) {
+        setState(() => _profile = res.data as Map<String, dynamic>);
+      }
     } catch (_) {}
+  }
+
+  Future<void> _loadPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() {
+        _notificationsEnabled = prefs.getBool(_kPushNotificationsKey) ?? true;
+        _soundEffectsEnabled = prefs.getBool(_kSoundEffectsKey) ?? true;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _setPreference(String key, bool value) async {
+    setState(() {
+      if (key == _kPushNotificationsKey) _notificationsEnabled = value;
+      if (key == _kSoundEffectsKey) _soundEffectsEnabled = value;
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(key, value);
+    } catch (_) {}
+  }
+
+  String _themeLabel(ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.light:
+        return 'Off-White (Light)';
+      case ThemeMode.dark:
+        return 'Black (Dark)';
+      case ThemeMode.system:
+        return 'Match device';
+    }
+  }
+
+  void _openAppSettingsSheet() {
+    OrbitBottomSheet.show(
+      context: context,
+      title: 'App Settings',
+      child: Consumer(
+        builder: (ctx, modalRef, _) {
+          final palette = OrbitPalette.of(ctx);
+          final mode = modalRef.watch(themeModeProvider);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Theme',
+                style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+              ),
+              const SizedBox(height: OrbitSpacing.space4),
+              Text(
+                'Choose between Black and Off-White appearance.',
+                style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+              ),
+              const SizedBox(height: OrbitSpacing.space12),
+              _ThemeSegmentedSelector(
+                currentMode: mode,
+                onChanged: (next) => modalRef.read(themeModeProvider.notifier).setThemeMode(next),
+              ),
+              const SizedBox(height: OrbitSpacing.space20),
+              Divider(color: palette.borderSubtle, height: 1),
+              const SizedBox(height: OrbitSpacing.space12),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                activeTrackColor: palette.accent,
+                activeThumbColor: palette.onAccent,
+                title: Text(
+                  'Booking updates',
+                  style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
+                ),
+                subtitle: Text(
+                  'Arrival and edit-ready alerts',
+                  style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                ),
+                value: _notificationsEnabled,
+                onChanged: (val) => _setPreference(_kPushNotificationsKey, val),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                activeTrackColor: palette.accent,
+                activeThumbColor: palette.onAccent,
+                title: Text(
+                  'Sound cues',
+                  style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
+                ),
+                subtitle: Text(
+                  'Subtle confirmation chimes',
+                  style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                ),
+                value: _soundEffectsEnabled,
+                onChanged: (val) => _setPreference(_kSoundEffectsKey, val),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _openPrivacySheet() {
+    OrbitBottomSheet.show(
+      context: context,
+      title: 'Privacy & Security',
+      child: Builder(
+        builder: (ctx) {
+          final palette = OrbitPalette.of(ctx);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Your location is only shared with your assigned creator while a shoot is active.',
+                style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+              ),
+              const SizedBox(height: OrbitSpacing.space12),
+              Text(
+                'Signed-in sessions use encrypted token storage on your device.',
+                style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+              ),
+              const SizedBox(height: OrbitSpacing.space20),
+              OrbitPrimaryButton(
+                label: 'Done',
+                height: OrbitSpacing.minTouchTarget,
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _openHelpSheet() {
+    OrbitBottomSheet.show(
+      context: context,
+      title: 'Help & Support',
+      child: Builder(
+        builder: (ctx) {
+          final palette = OrbitPalette.of(ctx);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Need help with a booking or reel edit?',
+                style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+              ),
+              const SizedBox(height: OrbitSpacing.space8),
+              Text(
+                'Creators typically arrive within 15 minutes of dispatch confirmation, and edits are delivered the same day.',
+                style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+              ),
+              const SizedBox(height: OrbitSpacing.space16),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(OrbitSpacing.space16),
+                decoration: BoxDecoration(
+                  color: palette.surfaceMuted,
+                  borderRadius: OrbitRadius.input,
+                ),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.mail, size: 18, color: palette.textPrimary),
+                    const SizedBox(width: OrbitSpacing.space12),
+                    Expanded(
+                      child: Text(
+                        'support@orbit-quickcontent.com',
+                        style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: OrbitSpacing.space20),
+              OrbitPrimaryButton(
+                label: 'Close',
+                height: OrbitSpacing.minTouchTarget,
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
+    final themeMode = ref.watch(themeModeProvider);
     final auth = ref.watch(authStateProvider);
-    final name = _profile?['name'] ?? auth.name ?? 'Test User';
-    final email = _profile?['email'] ?? auth.email ?? 'test@example.com';
-    final phone = _profile?['phone'] ?? '+91 9876543210';
-    final initials = name.isNotEmpty
-        ? name.split(' ').map((n) => n[0]).take(2).join('').toUpperCase()
-        : 'TU';
+    final rawName = _profile?['name']?.toString() ?? auth.name ?? 'Guest';
+    final displayName = OrbitFormat.capitalizeName(rawName, fallback: 'Guest');
+    final email = _profile?['email']?.toString() ?? auth.email ?? 'test@example.com';
+    final phone = _profile?['phone']?.toString() ?? '+91 9876543210';
+    final initials = OrbitFormat.initials(displayName, fallback: 'U');
+    final bottomBarClearance = 124 + MediaQuery.paddingOf(context).bottom;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF000000),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Column(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: OrbitTheme.systemUiFor(context),
+      child: Scaffold(
+        backgroundColor: palette.background,
+        body: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              OrbitSpacing.sidePadding,
+              OrbitSpacing.space16,
+              OrbitSpacing.sidePadding,
+              bottomBarClearance,
+            ),
             children: [
-              // ── Top App Bar ────────────────────────────────────────────────
+              // ── Header ───────────────────────────────────────────────────────
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFF023341)),
-                          color: const Color(0xFF04061B),
-                        ),
-                        child: Center(
-                          child: Text(
-                            initials,
-                            style: const TextStyle(
-                              color: Color(0xFFFF7100),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'GOOD AFTERNOON',
-                            style: TextStyle(
-                              color: Color(0xFFC9C2B2),
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Hi, $name',
-                            style: const TextStyle(
-                              color: Color(0xFFFCF5E3),
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              fontFamily: 'Montserrat',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                  Expanded(
+                    child: Text(
+                      'Profile',
+                      style: OrbitTypography.headline.copyWith(color: palette.textPrimary),
+                    ),
                   ),
-                  Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF04061B),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFF023341)),
-                        ),
-                        child: const Icon(Icons.search, color: Color(0xFFFCF5E3), size: 18),
+                  Tooltip(
+                    message: 'Notifications',
+                    child: Container(
+                      width: OrbitSpacing.minTouchTarget,
+                      height: OrbitSpacing.minTouchTarget,
+                      decoration: BoxDecoration(
+                        color: palette.surface,
+                        shape: BoxShape.circle,
+                        border: palette.cardBorder != null
+                            ? Border.all(color: palette.cardBorder!, width: 1)
+                            : null,
                       ),
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: () => context.push('/notifications'),
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF04061B),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFF023341)),
+                      child: Material(
+                        color: Colors.transparent,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () {
+                            OrbitMotion.lightTap();
+                            context.push('/notifications');
+                          },
+                          child: Icon(
+                            LucideIcons.bell,
+                            size: 20,
+                            color: palette.textPrimary,
                           ),
-                          child: const Icon(Icons.notifications_none, color: Color(0xFFFCF5E3), size: 18),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF04061B),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFF023341)),
-                        ),
-                        child: const Icon(Icons.expand_more, color: Color(0xFFFCF5E3), size: 18),
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: OrbitSpacing.space16),
 
-              // ── Profile Header Card ────────────────────────────────────────
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF04061B),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFF023341)),
-                ),
+              // ── Account Summary Card ─────────────────────────────────────────
+              OrbitCard(
+                padding: const EdgeInsets.all(OrbitSpacing.space16),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Stack(
+                    Row(
                       children: [
                         Container(
-                          width: 90,
-                          height: 90,
+                          width: 56,
+                          height: 56,
                           decoration: BoxDecoration(
+                            color: palette.navBar,
                             shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFFF7100).withValues(alpha: 0.3),
-                                blurRadius: 30,
-                              ),
-                            ],
+                            border: palette.navBarBorder != null
+                                ? Border.all(color: palette.navBarBorder!, width: 1)
+                                : null,
                           ),
                           child: Center(
                             child: Text(
                               initials,
-                              style: const TextStyle(
-                                color: Color(0xFFFCF5E3),
-                                fontSize: 32,
-                                fontWeight: FontWeight.w800,
-                                fontFamily: 'Montserrat',
+                              style: OrbitTypography.sectionTitle.copyWith(
+                                color: palette.textOnDark,
                               ),
                             ),
                           ),
                         ),
-                        Positioned(
-                          bottom: 2,
-                          right: 2,
-                          child: Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF22C55E),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFF04061B), width: 3),
-                            ),
+                        const SizedBox(width: OrbitSpacing.space16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                displayName,
+                                style: OrbitTypography.cardTitle.copyWith(color: palette.textPrimary),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                email,
+                                style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
+                    const SizedBox(height: OrbitSpacing.space16),
+                    Divider(color: palette.borderSubtle, height: 1),
+                    const SizedBox(height: OrbitSpacing.space12),
+                    _InfoRow(label: 'Phone', value: phone),
+                    const SizedBox(height: OrbitSpacing.space8),
+                    const _InfoRow(label: 'Account', value: 'Client'),
+                  ],
+                ),
+              ),
 
-                    const SizedBox(height: 16),
+              const SizedBox(height: OrbitSpacing.space24),
 
-                    Text(
-                      name,
-                      style: const TextStyle(
-                        color: Color(0xFFFCF5E3),
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                        fontFamily: 'Montserrat',
-                      ),
-                    ),
+              // ── Settings Section ─────────────────────────────────────────────
+              Text(
+                'Settings',
+                style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+              ),
+              const SizedBox(height: OrbitSpacing.cardGap),
 
-                    const SizedBox(height: 8),
-
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFF7100).withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: const Color(0xFFFF7100).withValues(alpha: 0.35)),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.verified_user_outlined, color: Color(0xFFFF7100), size: 14),
-                          SizedBox(width: 5),
-                          Text(
-                            'Client Membership',
-                            style: TextStyle(
-                              color: Color(0xFFFF7100),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.5,
-                            ),
+              // ── Theme Switcher Card ──────────────────────────────────────────
+              OrbitCard(
+                padding: const EdgeInsets.all(OrbitSpacing.space16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: palette.surfaceMuted,
+                            borderRadius: OrbitRadius.input,
                           ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFFF7100)),
-                      ),
-                      child: const Text(
-                        'CLIENT MEMBERSHIP',
-                        style: TextStyle(
-                          color: Color(0xFFFF7100),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 2,
+                          child: Icon(
+                            palette.isDark ? LucideIcons.moon : LucideIcons.sun,
+                            size: 20,
+                            color: palette.textPrimary,
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: OrbitSpacing.space12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Theme',
+                                style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _themeLabel(themeMode),
+                                style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: OrbitSpacing.space12),
+                    _ThemeSegmentedSelector(
+                      currentMode: themeMode,
+                      onChanged: (next) =>
+                          ref.read(themeModeProvider.notifier).setThemeMode(next),
                     ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: OrbitSpacing.cardGap),
 
-              // ── General Information Section ────────────────────────────────
-              Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF04061B),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFF023341)),
-                ),
+              // ── Preferences & Support Links ──────────────────────────────────
+              OrbitCard(
+                padding: const EdgeInsets.symmetric(vertical: OrbitSpacing.space4),
                 child: Column(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'General Information',
-                            style: TextStyle(color: Color(0xFFFCF5E3), fontSize: 16, fontWeight: FontWeight.w800, fontFamily: 'Montserrat'),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF023341),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: const Color(0xFF0E4B5E)),
-                            ),
-                            child: const Row(
-                              children: [
-                                Icon(Icons.edit_outlined, color: Color(0xFFFCF5E3), size: 14),
-                                SizedBox(width: 4),
-                                Text('Edit', style: TextStyle(color: Color(0xFFFCF5E3), fontSize: 12, fontWeight: FontWeight.w700)),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const Divider(color: Color(0xFF0B2A38), height: 1),
-
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        children: [
-                          _infoRow('Full Name', name, const Color(0xFFFCF5E3)),
-                          const SizedBox(height: 16),
-                          _infoRow('Email Address', email, const Color(0xFFFCF5E3)),
-                          const SizedBox(height: 16),
-                          _infoRow('Phone Number', phone, const Color(0xFFFCF5E3)),
-                          const SizedBox(height: 16),
-                          _infoRow('Creative Style Preset:', 'Creator', const Color(0xFFFF7100)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // ── Menu Settings Section ──────────────────────────────────────
-              Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF04061B),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFF023341)),
-                ),
-                child: Column(
-                  children: [
-                    _menuOption(
-                      icon: Icons.shield_outlined,
-                      iconBg: const Color(0xFFFF7100).withValues(alpha: 0.16),
-                      iconColor: const Color(0xFFFF7100),
-                      title: 'Privacy & Security',
-                      subtitle: 'Manage credentials & direct permissions',
-                    ),
-                    const Divider(color: Color(0xFF0B2A38), height: 1),
-                    _menuOption(
-                      icon: Icons.settings_outlined,
-                      iconBg: const Color(0xFF023341),
-                      iconColor: const Color(0xFFFCF5E3),
+                    _SettingsTile(
+                      icon: LucideIcons.slidersHorizontal,
                       title: 'App Settings',
-                      subtitle: 'Toggle notifications & sound fx',
+                      subtitle: 'Theme, alerts & sound cues',
+                      onTap: _openAppSettingsSheet,
                     ),
-                    const Divider(color: Color(0xFF0B2A38), height: 1),
-                    _menuOption(
-                      icon: Icons.help_outline,
-                      iconBg: const Color(0xFF023341),
-                      iconColor: const Color(0xFFFF9238),
+                    Divider(
+                      color: palette.borderSubtle,
+                      height: 1,
+                      indent: OrbitSpacing.space20,
+                      endIndent: OrbitSpacing.space20,
+                    ),
+                    _SettingsTile(
+                      icon: LucideIcons.shield,
+                      title: 'Privacy & Security',
+                      subtitle: 'Location access & saved session',
+                      onTap: _openPrivacySheet,
+                    ),
+                    Divider(
+                      color: palette.borderSubtle,
+                      height: 1,
+                      indent: OrbitSpacing.space20,
+                      endIndent: OrbitSpacing.space20,
+                    ),
+                    _SettingsTile(
+                      icon: LucideIcons.circleHelp,
                       title: 'Help & Support',
-                      subtitle: 'FAQs & support ticket logs',
+                      subtitle: 'Shoot questions & support',
+                      onTap: _openHelpSheet,
                     ),
                   ],
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: OrbitSpacing.space16),
 
-              // ── Logout Action Button ───────────────────────────────────────
-              GestureDetector(
-                onTap: () async {
+              // ── Log Out ──────────────────────────────────────────────────────
+              OrbitSecondaryButton(
+                label: 'Log out',
+                icon: LucideIcons.logOut,
+                height: OrbitSpacing.minTouchTarget,
+                textColor: palette.danger,
+                onPressed: () async {
                   await ref.read(authStateProvider.notifier).logout();
                   if (context.mounted) context.go('/login');
                 },
-                child: Container(
-                  width: double.infinity,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFFFB4AB).withValues(alpha: 0.3)),
-                    color: const Color(0xFFFFB4AB).withValues(alpha: 0.05),
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.logout, color: Color(0xFFFFB4AB), size: 18),
-                      SizedBox(width: 8),
-                      Text(
-                        'Log Out Profile',
-                        style: TextStyle(color: Color(0xFFFFB4AB), fontWeight: FontWeight.w700, fontSize: 14),
-                      ),
-                    ],
-                  ),
-                ),
               ),
-
-              const SizedBox(height: 32),
             ],
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _infoRow(String label, String value, Color valueColor) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 13),
+class _ThemeSegmentedSelector extends StatelessWidget {
+  final ThemeMode currentMode;
+  final ValueChanged<ThemeMode> onChanged;
+
+  const _ThemeSegmentedSelector({
+    required this.currentMode,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
+    return Container(
+      padding: const EdgeInsets.all(OrbitSpacing.space4),
+      decoration: BoxDecoration(
+        color: palette.surfaceMuted,
+        borderRadius: OrbitRadius.pill,
+      ),
+      child: Row(
+        children: [
+          _ThemeOptionPill(
+            label: 'Off-White',
+            icon: LucideIcons.sun,
+            mode: ThemeMode.light,
+            isSelected: currentMode == ThemeMode.light,
+            onTap: () {
+              OrbitMotion.selectionChanged();
+              onChanged(ThemeMode.light);
+            },
+          ),
+          _ThemeOptionPill(
+            label: 'Black',
+            icon: LucideIcons.moon,
+            mode: ThemeMode.dark,
+            isSelected: currentMode == ThemeMode.dark,
+            onTap: () {
+              OrbitMotion.selectionChanged();
+              onChanged(ThemeMode.dark);
+            },
+          ),
+          _ThemeOptionPill(
+            label: 'System',
+            icon: LucideIcons.smartphone,
+            mode: ThemeMode.system,
+            isSelected: currentMode == ThemeMode.system,
+            onTap: () {
+              OrbitMotion.selectionChanged();
+              onChanged(ThemeMode.system);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ThemeOptionPill extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final ThemeMode mode;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _ThemeOptionPill({
+    required this.label,
+    required this.icon,
+    required this.mode,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
+    final fg = isSelected ? palette.onAccent : palette.textSecondary;
+
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        label: '$label theme',
+        child: Material(
+          color: isSelected ? palette.accent : Colors.transparent,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: OrbitSpacing.minTouchTarget),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: OrbitSpacing.space8,
+                  vertical: OrbitSpacing.space8,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 15, color: fg),
+                      const SizedBox(width: OrbitSpacing.space4),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: (isSelected ? OrbitTypography.captionBold : OrbitTypography.captionSemiBold).copyWith(
+                          color: fg,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _InfoRow({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+          ),
+        ),
+        const SizedBox(width: OrbitSpacing.space12),
         Text(
           value,
-          style: TextStyle(color: valueColor, fontSize: 13, fontWeight: FontWeight.w700),
+          style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
         ),
       ],
     );
   }
+}
 
-  Widget _menuOption({
-    required IconData icon,
-    required Color iconBg,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(14),
+class _SettingsTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _SettingsTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          OrbitMotion.lightTap();
+          onTap();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: OrbitSpacing.space20,
+              vertical: OrbitSpacing.space12,
             ),
-            child: Icon(icon, color: iconColor, size: 22),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Text(title, style: const TextStyle(color: Color(0xFFFCF5E3), fontWeight: FontWeight.w700, fontSize: 14)),
-                const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(color: Color(0xFF8C877B), fontSize: 11)),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: palette.surfaceMuted,
+                    borderRadius: OrbitRadius.input,
+                  ),
+                  child: Icon(icon, size: 20, color: palette.textPrimary),
+                ),
+                const SizedBox(width: OrbitSpacing.space12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(LucideIcons.chevronRight, size: 18, color: palette.textSecondary),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, color: Color(0xFF8C877B), size: 18),
-        ],
+        ),
       ),
     );
   }

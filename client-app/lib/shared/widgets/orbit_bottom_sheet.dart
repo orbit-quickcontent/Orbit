@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/orbit_theme.dart';
 
 /// Standard Modal Bottom Sheet Wrapper (Thumb-Zone Friendly)
@@ -31,54 +32,65 @@ class OrbitBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.only(
-        left: OrbitSpacing.space24,
-        right: OrbitSpacing.space24,
-        top: OrbitSpacing.space16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + OrbitSpacing.space24,
-      ),
-      decoration: const BoxDecoration(
-        color: OrbitColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(OrbitRadius.r32)),
-        border: Border(
-          top: BorderSide(color: OrbitColors.borderMedium, width: 1),
-          left: BorderSide(color: OrbitColors.borderSubtle, width: 1),
-          right: BorderSide(color: OrbitColors.borderSubtle, width: 1),
+    final palette = OrbitPalette.of(context);
+    final sheetBg = palette.isDark ? palette.surfaceElevated : palette.surface;
+    const topRadius = BorderRadius.vertical(top: Radius.circular(OrbitRadius.r20));
+
+    return Material(
+      color: sheetBg,
+      borderRadius: topRadius,
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        padding: EdgeInsets.only(
+          left: OrbitSpacing.space20,
+          right: OrbitSpacing.space20,
+          top: OrbitSpacing.space16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + OrbitSpacing.space24,
         ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Center(
-            child: Container(
-              width: 44,
-              height: 4,
-              decoration: const BoxDecoration(
-                color: OrbitColors.textDisabled,
-                borderRadius: OrbitRadius.roundedFull,
+        decoration: BoxDecoration(
+          borderRadius: topRadius,
+          border: palette.isDark
+              ? Border(top: BorderSide(color: palette.borderSubtle, width: 1))
+              : null,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: palette.borderMedium,
+                  borderRadius: OrbitRadius.pill,
+                ),
               ),
             ),
-          ),
-          if (title != null) ...[
-            const SizedBox(height: OrbitSpacing.space20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(title!, style: OrbitTypography.titleLarge),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 20, color: OrbitColors.textMuted),
-                  onPressed: onClose ?? () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const Divider(color: OrbitColors.borderSubtle, height: OrbitSpacing.space24),
-          ] else ...[
-            const SizedBox(height: OrbitSpacing.space16),
+            if (title != null) ...[
+              const SizedBox(height: OrbitSpacing.space20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title!,
+                      style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(LucideIcons.x, size: 20, color: palette.textSecondary),
+                    onPressed: onClose ?? () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              Divider(color: palette.borderSubtle, height: OrbitSpacing.space24),
+            ] else ...[
+              const SizedBox(height: OrbitSpacing.space16),
+            ],
+            child,
           ],
-          child,
-        ],
+        ),
       ),
     );
   }

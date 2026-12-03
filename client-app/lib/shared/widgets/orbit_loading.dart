@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../core/theme/orbit_theme.dart';
 
-/// Shimmer Loading Skeleton Container
+/// Soft Adaptive Shimmer Loading Skeleton
 class OrbitLoadingSkeleton extends StatelessWidget {
   final double width;
   final double height;
@@ -12,20 +12,21 @@ class OrbitLoadingSkeleton extends StatelessWidget {
     super.key,
     required this.width,
     required this.height,
-    this.borderRadius = OrbitRadius.r12,
+    this.borderRadius = OrbitRadius.r20,
   });
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
     return Shimmer.fromColors(
-      baseColor: OrbitColors.surfaceElevated,
-      highlightColor: OrbitColors.surfaceHighlight,
+      baseColor: palette.surfaceMuted,
+      highlightColor: palette.isDark ? palette.surfaceHighlight : palette.surface,
       period: const Duration(milliseconds: 1200),
       child: Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: OrbitColors.surfaceElevated,
+          color: palette.surfaceMuted,
           borderRadius: BorderRadius.circular(borderRadius),
         ),
       ),
@@ -40,17 +41,12 @@ class OrbitLoadingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Shimmer.fromColors(
-      baseColor: OrbitColors.surfaceElevated,
-      highlightColor: OrbitColors.surfaceHighlight,
-      child: Container(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: OrbitSpacing.cardGap),
+      child: OrbitLoadingSkeleton(
+        width: double.infinity,
         height: height,
-        margin: const EdgeInsets.only(bottom: OrbitSpacing.space16),
-        decoration: BoxDecoration(
-          color: OrbitColors.surfaceElevated,
-          borderRadius: OrbitRadius.rounded20,
-          border: Border.all(color: OrbitColors.borderSubtle),
-        ),
+        borderRadius: OrbitRadius.r20,
       ),
     );
   }

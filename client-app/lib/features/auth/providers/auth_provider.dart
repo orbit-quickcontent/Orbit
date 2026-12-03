@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../../../core/theme/orbit_theme.dart';
 
 const _kAccessToken = 'orbit_access_token';
 const _kRefreshToken = 'orbit_refresh_token';
@@ -56,14 +57,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
       if (token != null) {
         final userId = await _storage.read(key: 'orbit_user_id');
         final email = await _storage.read(key: 'orbit_user_email');
-        final name = await _storage.read(key: 'orbit_user_name');
+        final rawName = await _storage.read(key: 'orbit_user_name');
         final role = await _storage.read(key: 'orbit_user_role');
         state = AuthState(
           isLoggedIn: true,
           accessToken: token,
           userId: userId,
           email: email,
-          name: name,
+          name: rawName?.isNotEmpty == true ? OrbitFormat.capitalizeName(rawName) : rawName,
           role: role,
         );
       }
@@ -79,12 +80,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String refreshToken,
     required Map<String, dynamic> user,
   }) async {
+    final rawName = user['name']?.toString() ?? '';
+    final formattedName = rawName.trim().isNotEmpty ? OrbitFormat.capitalizeName(rawName) : '';
     await Future.wait([
       _storage.write(key: _kAccessToken, value: accessToken),
       _storage.write(key: _kRefreshToken, value: refreshToken),
       _storage.write(key: 'orbit_user_id', value: user['id']),
       _storage.write(key: 'orbit_user_email', value: user['email']),
-      _storage.write(key: 'orbit_user_name', value: user['name'] ?? ''),
+      _storage.write(key: 'orbit_user_name', value: formattedName),
       _storage.write(key: 'orbit_user_role', value: user['role']),
     ]);
 
@@ -93,7 +96,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       accessToken: accessToken,
       userId: user['id'],
       email: user['email'],
-      name: user['name'],
+      name: formattedName.isNotEmpty ? formattedName : null,
       role: user['role'],
     );
   }
