@@ -52,16 +52,16 @@ extensions.configure<ApplicationExtension> {
                     keyAlias = properties.getProperty("keyAlias")
                     keyPassword = properties.getProperty("keyPassword")
                 }
+            } else if (!System.getenv("KEYSTORE_PATH").isNullOrBlank()) {
+                storeFile = file(System.getenv("KEYSTORE_PATH"))
+                storePassword = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: "orbit123"
+                keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "orbit"
+                keyPassword = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: "orbit123"
             } else if (file("orbit.keystore").exists()) {
                 storeFile = file("orbit.keystore")
-                storePassword = "orbit123"
-                keyAlias = "orbit"
-                keyPassword = "orbit123"
-            } else if (System.getenv("KEYSTORE_PATH") != null) {
-                storeFile = file(System.getenv("KEYSTORE_PATH"))
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+                storePassword = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: "orbit123"
+                keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "orbit"
+                keyPassword = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: "orbit123"
             }
         }
     }

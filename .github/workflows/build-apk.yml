@@ -17,8 +17,11 @@ permissions:
 
 jobs:
   build-client-apk:
-    name: Build Client APK
+    name: Build Client APK & AAB
     runs-on: ubuntu-latest
+    outputs:
+      signing_mode: ${{ steps.sign_check.outputs.signing_mode }}
+      cert_sha256: ${{ steps.sign_check.outputs.cert_sha256 }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -44,13 +47,56 @@ jobs:
       - name: Gradle Cache
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Prepare Release Keystore
+        id: keystore
+        env:
+          CLIENT_KEYSTORE_BASE64: ${{ secrets.CLIENT_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$CLIENT_KEYSTORE_BASE64" ]; then
+            printf '%s' "$CLIENT_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > client-app/android/app/orbit.keystore
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+            echo "Configured release keystore from CLIENT_KEYSTORE_BASE64 secret."
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::CLIENT_KEYSTORE_BASE64 secret not set. Release APK will fall back to debug signing, which triggers Play Protect warnings."
+          fi
+
       - name: Install Client Dependencies
         working-directory: ./client-app
         run: flutter pub get
 
-      - name: Build Client Release APK
+      - name: Build Client Release APK & App Bundle
         working-directory: ./client-app
-        run: flutter build apk --release --build-number=${{ github.run_number }} --no-tree-shake-icons
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          flutter build apk --release --build-number=${{ github.run_number }} --no-tree-shake-icons
+          flutter build appbundle --release --build-number=${{ github.run_number }} --no-tree-shake-icons
+
+      - name: Cleanup Keystore
+        if: always()
+        run: rm -f client-app/android/app/orbit.keystore
+
+      - name: Verify APK Signing Certificate
+        id: sign_check
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
+          APK="client-app/build/app/outputs/flutter-apk/app-release.apk"
+          if [ -n "$APKSIGNER" ] && [ -f "$APK" ]; then
+            CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$APK")
+            echo "$CERT_OUTPUT"
+            SHA256=$(echo "$CERT_OUTPUT" | grep "certificate SHA-256 digest" | head -n 1 | awk '{print $NF}')
+            echo "cert_sha256=$SHA256" >> "$GITHUB_OUTPUT"
+            if echo "$CERT_OUTPUT" | grep -q "CN=Android Debug"; then
+              echo "signing_mode=debug-fallback" >> "$GITHUB_OUTPUT"
+            else
+              echo "signing_mode=release" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "signing_mode=unknown" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload Client APK Artifact
         uses: actions/upload-artifact@v4
@@ -59,9 +105,19 @@ jobs:
           path: client-app/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
 
+      - name: Upload Client AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-client-app-release-aab
+          path: client-app/build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
   build-partner-apk:
-    name: Build Partner APK
+    name: Build Partner APK & AAB
     runs-on: ubuntu-latest
+    outputs:
+      signing_mode: ${{ steps.sign_check.outputs.signing_mode }}
+      cert_sha256: ${{ steps.sign_check.outputs.cert_sha256 }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -87,19 +143,69 @@ jobs:
       - name: Gradle Cache
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Prepare Release Keystore
+        id: keystore
+        env:
+          PARTNER_KEYSTORE_BASE64: ${{ secrets.PARTNER_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$PARTNER_KEYSTORE_BASE64" ]; then
+            printf '%s' "$PARTNER_KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > partner-app/android/app/orbit.keystore
+            echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+            echo "Configured release keystore from PARTNER_KEYSTORE_BASE64 secret."
+          else
+            echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::PARTNER_KEYSTORE_BASE64 secret not set. Release APK will fall back to debug signing, which triggers Play Protect warnings."
+          fi
+
       - name: Install Partner Dependencies
         working-directory: ./partner-app
         run: flutter pub get
 
-      - name: Build Partner Release APK
+      - name: Build Partner Release APK & App Bundle
         working-directory: ./partner-app
-        run: flutter build apk --release --build-number=${{ github.run_number }} --no-tree-shake-icons
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          flutter build apk --release --build-number=${{ github.run_number }} --no-tree-shake-icons
+          flutter build appbundle --release --build-number=${{ github.run_number }} --no-tree-shake-icons
+
+      - name: Cleanup Keystore
+        if: always()
+        run: rm -f partner-app/android/app/orbit.keystore
+
+      - name: Verify APK Signing Certificate
+        id: sign_check
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
+          APK="partner-app/build/app/outputs/flutter-apk/app-release.apk"
+          if [ -n "$APKSIGNER" ] && [ -f "$APK" ]; then
+            CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$APK")
+            echo "$CERT_OUTPUT"
+            SHA256=$(echo "$CERT_OUTPUT" | grep "certificate SHA-256 digest" | head -n 1 | awk '{print $NF}')
+            echo "cert_sha256=$SHA256" >> "$GITHUB_OUTPUT"
+            if echo "$CERT_OUTPUT" | grep -q "CN=Android Debug"; then
+              echo "signing_mode=debug-fallback" >> "$GITHUB_OUTPUT"
+            else
+              echo "signing_mode=release" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "signing_mode=unknown" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload Partner APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: orbit-partner-app-release-apk
           path: partner-app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+
+      - name: Upload Partner AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbit-partner-app-release-aab
+          path: partner-app/build/app/outputs/bundle/release/app-release.aab
           retention-days: 30
 
   publish-release:
@@ -114,37 +220,64 @@ jobs:
           name: orbit-client-app-release-apk
           path: release-apks/client
 
+      - name: Download Client AAB
+        uses: actions/download-artifact@v4
+        with:
+          name: orbit-client-app-release-aab
+          path: release-apks/client
+
       - name: Download Partner APK
         uses: actions/download-artifact@v4
         with:
           name: orbit-partner-app-release-apk
           path: release-apks/partner
 
-      - name: Prepare Release Files
+      - name: Download Partner AAB
+        uses: actions/download-artifact@v4
+        with:
+          name: orbit-partner-app-release-aab
+          path: release-apks/partner
+
+      - name: Prepare Release Files & Checksums
+        id: release_meta
         run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="v1.0.${{ github.run_number }}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           mkdir -p final-releases
-          cp release-apks/client/app-release.apk final-releases/orbit-client-app-release.apk
-          cp release-apks/partner/app-release.apk final-releases/orbit-partner-app-release.apk
+          cp release-apks/client/app-release.apk "final-releases/orbit-client-${TAG}.apk"
+          cp release-apks/client/app-release.aab "final-releases/orbit-client-${TAG}.aab"
+          cp release-apks/partner/app-release.apk "final-releases/orbit-partner-${TAG}.apk"
+          cp release-apks/partner/app-release.aab "final-releases/orbit-partner-${TAG}.aab"
+          cd final-releases
+          sha256sum *.apk *.aab > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Create or Update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
-          name: ${{ startsWith(github.ref, 'refs/tags/') && format('Orbit Release {0}', github.ref_name) || 'Orbit Latest APK Builds' }}
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: Orbit Release ${{ steps.release_meta.outputs.tag }}
+          make_latest: true
           body: |
-            ## Orbit Mobile Applications 📱
-            
-            Directly download and install the latest Android APK binaries below (no login or unzipping needed):
-            
-            | Application | Direct Download |
-            |---|---|
-            | 👤 **Client App** | [Download `orbit-client-app-release.apk`](https://github.com/${{ github.repository }}/releases/download/${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}/orbit-client-app-release.apk) |
-            | 🤝 **Partner App** | [Download `orbit-partner-app-release.apk`](https://github.com/${{ github.repository }}/releases/download/${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}/orbit-partner-app-release.apk) |
-            
-            *Automated high-speed parallel build from commit: `${{ github.sha }}`*
+            ## Orbit Mobile Applications (${{ steps.release_meta.outputs.tag }}) 📱
+
+            | Application | Signing | Direct Download |
+            |---|---|---|
+            | 👤 **Client App (APK)** | `${{ needs.build-client-apk.outputs.signing_mode }}` | [Download `orbit-client-${{ steps.release_meta.outputs.tag }}.apk`](https://github.com/${{ github.repository }}/releases/download/${{ steps.release_meta.outputs.tag }}/orbit-client-${{ steps.release_meta.outputs.tag }}.apk) |
+            | 🤝 **Partner App (APK)** | `${{ needs.build-partner-apk.outputs.signing_mode }}` | [Download `orbit-partner-${{ steps.release_meta.outputs.tag }}.apk`](https://github.com/${{ github.repository }}/releases/download/${{ steps.release_meta.outputs.tag }}/orbit-partner-${{ steps.release_meta.outputs.tag }}.apk) |
+
+            > **Note on signing & browser checks:** If `Signing` shows `debug-fallback`, configure `CLIENT_KEYSTORE_BASE64` and `PARTNER_KEYSTORE_BASE64` in repository secrets. For Chrome / Play Protect warning-free installs on any device, distribute the attached `.aab` bundles via **Google Play Console (Internal Testing or Production)**.
+
+            *Play Store AAB bundles (`*.aab`) and `SHA256SUMS.txt` are attached below.*
+            *Commit: `${{ github.sha }}`*
           files: |
-            final-releases/orbit-client-app-release.apk
-            final-releases/orbit-partner-app-release.apk
+            final-releases/*.apk
+            final-releases/*.aab
+            final-releases/SHA256SUMS.txt
           draft: false
           prerelease: false
         env:
