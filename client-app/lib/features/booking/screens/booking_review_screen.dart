@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import '../../../core/theme.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/api_client.dart';
+import '../../../core/theme/orbit_theme.dart';
+import '../../../shared/widgets/orbit_button.dart';
+import '../../../shared/widgets/orbit_card.dart';
 
 class BookingReviewScreen extends StatelessWidget {
   final Map<String, dynamic> params;
@@ -13,7 +17,8 @@ class BookingReviewScreen extends StatelessWidget {
     final packageId = params['packageId'] as String? ?? 'pkg_standard';
     final latitude = (params['latitude'] as num?)?.toDouble() ?? 28.6139;
     final longitude = (params['longitude'] as num?)?.toDouble() ?? 77.2090;
-    final address = (params['address'] as String?) ?? 'Connaught Place, New Delhi';
+    final address =
+        (params['address'] as String?) ?? 'Connaught Place, New Delhi';
 
     return _ReviewBody(
       packageId: packageId,
@@ -49,12 +54,63 @@ class _ReviewBodyState extends State<_ReviewBody> {
 
   final List<String> _morningSlots = ['09:00 AM', '10:30 AM', '11:30 AM'];
   final List<String> _afternoonSlots = ['01:00 PM', '02:30 PM', '04:00 PM'];
-  final List<String> _eveningSlots = ['05:00 PM (Golden Hour)', '06:30 PM', '08:00 PM'];
+  final List<String> _eveningSlots = [
+    '05:00 PM (Golden Hour)',
+    '06:30 PM',
+    '08:00 PM',
+  ];
 
   @override
   void initState() {
     super.initState();
+    _package = _fallbackPackageFor(widget.packageId);
     _loadPackage();
+  }
+
+  Map<String, dynamic> _fallbackPackageFor(String packageId) {
+    switch (packageId) {
+      case 'pkg_quick':
+        return {
+          'id': 'pkg_quick',
+          'name': 'Quick Reel',
+          'tier': 'QUICK',
+          'price': 99900,
+          'priceDisplay': 999,
+          'focus': '1 High-Impact 9:16 Reel',
+          'features': ['30-second reel', 'Color grading', 'Trending audio sync'],
+        };
+      case 'pkg_premium':
+        return {
+          'id': 'pkg_premium',
+          'name': 'Brand Premium',
+          'tier': 'PREMIUM',
+          'price': 499900,
+          'priceDisplay': 4999,
+          'focus': '6 Cinematic Reels + Brand Kit',
+          'features': ['6 Master Reels', 'Sound Design & VO', 'Custom Brand Kit'],
+        };
+      case 'pkg_ad_campaign':
+        return {
+          'id': 'pkg_ad_campaign',
+          'name': 'Commercial & Ads',
+          'tier': 'PREMIUM',
+          'price': 899900,
+          'priceDisplay': 8999,
+          'focus': 'Multi-cam, product commercials & campaign ads',
+          'features': ['5 cinematic reels + 4K master files', 'Professional lighting & audio setup', 'Full commercial usage rights'],
+        };
+      case 'pkg_standard':
+      default:
+        return {
+          'id': packageId,
+          'name': 'Personalized Shoot',
+          'tier': 'STANDARD',
+          'price': 199900,
+          'priceDisplay': 1999,
+          'focus': 'Individual creators, personal events',
+          'features': ['1 High-Impact Reel (30-60s)', '1080p Master Export', 'Fast Turnaround'],
+        };
+    }
   }
 
   Future<void> _loadPackage() async {
@@ -71,43 +127,40 @@ class _ReviewBodyState extends State<_ReviewBody> {
       }
     } catch (_) {}
 
-    // Resilient fallback default package
     if (mounted) {
-      setState(() {
-        _package = {
-          'id': widget.packageId,
-          'name': 'Personalized Shoot',
-          'tier': 'STANDARD',
-          'price': 199900,
-          'priceDisplay': 1999,
-          'focus': 'Individual creators, personal events',
-          'features': ['1 High-Impact Reel (30-60s)', '1080p Master Export', 'Fast Turnaround'],
-        };
-      });
+      setState(() => _package ??= _fallbackPackageFor(widget.packageId));
     }
   }
 
+  ThemeData _pickerTheme(OrbitPalette palette) {
+    final colorScheme = palette.isDark
+        ? ColorScheme.dark(
+            primary: palette.accent,
+            onPrimary: palette.onAccent,
+            surface: palette.surface,
+            onSurface: palette.textPrimary,
+          )
+        : ColorScheme.light(
+            primary: palette.accent,
+            onPrimary: palette.onAccent,
+            surface: palette.surface,
+            onSurface: palette.textPrimary,
+          );
+    return (palette.isDark ? OrbitTheme.darkTheme : OrbitTheme.lightTheme).copyWith(
+      colorScheme: colorScheme,
+      dialogTheme: DialogThemeData(backgroundColor: palette.surface),
+    );
+  }
+
   Future<void> _pickCustomDate() async {
+    final palette = OrbitPalette.of(context);
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
       firstDate: now,
       lastDate: now.add(const Duration(days: 60)),
-      builder: (context, child) {
-        return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: OrbitClientTheme.primaryFixed,
-              onPrimary: Color(0xFFFCF5E3),
-              surface: Color(0xFF04061B),
-              onSurface: Color(0xFFFCF5E3),
-            ),
-            dialogTheme: const DialogThemeData(backgroundColor: Color(0xFF04061B)),
-          ),
-          child: child!,
-        );
-      },
+      builder: (context, child) => Theme(data: _pickerTheme(palette), child: child!),
     );
 
     if (picked != null && mounted) {
@@ -116,23 +169,11 @@ class _ReviewBodyState extends State<_ReviewBody> {
   }
 
   Future<void> _pickCustomTime() async {
+    final palette = OrbitPalette.of(context);
     final picked = await showTimePicker(
       context: context,
       initialTime: _customTimeOfDay ?? TimeOfDay.now(),
-      builder: (context, child) {
-        return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: OrbitClientTheme.primaryFixed,
-              onPrimary: Color(0xFFFCF5E3),
-              surface: Color(0xFF04061B),
-              onSurface: Color(0xFFFCF5E3),
-            ),
-            dialogTheme: const DialogThemeData(backgroundColor: Color(0xFF04061B)),
-          ),
-          child: child!,
-        );
-      },
+      builder: (context, child) => Theme(data: _pickerTheme(palette), child: child!),
     );
 
     if (picked != null && mounted) {
@@ -159,7 +200,6 @@ class _ReviewBodyState extends State<_ReviewBody> {
       hour = _customTimeOfDay!.hour;
       minute = _customTimeOfDay!.minute;
     } else {
-      // Parse slot time e.g. "05:00 PM"
       final parts = _selectedSlot.split(' ');
       if (parts.isNotEmpty) {
         final timePart = parts[0];
@@ -193,14 +233,17 @@ class _ReviewBodyState extends State<_ReviewBody> {
 
     try {
       final targetPackageId = _package?['id'] ?? widget.packageId;
-      final res = await apiClient.post('/bookings', data: {
-        'packageId': targetPackageId,
-        'latitude': widget.latitude,
-        'longitude': widget.longitude,
-        'address': widget.address,
-        'bookingDate': scheduledDateTime.toUtc().toIso8601String(),
-        'timeSlot': _selectedSlot,
-      });
+      final res = await apiClient.post(
+        '/bookings',
+        data: {
+          'packageId': targetPackageId,
+          'latitude': widget.latitude,
+          'longitude': widget.longitude,
+          'address': widget.address,
+          'bookingDate': scheduledDateTime.toUtc().toIso8601String(),
+          'timeSlot': _selectedSlot,
+        },
+      );
 
       if (!mounted) return;
       final data = res.data;
@@ -208,10 +251,12 @@ class _ReviewBodyState extends State<_ReviewBody> {
           ? data['booking']['id']?.toString()
           : 'bk_${DateTime.now().millisecondsSinceEpoch}';
 
-      context.go('/finding-partner', extra: bookingId ?? 'bk_${DateTime.now().millisecondsSinceEpoch}');
+      context.go(
+        '/finding-partner',
+        extra: bookingId ?? 'bk_${DateTime.now().millisecondsSinceEpoch}',
+      );
       return;
-    } catch (e) {
-      // Local fallback / Offline support
+    } catch (_) {
       if (mounted) {
         final mockBookingId = 'bk_${DateTime.now().millisecondsSinceEpoch}';
         context.go('/finding-partner', extra: mockBookingId);
@@ -224,384 +269,446 @@ class _ReviewBodyState extends State<_ReviewBody> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
     final isToday = DateUtils.isSameDay(_selectedDate, DateTime.now());
-    final isTomorrow = DateUtils.isSameDay(_selectedDate, DateTime.now().add(const Duration(days: 1)));
-    final dateLabel = isToday ? 'Today' : (isTomorrow ? 'Tomorrow' : DateFormat('EEEE, d MMM').format(_selectedDate));
+    final isTomorrow = DateUtils.isSameDay(
+      _selectedDate,
+      DateTime.now().add(const Duration(days: 1)),
+    );
+    final dateLabel = isToday
+        ? 'Today'
+        : (isTomorrow
+            ? 'Tomorrow'
+            : DateFormat('EEEE, d MMM').format(_selectedDate));
 
-    return Scaffold(
-      backgroundColor: OrbitClientTheme.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, size: 18, color: Colors.white),
-          onPressed: () => context.pop(),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: OrbitTheme.systemUiFor(context),
+      child: Scaffold(
+        backgroundColor: palette.background,
+        appBar: AppBar(
+          backgroundColor: palette.background,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leading: IconButton(
+            icon: Icon(LucideIcons.arrowLeft, size: 20, color: palette.textPrimary),
+            onPressed: () => context.pop(),
+          ),
+          title: Text(
+            'Review booking',
+            style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+          ),
         ),
-        title: Text('Review Booking', style: OrbitClientTheme.textTheme.headlineMedium),
-      ),
-      body: _package == null
-          ? const Center(child: CircularProgressIndicator(color: OrbitClientTheme.primaryFixed))
-          : ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              children: [
-                // ── Package Summary ──────────────────────────────────────────
-                OrbitGlassCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          ShaderMask(
-                            blendMode: BlendMode.srcIn,
-                            shaderCallback: (b) => OrbitClientTheme.primaryGradient.createShader(b),
-                            child: const Icon(Icons.videocam, size: 24, color: Colors.white),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              _package!['name'] ?? 'Video Shoot',
-                              style: OrbitClientTheme.textTheme.titleLarge,
-                            ),
-                          ),
-                          Text(
-                            '₹${_package!['priceDisplay'] ?? 1999}',
-                            style: OrbitClientTheme.textTheme.headlineMedium?.copyWith(
-                              foreground: Paint()
-                                ..shader = OrbitClientTheme.primaryGradient.createShader(
-                                  const Rect.fromLTWH(0, 0, 100, 32),
-                                ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _package!['focus'] ?? 'Individual creators, personal events',
-                        style: OrbitClientTheme.textTheme.bodySmall?.copyWith(color: OrbitClientTheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
+        body: _package == null
+            ? Center(child: CircularProgressIndicator(color: palette.accent))
+            : ListView(
+                padding: EdgeInsets.fromLTRB(
+                  OrbitSpacing.sidePadding,
+                  OrbitSpacing.space12,
+                  OrbitSpacing.sidePadding,
+                  MediaQuery.paddingOf(context).bottom + OrbitSpacing.space24,
                 ),
-
-                const SizedBox(height: 16),
-
-                // ── Location ─────────────────────────────────────────────────
-                OrbitGlassCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('LOCATION', style: OrbitClientTheme.textTheme.labelSmall),
-                      const SizedBox(height: 10),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(Icons.location_on_outlined, color: OrbitClientTheme.primaryFixed, size: 18),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              widget.address,
-                              style: OrbitClientTheme.textTheme.bodySmall?.copyWith(color: Colors.white, height: 1.4),
+                children: [
+                  // ── Package Summary ────────────────────────────────────────
+                  OrbitCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: palette.surfaceMuted,
+                                borderRadius: OrbitRadius.input,
+                              ),
+                              child: Icon(LucideIcons.video, size: 20, color: palette.textPrimary),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                            const SizedBox(width: OrbitSpacing.space12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _package!['name'] ?? 'Video Shoot',
+                                    style: OrbitTypography.cardTitle.copyWith(color: palette.textPrimary),
+                                  ),
+                                  const SizedBox(height: OrbitSpacing.space4),
+                                  Text(
+                                    _package!['focus'] ?? 'Individual creators, personal events',
+                                    style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: OrbitSpacing.space12),
+                            Text(
+                              '₹${_package!['priceDisplay'] ?? 1999}',
+                              style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 16),
+                  const SizedBox(height: OrbitSpacing.cardGap),
 
-                // ── Interactive Calendar & Date Selector ─────────────────────
-                OrbitGlassCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('SELECT DATE', style: OrbitClientTheme.textTheme.labelSmall),
-                          GestureDetector(
-                            onTap: _pickCustomDate,
-                            child: Row(
-                              children: [
-                                const Icon(Icons.calendar_month_outlined, size: 14, color: OrbitClientTheme.primaryFixed),
-                                const SizedBox(width: 4),
-                                Text(
-                                  DateFormat('MMM yyyy').format(_selectedDate),
-                                  style: OrbitClientTheme.textTheme.labelSmall?.copyWith(
-                                    color: OrbitClientTheme.primaryFixed,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
+                  // ── Location ───────────────────────────────────────────────
+                  OrbitCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Shoot location',
+                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                        ),
+                        const SizedBox(height: OrbitSpacing.space8),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Icon(LucideIcons.mapPin, color: palette.textPrimary, size: 18),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
+                            const SizedBox(width: OrbitSpacing.space8),
+                            Expanded(
+                              child: Text(
+                                widget.address,
+                                style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
 
-                      // Horizontal 14-day Calendar Strip
-                      SizedBox(
-                        height: 74,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: 14,
-                          itemBuilder: (context, index) {
-                            final date = DateTime.now().add(Duration(days: index));
-                            final isSelected = DateUtils.isSameDay(date, _selectedDate);
-                            final isDayToday = index == 0;
-                            final isDayTomorrow = index == 1;
+                  const SizedBox(height: OrbitSpacing.cardGap),
 
-                            final dayName = isDayToday ? 'TODAY' : (isDayTomorrow ? 'TOM' : DateFormat('EEE').format(date).toUpperCase());
-                            final dayNumber = DateFormat('d').format(date);
-                            final monthName = DateFormat('MMM').format(date).toUpperCase();
-
-                            return GestureDetector(
-                              onTap: () {
-                                OrbitMotion.lightTap();
-                                setState(() => _selectedDate = date);
-                              },
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                width: 62,
-                                margin: const EdgeInsets.only(right: 8),
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                decoration: BoxDecoration(
-                                  gradient: isSelected ? OrbitClientTheme.primaryGradient : null,
-                                  color: isSelected ? null : OrbitClientTheme.surfaceHigh,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: isSelected ? Colors.transparent : OrbitClientTheme.outlineVariant,
-                                    width: 1,
-                                  ),
-                                  boxShadow: isSelected
-                                      ? [
-                                          BoxShadow(
-                                            color: OrbitClientTheme.primaryFixed.withValues(alpha: 0.35),
-                                            blurRadius: 10,
-                                            offset: const Offset(0, 3),
-                                          ),
-                                        ]
-                                      : null,
+                  // ── Date Selector ──────────────────────────────────────────
+                  OrbitCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Select date',
+                                style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: OrbitSpacing.space8),
+                            InkWell(
+                              borderRadius: OrbitRadius.pill,
+                              onTap: _pickCustomDate,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: OrbitSpacing.space8,
+                                  vertical: OrbitSpacing.space4,
                                 ),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
+                                    Icon(LucideIcons.calendar, size: 14, color: palette.textPrimary),
+                                    const SizedBox(width: OrbitSpacing.space4),
                                     Text(
-                                      dayName,
-                                      style: TextStyle(
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w700,
-                                        color: isSelected ? Colors.white : OrbitClientTheme.outline,
-                                        letterSpacing: 0.5,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      dayNumber,
-                                      style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w800,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                    Text(
-                                      monthName,
-                                      style: TextStyle(
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w500,
-                                        color: isSelected ? Colors.white.withValues(alpha: 0.9) : OrbitClientTheme.onSurfaceVariant,
-                                      ),
+                                      DateFormat('MMM yyyy').format(_selectedDate),
+                                      style: OrbitTypography.captionBold.copyWith(color: palette.textPrimary),
                                     ),
                                   ],
                                 ),
                               ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // ── Time Slot Scheduler ──────────────────────────────────────
-                OrbitGlassCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('TIME SLOT', style: OrbitClientTheme.textTheme.labelSmall),
-                          TextButton.icon(
-                            onPressed: _pickCustomTime,
-                            icon: const Icon(Icons.access_time_rounded, size: 14, color: OrbitClientTheme.primaryFixed),
-                            label: const Text('Custom Time', style: TextStyle(color: OrbitClientTheme.primaryFixed, fontSize: 11, fontWeight: FontWeight.bold)),
-                            style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              minimumSize: const Size(0, 0),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Instant Option (For Today only)
-                      if (isToday) ...[
-                        _buildTimeChip('Immediate (Arrives in 15 min)', 'Immediate (15 min)'),
-                        const SizedBox(height: 12),
-                      ],
-
-                      // Morning Slots
-                      const Text('Morning Slots', style: TextStyle(color: OrbitClientTheme.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 8, runSpacing: 8,
-                        children: _morningSlots.map((slot) => _buildTimeChip(slot, slot)).toList(),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      // Afternoon Slots
-                      const Text('Afternoon Slots', style: TextStyle(color: OrbitClientTheme.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 8, runSpacing: 8,
-                        children: _afternoonSlots.map((slot) => _buildTimeChip(slot, slot)).toList(),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      // Evening / Golden Hour Slots
-                      const Text('Evening & Golden Hour', style: TextStyle(color: OrbitClientTheme.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 8, runSpacing: 8,
-                        children: _eveningSlots.map((slot) => _buildTimeChip(slot, slot)).toList(),
-                      ),
-
-                      if (_isCustomTime) ...[
-                        const SizedBox(height: 12),
-                        const Text('Custom Time Selected', style: TextStyle(color: OrbitClientTheme.primaryFixed, fontSize: 11, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 6),
-                        _buildTimeChip(_selectedSlot, _selectedSlot),
-                      ],
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // ── Schedule Summary Banner ──────────────────────────────────
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: OrbitClientTheme.primaryFixed.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: OrbitClientTheme.primaryFixed.withValues(alpha: 0.3)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.event_available_rounded, color: OrbitClientTheme.primaryFixed, size: 20),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('SHOOT SCHEDULED FOR', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: OrbitClientTheme.primaryFixed, letterSpacing: 0.8)),
-                            const SizedBox(height: 2),
-                            Text(
-                              '$dateLabel • $_selectedSlot',
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
                             ),
                           ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: OrbitSpacing.space12),
+                        SizedBox(
+                          height: 82,
+                          child: ListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: 14,
+                            itemBuilder: (context, index) {
+                              final date = DateTime.now().add(Duration(days: index));
+                              final isSelected = DateUtils.isSameDay(date, _selectedDate);
+                              final dayName = index == 0
+                                  ? 'Today'
+                                  : (index == 1 ? 'Tom' : DateFormat('EEE').format(date));
+                              final dayNumber = DateFormat('d').format(date);
+                              final monthName = DateFormat('MMM').format(date);
+
+                              final primaryFg = isSelected ? palette.onAccent : palette.textPrimary;
+                              final secondaryFg = isSelected ? palette.onAccent : palette.textSecondary;
+
+                              return Padding(
+                                padding: const EdgeInsets.only(right: OrbitSpacing.space8),
+                                child: Material(
+                                  color: isSelected ? palette.accent : palette.surfaceMuted,
+                                  borderRadius: OrbitRadius.input,
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    borderRadius: OrbitRadius.input,
+                                    onTap: () {
+                                      OrbitMotion.selectionChanged();
+                                      setState(() => _selectedDate = date);
+                                    },
+                                    child: SizedBox(
+                                      width: 68,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: OrbitSpacing.space4,
+                                          vertical: OrbitSpacing.space8,
+                                        ),
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Column(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                dayName,
+                                                style: OrbitTypography.captionSemiBold.copyWith(color: secondaryFg),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                dayNumber,
+                                                style: OrbitTypography.sectionTitle.copyWith(color: primaryFg),
+                                              ),
+                                              Text(
+                                                monthName,
+                                                style: OrbitTypography.caption.copyWith(color: secondaryFg),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 16),
+                  const SizedBox(height: OrbitSpacing.cardGap),
 
-                // ── Price Breakdown ──────────────────────────────────────────
-                OrbitGlassCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('PRICE BREAKDOWN', style: OrbitClientTheme.textTheme.labelSmall),
-                      const SizedBox(height: 12),
-                      _PriceRow(label: 'Package Fee', value: '₹${_package!['priceDisplay'] ?? 1999}'),
-                      const _PriceRow(label: 'Platform Fee', value: 'Included'),
-                      const _PriceRow(label: 'Editing & Delivery', value: 'Included'),
-                      const Divider(color: OrbitClientTheme.outlineVariant, height: 20),
-                      _PriceRow(
-                        label: 'Total',
-                        value: '₹${_package!['priceDisplay'] ?? 1999}',
-                        isBold: true,
-                        valueColor: OrbitClientTheme.primaryFixed,
-                      ),
-                    ],
+                  // ── Time Slot Scheduler ────────────────────────────────────
+                  OrbitCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Time slot',
+                                style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: OrbitSpacing.space8),
+                            InkWell(
+                              borderRadius: OrbitRadius.pill,
+                              onTap: _pickCustomTime,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: OrbitSpacing.space8,
+                                  vertical: OrbitSpacing.space4,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(LucideIcons.clock, size: 14, color: palette.textPrimary),
+                                    const SizedBox(width: OrbitSpacing.space4),
+                                    Text(
+                                      'Custom time',
+                                      style: OrbitTypography.captionBold.copyWith(color: palette.textPrimary),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: OrbitSpacing.space12),
+
+                        if (isToday) ...[
+                          _buildTimeChip(palette, 'Immediate (Arrives in 15 min)', 'Immediate (15 min)'),
+                          const SizedBox(height: OrbitSpacing.space12),
+                        ],
+
+                        Text(
+                          'Morning',
+                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                        ),
+                        const SizedBox(height: OrbitSpacing.space8),
+                        Wrap(
+                          spacing: OrbitSpacing.space8,
+                          runSpacing: OrbitSpacing.space8,
+                          children: _morningSlots.map((slot) => _buildTimeChip(palette, slot, slot)).toList(),
+                        ),
+
+                        const SizedBox(height: OrbitSpacing.space12),
+
+                        Text(
+                          'Afternoon',
+                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                        ),
+                        const SizedBox(height: OrbitSpacing.space8),
+                        Wrap(
+                          spacing: OrbitSpacing.space8,
+                          runSpacing: OrbitSpacing.space8,
+                          children: _afternoonSlots.map((slot) => _buildTimeChip(palette, slot, slot)).toList(),
+                        ),
+
+                        const SizedBox(height: OrbitSpacing.space12),
+
+                        Text(
+                          'Evening & Golden Hour',
+                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                        ),
+                        const SizedBox(height: OrbitSpacing.space8),
+                        Wrap(
+                          spacing: OrbitSpacing.space8,
+                          runSpacing: OrbitSpacing.space8,
+                          children: _eveningSlots.map((slot) => _buildTimeChip(palette, slot, slot)).toList(),
+                        ),
+
+                        if (_isCustomTime) ...[
+                          const SizedBox(height: OrbitSpacing.space12),
+                          Text(
+                            'Custom time',
+                            style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                          ),
+                          const SizedBox(height: OrbitSpacing.space8),
+                          _buildTimeChip(palette, _selectedSlot, _selectedSlot),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 28),
+                  const SizedBox(height: OrbitSpacing.cardGap),
 
-                // ── Primary Action Button ────────────────────────────────────
-                OrbitGradientButton(
-                  label: 'Confirm & Schedule Shoot',
-                  onPressed: _isSubmitting ? null : _createBooking,
-                  isLoading: _isSubmitting,
-                ),
+                  // ── Schedule Summary Banner ────────────────────────────────
+                  OrbitCard(
+                    backgroundColor: palette.surfaceMuted,
+                    border: palette.cardBorder != null ? Border.all(color: palette.cardBorder!) : null,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: OrbitSpacing.space16,
+                      vertical: OrbitSpacing.space16,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: palette.accent,
+                            borderRadius: OrbitRadius.input,
+                          ),
+                          child: Icon(LucideIcons.calendarCheck, color: palette.onAccent, size: 20),
+                        ),
+                        const SizedBox(width: OrbitSpacing.space12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Shoot scheduled for',
+                                style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '$dateLabel · $_selectedSlot',
+                                style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
 
-                const SizedBox(height: 24),
-              ],
-            ),
+                  const SizedBox(height: OrbitSpacing.cardGap),
+
+                  // ── Price Breakdown ────────────────────────────────────────
+                  OrbitCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Price breakdown',
+                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                        ),
+                        const SizedBox(height: OrbitSpacing.space12),
+                        _PriceRow(label: 'Package fee', value: '₹${_package!['priceDisplay'] ?? 1999}'),
+                        const _PriceRow(label: 'Platform fee', value: 'Included'),
+                        const _PriceRow(label: 'Editing & delivery', value: 'Included'),
+                        Divider(color: palette.borderSubtle, height: OrbitSpacing.space20),
+                        _PriceRow(
+                          label: 'Total',
+                          value: '₹${_package!['priceDisplay'] ?? 1999}',
+                          isBold: true,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: OrbitSpacing.space24),
+
+                  // ── Primary Action Button ──────────────────────────────────
+                  OrbitPrimaryButton(
+                    label: 'Confirm & schedule shoot',
+                    onPressed: _isSubmitting ? null : _createBooking,
+                    isLoading: _isSubmitting,
+                  ),
+                ],
+              ),
+      ),
     );
   }
 
-  Widget _buildTimeChip(String label, String value) {
+  Widget _buildTimeChip(OrbitPalette palette, String label, String value) {
     final isSelected = _selectedSlot == value;
-    return GestureDetector(
-      onTap: () {
-        OrbitMotion.lightTap();
-        setState(() {
-          _selectedSlot = value;
-          if (!value.contains('(Custom)')) {
-            _isCustomTime = false;
-          }
-        });
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          gradient: isSelected ? OrbitClientTheme.primaryGradient : null,
-          color: isSelected ? null : OrbitClientTheme.surfaceHigh,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: isSelected ? Colors.transparent : OrbitClientTheme.outlineVariant,
-            width: 1,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: OrbitClientTheme.primaryFixed.withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
+    return Material(
+      color: isSelected ? palette.accent : palette.surfaceMuted,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () {
+          OrbitMotion.selectionChanged();
+          setState(() {
+            _selectedSlot = value;
+            if (!value.contains('(Custom)')) {
+              _isCustomTime = false;
+            }
+          });
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: OrbitSpacing.minTouchTarget),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: OrbitSpacing.space16,
+                vertical: OrbitSpacing.space12,
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: (isSelected ? OrbitTypography.bodyBold : OrbitTypography.bodySemiBold).copyWith(
+                    color: isSelected ? palette.onAccent : palette.textPrimary,
                   ),
-                ]
-              : null,
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? Colors.white : OrbitClientTheme.onSurfaceVariant,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            fontSize: 12,
-          ),
+                ),
+              ),
+            ),
         ),
       ),
     );
@@ -611,32 +718,35 @@ class _ReviewBodyState extends State<_ReviewBody> {
 class _PriceRow extends StatelessWidget {
   final String label, value;
   final bool isBold;
-  final Color? valueColor;
   const _PriceRow({
     required this.label,
     required this.value,
     this.isBold = false,
-    this.valueColor,
   });
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: OrbitSpacing.space4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: OrbitClientTheme.textTheme.bodySmall?.copyWith(
-              fontWeight: isBold ? FontWeight.w700 : FontWeight.w400,
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: (isBold ? OrbitTypography.bodyBold : OrbitTypography.bodySecondary).copyWith(
+                color: isBold ? palette.textPrimary : palette.textSecondary,
+              ),
             ),
           ),
+          const SizedBox(width: OrbitSpacing.space12),
           Text(
             value,
-            style: OrbitClientTheme.textTheme.bodySmall?.copyWith(
-              fontWeight: isBold ? FontWeight.w700 : FontWeight.w400,
-              color: valueColor ?? Colors.white,
+            style: (isBold ? OrbitTypography.bodyBold : OrbitTypography.body).copyWith(
+              color: palette.textPrimary,
             ),
           ),
         ],

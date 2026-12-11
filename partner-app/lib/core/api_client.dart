@@ -23,8 +23,12 @@ class PartnerApiClient {
 
     _dio.interceptors.add(InterceptorsWrapper(
       onRequest: (opts, handler) async {
-        final token = await _storage.read(key: 'orbit_partner_token');
-        if (token != null) opts.headers['Authorization'] = 'Bearer $token';
+        try {
+          final token = await _storage.read(key: 'orbit_partner_token');
+          if (token != null) opts.headers['Authorization'] = 'Bearer $token';
+        } catch (_) {
+          // Proceed unauthenticated when secure storage is unavailable.
+        }
         handler.next(opts);
       },
       onError: (err, handler) async {

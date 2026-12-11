@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/api_client.dart';
+import '../../../core/theme/orbit_theme.dart';
+import '../../../shared/widgets/orbit_button.dart';
+import '../../../shared/widgets/orbit_card.dart';
 
 class PaymentScreen extends StatefulWidget {
   final Map<String, dynamic> params;
@@ -40,68 +43,107 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
     final package = widget.params['package'] as Map<String, dynamic>? ?? {};
     final priceDisplay = package['priceDisplay'] ?? 999;
     final packageName = package['name'] ?? 'Professional Shoot';
 
-    return Scaffold(
-      backgroundColor: OrbitClientTheme.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        leading: IconButton(icon: const Icon(Icons.arrow_back_ios, size: 18), onPressed: () => context.pop()),
-        title: Text('Confirm Booking', style: OrbitClientTheme.textTheme.headlineMedium),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            const SizedBox(height: 24),
-            // Confirmation amount card
-            OrbitGlassCard(
-              child: Column(
-                children: [
-                  ShaderMask(
-                    blendMode: BlendMode.srcIn,
-                    shaderCallback: (b) => OrbitClientTheme.primaryGradient.createShader(b),
-                    child: const Icon(Icons.check_circle_outline, size: 44, color: Colors.white),
-                  )
-                  .animate().scale(duration: 300.ms, curve: Curves.easeOutCubic).fadeIn(duration: 250.ms),
-                  const SizedBox(height: 16),
-                  Text('Booking Confirmation', style: OrbitClientTheme.textTheme.headlineMedium),
-                  const SizedBox(height: 8),
-                  Text('$packageName Package', style: OrbitClientTheme.textTheme.bodyMedium?.copyWith(color: OrbitClientTheme.onSurfaceVariant)),
-                  const SizedBox(height: 20),
-                  Text(
-                    '₹$priceDisplay',
-                    style: OrbitClientTheme.textTheme.displayLarge?.copyWith(
-                      fontSize: 48,
-                      foreground: Paint()..shader = OrbitClientTheme.primaryGradient.createShader(const Rect.fromLTWH(0, 0, 200, 60)),
-                    ),
-                  ).animate(delay: 80.ms).fadeIn(duration: 250.ms),
-                  const SizedBox(height: 24),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    const Icon(Icons.verified_outlined, size: 14, color: OrbitClientTheme.success),
-                    const SizedBox(width: 6),
-                    Text('Direct Instant Booking Enabled', style: OrbitClientTheme.textTheme.bodySmall?.copyWith(color: OrbitClientTheme.success)),
-                  ]),
-                ],
-              ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: OrbitTheme.systemUiFor(context),
+      child: Scaffold(
+        backgroundColor: palette.background,
+        appBar: AppBar(
+          backgroundColor: palette.background,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leading: IconButton(
+            icon: Icon(LucideIcons.arrowLeft, size: 20, color: palette.textPrimary),
+            onPressed: () => context.pop(),
+          ),
+          title: Text(
+            'Confirm booking',
+            style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+          ),
+        ),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(OrbitSpacing.sidePadding),
+            child: Column(
+              children: [
+                const SizedBox(height: OrbitSpacing.space16),
+                OrbitCard(
+                  padding: const EdgeInsets.all(OrbitSpacing.space24),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: palette.accent,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(LucideIcons.check, size: 26, color: palette.onAccent),
+                      ),
+                      const SizedBox(height: OrbitSpacing.space16),
+                      Text(
+                        'Booking confirmation',
+                        style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: OrbitSpacing.space4),
+                      Text(
+                        '$packageName package',
+                        style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: OrbitSpacing.space20),
+                      Text(
+                        '₹$priceDisplay',
+                        style: OrbitTypography.headline.copyWith(color: palette.textPrimary),
+                      ),
+                      const SizedBox(height: OrbitSpacing.space20),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: OrbitSpacing.space12,
+                          vertical: OrbitSpacing.space8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.successSurface,
+                          borderRadius: OrbitRadius.pill,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(LucideIcons.shieldCheck, size: 14, color: palette.success),
+                            const SizedBox(width: OrbitSpacing.space8),
+                            Flexible(
+                              child: Text(
+                                'Direct instant booking enabled',
+                                textAlign: TextAlign.center,
+                                style: OrbitTypography.captionSemiBold.copyWith(color: palette.success),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: OrbitSpacing.space24),
+                OrbitPrimaryButton(
+                  label: 'Confirm & dispatch creator',
+                  onPressed: _isConfirming ? null : _confirmAndProceed,
+                  isLoading: _isConfirming,
+                ),
+                const SizedBox(height: OrbitSpacing.space16),
+                Text(
+                  'By confirming you agree to ORBIT\'s Terms & Privacy Policy.',
+                  style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
-            const SizedBox(height: 32),
-
-            OrbitGradientButton(
-              label: 'Confirm & Dispatch Videographer',
-              onPressed: _isConfirming ? null : _confirmAndProceed,
-              isLoading: _isConfirming,
-            ),
-            const SizedBox(height: 16),
-
-            Text(
-              'By confirming you agree to ORBIT\'s Terms & Privacy Policy',
-              style: OrbitClientTheme.textTheme.bodySmall?.copyWith(color: OrbitClientTheme.outline),
-              textAlign: TextAlign.center,
-            ),
-          ],
+          ),
         ),
       ),
     );

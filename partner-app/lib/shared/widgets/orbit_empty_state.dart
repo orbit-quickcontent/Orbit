@@ -2,25 +2,31 @@ import 'package:flutter/material.dart';
 import '../../core/theme/orbit_theme.dart';
 import 'orbit_button.dart';
 
-/// Zero-State Component for Partner App
 class OrbitEmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String description;
+  final String? description;
+  final String? subtitle;
   final String? ctaLabel;
+  final String? actionLabel;
   final VoidCallback? onCtaPressed;
+  final VoidCallback? onAction;
 
   const OrbitEmptyState({
     super.key,
     required this.icon,
     required this.title,
-    required this.description,
+    this.description,
+    this.subtitle,
     this.ctaLabel,
+    this.actionLabel,
     this.onCtaPressed,
+    this.onAction,
   });
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPartnerPalette.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(OrbitSpacing.space32),
@@ -28,34 +34,34 @@ class OrbitEmptyState extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 80,
-              height: 80,
+              width: 76,
+              height: 76,
               decoration: BoxDecoration(
-                color: OrbitColors.surfaceElevated,
+                color: palette.primaryTint,
                 shape: BoxShape.circle,
-                border: Border.all(color: OrbitColors.borderMedium, width: 1),
               ),
-              child: Icon(icon, size: 36, color: OrbitColors.secondary),
+              child: Icon(icon, size: 34, color: palette.primary),
             ),
-            const SizedBox(height: OrbitSpacing.space24),
+            const SizedBox(height: OrbitSpacing.space20),
             Text(
               title,
-              style: OrbitTypography.headingMedium,
+              style: OrbitTypography.headingMedium.copyWith(color: palette.textPrimary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: OrbitSpacing.space8),
             Text(
-              description,
-              style: OrbitTypography.bodyMedium,
+              description ?? subtitle ?? '',
+              style: OrbitTypography.bodyMedium.copyWith(color: palette.textSecondary),
               textAlign: TextAlign.center,
             ),
-            if (ctaLabel != null && onCtaPressed != null) ...[
-              const SizedBox(height: OrbitSpacing.space32),
+            if ((ctaLabel ?? actionLabel) != null &&
+                (onCtaPressed ?? onAction) != null) ...[
+              const SizedBox(height: OrbitSpacing.space24),
               SizedBox(
                 width: 220,
                 child: OrbitPrimaryButton(
-                  label: ctaLabel!,
-                  onPressed: onCtaPressed,
+                  label: (ctaLabel ?? actionLabel)!,
+                  onPressed: onCtaPressed ?? onAction,
                 ),
               ),
             ],
@@ -66,7 +72,6 @@ class OrbitEmptyState extends StatelessWidget {
   }
 }
 
-/// Error State Component for Partner App
 class OrbitErrorState extends StatelessWidget {
   final String title;
   final String description;
@@ -81,6 +86,7 @@ class OrbitErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPartnerPalette.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(OrbitSpacing.space32),
@@ -91,22 +97,29 @@ class OrbitErrorState extends StatelessWidget {
               width: 72,
               height: 72,
               decoration: BoxDecoration(
-                color: OrbitColors.danger.withValues(alpha: 0.12),
+                color: palette.dangerSurface,
                 shape: BoxShape.circle,
-                border: Border.all(color: OrbitColors.danger.withValues(alpha: 0.3)),
               ),
-              child: const Icon(Icons.warning_amber_rounded, size: 36, color: OrbitColors.danger),
+              child: Icon(Icons.warning_amber_rounded, size: 34, color: palette.danger),
             ),
             const SizedBox(height: OrbitSpacing.space20),
-            Text(title, style: OrbitTypography.headingMedium, textAlign: TextAlign.center),
+            Text(
+              title,
+              style: OrbitTypography.headingMedium.copyWith(color: palette.textPrimary),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: OrbitSpacing.space8),
-            Text(description, style: OrbitTypography.bodyMedium, textAlign: TextAlign.center),
+            Text(
+              description,
+              style: OrbitTypography.bodyMedium.copyWith(color: palette.textSecondary),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: OrbitSpacing.space24),
             SizedBox(
               width: 180,
               child: OrbitSecondaryButton(
                 label: 'Try Again',
-                icon: Icons.refresh,
+                icon: Icons.refresh_rounded,
                 onPressed: onRetry,
               ),
             ),

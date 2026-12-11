@@ -5,7 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 import 'package:dio/dio.dart';
-import '../../../core/theme.dart';
+import '../../../core/theme/orbit_theme.dart';
 import '../../../core/api_client.dart';
 import '../../../shared/widgets/orbit_button.dart';
 import '../providers/partner_auth_provider.dart';
@@ -54,7 +54,10 @@ class _PartnerOtpScreenState extends ConsumerState<PartnerOtpScreen> {
 
   Future<void> _verify(String otp) async {
     if (otp.length != 6) return;
-    setState(() { _isVerifying = true; _error = null; });
+    setState(() {
+      _isVerifying = true;
+      _error = null;
+    });
 
     try {
       final res = await partnerApiClient.post('/auth/verify-otp', data: {
@@ -67,11 +70,11 @@ class _PartnerOtpScreenState extends ConsumerState<PartnerOtpScreen> {
       final data = res.data;
       if (data['accessToken'] != null) {
         await ref.read(partnerAuthProvider.notifier).setAuthenticated(
-          accessToken: data['accessToken'],
-          refreshToken: data['refreshToken'],
-          user: data['user'],
-          partner: data['partner'],
-        );
+              accessToken: data['accessToken'],
+              refreshToken: data['refreshToken'],
+              user: data['user'],
+              partner: data['partner'],
+            );
 
         if (!mounted) return;
         if (data['partner'] == null || data['partner']['status'] != 'ACTIVE') {
@@ -83,7 +86,9 @@ class _PartnerOtpScreenState extends ConsumerState<PartnerOtpScreen> {
         setState(() => _error = data['message'] ?? 'Invalid verification code');
       }
     } on DioException catch (e) {
-      setState(() => _error = e.response?.data['message'] ?? e.response?.data['error'] ?? 'Verification failed');
+      setState(() => _error = e.response?.data['message'] ??
+          e.response?.data['error'] ??
+          'Verification failed');
     } finally {
       if (mounted) setState(() => _isVerifying = false);
     }
@@ -91,9 +96,13 @@ class _PartnerOtpScreenState extends ConsumerState<PartnerOtpScreen> {
 
   Future<void> _resend() async {
     if (_countdown.value > 0) return;
-    setState(() { _isResending = true; _error = null; });
+    setState(() {
+      _isResending = true;
+      _error = null;
+    });
     try {
-      await partnerApiClient.post('/auth/send-otp', data: {'email': widget.email, 'role': 'PARTNER'});
+      await partnerApiClient.post('/auth/send-otp',
+          data: {'email': widget.email, 'role': 'PARTNER'});
       _startTimer();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -109,12 +118,14 @@ class _PartnerOtpScreenState extends ConsumerState<PartnerOtpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPartnerPalette.of(context);
     return Scaffold(
-      backgroundColor: OrbitPartnerTheme.background,
+      backgroundColor: palette.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, size: 18),
+          icon: Icon(Icons.arrow_back_rounded,
+              color: palette.textPrimary, size: 22),
           onPressed: () => context.pop(),
         ),
       ),
@@ -124,17 +135,19 @@ class _PartnerOtpScreenState extends ConsumerState<PartnerOtpScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 24),
-              Text('Security Verification', style: OrbitPartnerTheme.textTheme.headlineLarge)
-                  .animate().fadeIn(duration: 250.ms).slideX(begin: -0.05),
+              const SizedBox(height: 20),
+              Text(
+                'Security Verification',
+                style: OrbitTypography.headlineLarge
+                    .copyWith(color: palette.textPrimary),
+              ).animate().fadeIn(duration: 250.ms).slideX(begin: -0.05),
               const SizedBox(height: 8),
               Text(
                 'Enter the 6-digit code sent to ${widget.email}',
-                style: OrbitPartnerTheme.textTheme.bodyMedium?.copyWith(color: OrbitPartnerTheme.textSecondary),
+                style: OrbitTypography.bodyMedium
+                    .copyWith(color: palette.textSecondary),
               ).animate(delay: 80.ms).fadeIn(duration: 250.ms),
-
-              const SizedBox(height: 36),
-
+              const SizedBox(height: 32),
               PinCodeTextField(
                 appContext: context,
                 length: 6,
@@ -148,51 +161,53 @@ class _PartnerOtpScreenState extends ConsumerState<PartnerOtpScreen> {
                 pinTheme: PinTheme(
                   shape: PinCodeFieldShape.box,
                   borderRadius: BorderRadius.circular(12),
-                  fieldHeight: 56,
-                  fieldWidth: 48,
-                  activeColor: OrbitPartnerTheme.primary,
-                  activeFillColor: OrbitPartnerTheme.surface,
-                  selectedColor: OrbitPartnerTheme.primary,
-                  selectedFillColor: OrbitPartnerTheme.surfaceHigh,
-                  inactiveColor: OrbitPartnerTheme.outlineFaint,
-                  inactiveFillColor: const Color(0xFF04061B),
+                  fieldHeight: 54,
+                  fieldWidth: 46,
+                  activeColor: palette.primary,
+                  activeFillColor: palette.surface,
+                  selectedColor: palette.primary,
+                  selectedFillColor: palette.primaryTint,
+                  inactiveColor: palette.borderSubtle,
+                  inactiveFillColor: palette.surface,
                 ),
                 enableActiveFill: true,
-                textStyle: OrbitPartnerTheme.textTheme.titleLarge?.copyWith(
+                textStyle: OrbitTypography.titleLarge.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFFFCF5E3),
+                  color: palette.textPrimary,
                 ),
               ),
-
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(_error!, style: const TextStyle(color: OrbitPartnerTheme.error, fontSize: 13)),
+                  child: Text(_error!,
+                      style: OrbitTypography.caption
+                          .copyWith(color: palette.danger)),
                 ),
-
               const SizedBox(height: 24),
-
               OrbitPrimaryButton(
                 label: 'Verify & Login',
-                onPressed: _isVerifying ? null : () => _verify(_otpController.text),
+                onPressed:
+                    _isVerifying ? null : () => _verify(_otpController.text),
                 isLoading: _isVerifying,
               ),
-
               const SizedBox(height: 12),
-
               Center(
                 child: TextButton.icon(
                   onPressed: () {
                     _otpController.text = '123456';
                     _verify('123456');
                   },
-                  icon: const Icon(Icons.flash_on, size: 14, color: OrbitPartnerTheme.primary),
-                  label: const Text('Auto-Fill Master OTP (123456)', style: TextStyle(color: OrbitPartnerTheme.primary, fontSize: 12, fontWeight: FontWeight.bold)),
+                  icon: Icon(Icons.flash_on, size: 15, color: palette.accentText),
+                  label: Text(
+                    'Auto-Fill Master OTP (123456)',
+                    style: OrbitTypography.labelMedium.copyWith(
+                      color: palette.accentText,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ),
-
-              const SizedBox(height: 24),
-
+              const SizedBox(height: 20),
               Center(
                 child: ValueListenableBuilder<int>(
                   valueListenable: _countdown,
@@ -205,9 +220,9 @@ class _PartnerOtpScreenState extends ConsumerState<PartnerOtpScreen> {
                           countdown > 0
                               ? 'Resend code in ${countdown}s'
                               : (_isResending ? 'Resending...' : 'Resend code'),
-                          style: OrbitPartnerTheme.textTheme.bodySmall?.copyWith(
-                            color: countdown == 0 ? OrbitPartnerTheme.primary : OrbitPartnerTheme.textSecondary,
-                            fontWeight: countdown == 0 ? FontWeight.w600 : FontWeight.w400,
+                          style: OrbitTypography.bodyMedium.copyWith(
+                            color: countdown == 0 ? palette.accentText : palette.textSecondary,
+                            fontWeight: countdown == 0 ? FontWeight.w700 : FontWeight.w400,
                           ),
                         ),
                       ),

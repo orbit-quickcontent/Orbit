@@ -35,6 +35,8 @@ interface PartnerRecord {
   canAcceptBookings: boolean;
   latitude?: number;
   longitude?: number;
+  heading?: number;
+  speed?: number;
   lastSeenAt?: string;
   rating: number;
   completedProjects: number;
@@ -226,6 +228,40 @@ function recordStatusChange(booking: BookingRecord, from: string | null, to: str
   booking.statusHistory.push({ from, to, at: new Date().toISOString(), by });
 }
 
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const r = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return r * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function buildDispatchOfferPayload(booking: BookingRecord, partner: PartnerRecord) {
+  const pkg = PACKAGES.find(p => p.id === booking.packageId) || PACKAGES[0];
+  const distanceKm =
+    partner.latitude !== undefined && partner.longitude !== undefined
+      ? Math.max(0.2, Math.round(haversineKm(partner.latitude, partner.longitude, booking.latitude, booking.longitude) * 10) / 10)
+      : 2.1;
+  return {
+    bookingId: booking.id,
+    packageName: pkg.name,
+    clientArea: booking.address,
+    address: booking.address,
+    latitude: booking.latitude,
+    longitude: booking.longitude,
+    distanceKm,
+    etaMinutes: Math.max(2, Math.ceil((distanceKm / 28) * 60)),
+    earning: pkg.partnerPayout,
+    expiresIn: 45,
+    expiresAt: new Date(Date.now() + 45000).toISOString(),
+    bookingDate: booking.bookingDate,
+    timeSlot: booking.timeSlot,
+  };
+}
+
 // ── Auto-Dispatch Engine ─────────────────────────────────────────────────────
 function autoDispatchBooking(bookingId: string) {
   const booking = bookings.get(bookingId);
@@ -271,21 +307,8 @@ function autoDispatchBooking(bookingId: string) {
   recordStatusChange(booking, 'DISPATCHING', 'PARTNER_OFFERED', 'system');
 
   // Notify all eligible partners
-  const pkg = PACKAGES.find(p => p.id === booking.packageId) || PACKAGES[0];
   for (const p of eligiblePartners) {
-    const distanceKm = Math.round(Math.random() * 30 + 5) / 10; // Simulated
-    emitEvent(`partner:${p.id}`, 'dispatch:new', {
-      bookingId,
-      packageName: pkg.name,
-      clientArea: booking.address,
-      distanceKm,
-      etaMinutes: Math.ceil((distanceKm / 30) * 60),
-      earning: pkg.partnerPayout,
-      expiresIn: 45,
-      expiresAt: new Date(Date.now() + 45000).toISOString(),
-      bookingDate: booking.bookingDate,
-      timeSlot: booking.timeSlot,
-    });
+    emitEvent(`partner:${p.id}`, 'dispatch:new', buildDispatchOfferPayload(booking, p));
   }
 
   emitEvent(`client:${booking.userId}`, 'booking:status-update', {
@@ -666,19 +689,7 @@ export default {
       if (isOnline) {
         for (const [, bk] of bookings) {
           if (bk.status === 'PARTNER_OFFERED' && !bk.partnerId && !bk.declinedBy.includes(partner.id)) {
-            const pkg = PACKAGES.find(pk => pk.id === bk.packageId) || PACKAGES[0];
-            emitEvent(`partner:${partner.id}`, 'dispatch:new', {
-              bookingId: bk.id,
-              packageName: pkg.name,
-              clientArea: bk.address,
-              distanceKm: 2.1,
-              etaMinutes: 8,
-              earning: pkg.partnerPayout,
-              expiresIn: 45,
-              expiresAt: new Date(Date.now() + 45000).toISOString(),
-              bookingDate: bk.bookingDate,
-              timeSlot: bk.timeSlot,
-            });
+            emitEvent(`partner:${partner.id}`, 'dispatch:new', buildDispatchOfferPayload(bk, partner));
           }
         }
       }
@@ -745,6 +756,9 @@ export default {
             bookingId: bk.id,
             packageName: pkg.name,
             clientArea: bk.address,
+            address: bk.address,
+            latitude: bk.latitude,
+            longitude: bk.longitude,
             earning: pkg.partnerPayout,
             bookingDate: bk.bookingDate,
             timeSlot: bk.timeSlot,
@@ -872,6 +886,10 @@ export default {
               id: assignedPartner.id,
               displayName: assignedPartner.displayName,
               rating: assignedPartner.rating,
+              latitude: assignedPartner.latitude,
+              longitude: assignedPartner.longitude,
+              heading: assignedPartner.heading,
+              speed: assignedPartner.speed,
               user: { name: assignedPartner.displayName },
             } : null,
           });
@@ -1113,6 +1131,23 @@ export default {
       return json({ success: true });
     }
 
+    // POST /bookings/:id/complete
+    const completeMatch = p.match(/^\/bookings\/([^/]+)\/complete$/);
+    if (completeMatch && method === 'POST') {
+      const bkId = completeMatch[1];
+      const bk = bookings.get(bkId);
+      if (!bk) return json({ error: 'Booking not found' }, 404);
+
+      const prevStatus = bk.status;
+      bk.status = 'COMPLETED';
+      recordStatusChange(bk, prevStatus, 'COMPLETED', bk.partnerId || 'partner');
+
+      emitEvent(`client:${bk.userId}`, 'booking:status-update', { bookingId: bk.id, status: 'COMPLETED' });
+      emitEvent(`booking:${bk.id}`, 'booking:status-update', { bookingId: bk.id, status: 'COMPLETED' });
+
+      return json({ success: true, status: 'COMPLETED' });
+    }
+
     // POST /bookings/:id/confirm-payment
     const confirmPayMatch = p.match(/^\/bookings\/([^/]+)\/confirm-payment$/);
     if (confirmPayMatch && method === 'POST') {
@@ -1216,18 +1251,114 @@ export default {
     }
 
     // ══════════════════════════════════════════════════════════════════════════
-    // LOCATION
+    // MAPS & LOCATION
     // ══════════════════════════════════════════════════════════════════════════
+
+    // GET /maps/route?originLat=&originLng=&destLat=&destLng=
+    if (p === '/maps/route' && method === 'GET') {
+      const originLat = parseFloat(url.searchParams.get('originLat') || '');
+      const originLng = parseFloat(url.searchParams.get('originLng') || '');
+      const destLat = parseFloat(url.searchParams.get('destLat') || '');
+      const destLng = parseFloat(url.searchParams.get('destLng') || '');
+
+      if ([originLat, originLng, destLat, destLng].some(Number.isNaN)) {
+        return json({ error: 'Valid originLat, originLng, destLat, destLng required' }, 400);
+      }
+
+      try {
+        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${originLng},${originLat};${destLng},${destLat}?overview=full&geometries=geojson&steps=true`;
+        const osrmRes = await fetch(osrmUrl);
+        if (osrmRes.ok) {
+          const osrmData: any = await osrmRes.json();
+          if (osrmData?.code === 'Ok' && Array.isArray(osrmData.routes) && osrmData.routes.length > 0) {
+            const r = osrmData.routes[0];
+            return json({
+              geometry: r.geometry,
+              distanceMeters: r.distance,
+              durationSeconds: r.duration,
+              etaMinutes: Math.max(1, Math.ceil((r.duration || 0) / 60)),
+            });
+          }
+        }
+      } catch (_) {}
+
+      const distanceKm = haversineKm(originLat, originLng, destLat, destLng);
+      const distanceMeters = Math.round(distanceKm * 1000);
+      const durationSeconds = Math.max(60, Math.round((distanceKm / 28) * 3600));
+      return json({
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [originLng, originLat],
+            [destLng, destLat],
+          ],
+        },
+        distanceMeters,
+        durationSeconds,
+        etaMinutes: Math.max(1, Math.ceil(durationSeconds / 60)),
+      });
+    }
+
+    // GET /maps/reverse?lat=&lng=
+    if (p === '/maps/reverse' && method === 'GET') {
+      const lat = parseFloat(url.searchParams.get('lat') || '');
+      const lng = parseFloat(url.searchParams.get('lng') || '');
+      if (Number.isNaN(lat) || Number.isNaN(lng)) {
+        return json({ error: 'Valid lat and lng required' }, 400);
+      }
+      try {
+        const nomRes = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
+          { headers: { 'User-Agent': 'ORBIT-API/2.0' } },
+        );
+        if (nomRes.ok) {
+          const nomData: any = await nomRes.json();
+          return json({ address: nomData?.display_name || `${lat.toFixed(4)}, ${lng.toFixed(4)}` });
+        }
+      } catch (_) {}
+      return json({ address: `${lat.toFixed(4)}, ${lng.toFixed(4)}` });
+    }
+
+    // GET /maps/search?q=
+    if (p === '/maps/search' && method === 'GET') {
+      const q = (url.searchParams.get('q') || '').trim();
+      if (!q) return json({ results: [] });
+      try {
+        const nomRes = await fetch(
+          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=5`,
+          { headers: { 'User-Agent': 'ORBIT-API/2.0' } },
+        );
+        if (nomRes.ok) {
+          const results: any = await nomRes.json();
+          return json({ results: Array.isArray(results) ? results : [] });
+        }
+      } catch (_) {}
+      return json({ results: [] });
+    }
 
     // POST /location/update
     if ((p === '/location/update' || p === '/maps/location') && method === 'POST') {
       const user = getUserFromRequest(request);
-      const partner = user ? getPartnerForUser(user.id) : null;
+      const partner = (user ? getPartnerForUser(user.id) : null) || partners.values().next().value || null;
 
       if (partner && body.latitude !== undefined && body.longitude !== undefined) {
         partner.latitude = body.latitude;
         partner.longitude = body.longitude;
+        if (typeof body.heading === 'number') partner.heading = body.heading;
+        if (typeof body.speed === 'number') partner.speed = body.speed;
         partner.lastSeenAt = new Date().toISOString();
+
+        if (body.bookingId) {
+          emitEvent(`booking:${body.bookingId}`, 'partner:location', {
+            bookingId: body.bookingId,
+            partnerId: partner.id,
+            latitude: partner.latitude,
+            longitude: partner.longitude,
+            heading: partner.heading ?? 0,
+            speed: partner.speed ?? 0,
+            timestamp: partner.lastSeenAt,
+          });
+        }
       }
 
       return json({ success: true });

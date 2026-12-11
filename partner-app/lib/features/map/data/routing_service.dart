@@ -9,6 +9,8 @@ class RouteResult {
   final String formattedDistance;
   final String formattedDuration;
   final String formattedArrivalTime;
+  final String nextInstruction;
+  final String nextStepDistance;
 
   const RouteResult({
     required this.points,
@@ -17,6 +19,8 @@ class RouteResult {
     required this.formattedDistance,
     required this.formattedDuration,
     required this.formattedArrivalTime,
+    this.nextInstruction = 'Head toward shoot location',
+    this.nextStepDistance = '',
   });
 
   double get distanceKm => distanceMeters / 1000.0;
@@ -35,6 +39,17 @@ class RoutingService {
                 receiveTimeout: const Duration(seconds: 8),
               ),
             );
+
+  /// Computes geodesic distance in meters between two coordinates.
+  static double distanceMetersBetween(LatLng origin, LatLng destination) {
+    return const Distance().as(LengthUnit.Meter, origin, destination);
+  }
+
+  /// Estimates city ETA in minutes (~28 km/h average urban speed).
+  static int estimateEtaMinutes(double distanceMeters) {
+    final km = distanceMeters / 1000.0;
+    return ((km / 28.0) * 60.0).ceil().clamp(2, 120);
+  }
 
   /// Calculates driving route between origin and destination via OSRM.
   Future<RouteResult> getRoute({
@@ -72,6 +87,8 @@ class RoutingService {
           points.add(destination);
         }
 
+        final stepInfo = _extractFirstStep(route['legs'] as List?);
+
         return RouteResult(
           points: points,
           distanceMeters: distanceMeters,
@@ -79,6 +96,8 @@ class RoutingService {
           formattedDistance: _formatDistance(distanceMeters),
           formattedDuration: _formatDuration(durationSeconds),
           formattedArrivalTime: _formatArrivalTime(durationSeconds),
+          nextInstruction: stepInfo.$1,
+          nextStepDistance: stepInfo.$2,
         );
       }
     } catch (_) {}
@@ -87,8 +106,47 @@ class RoutingService {
     return _generateFallbackRoute(origin, destination);
   }
 
+  (String, String) _extractFirstStep(List? legs) {
+    if (legs == null || legs.isEmpty) {
+      return ('Follow route to shoot location', '');
+    }
+    final firstLeg = legs.first as Map?;
+    final steps = firstLeg?['steps'] as List?;
+    if (steps == null || steps.isEmpty) {
+      return ('Follow route to shoot location', '');
+    }
+    // Prefer the first turn/maneuver step when leg starts with depart + immediate turn
+    final targetStep = (steps.length > 1 ? steps[1] : steps[0]) as Map?;
+    final maneuver = targetStep?['maneuver'] as Map?;
+    final type = maneuver?['type']?.toString() ?? 'continue';
+    final modifier = maneuver?['modifier']?.toString() ?? '';
+    final streetName = targetStep?['name']?.toString() ?? '';
+    final dist = (targetStep?['distance'] as num?)?.toDouble() ?? 0.0;
+
+    final actionLabel = _humanizeManeuver(type, modifier, streetName);
+    final distLabel = dist > 0 ? _formatDistance(dist) : '';
+    return (actionLabel, distLabel);
+  }
+
+  String _humanizeManeuver(String type, String modifier, String streetName) {
+    final dir = modifier.isNotEmpty ? ' ${modifier.replaceAll('_', ' ')}' : '';
+    final action = switch (type) {
+      'turn' => 'Turn$dir',
+      'depart' => 'Head$dir',
+      'arrive' => 'Arrive at shoot location',
+      'roundabout' || 'rotary' => 'Take roundabout',
+      'merge' => 'Merge$dir',
+      'fork' => 'Keep$dir',
+      _ => 'Continue$dir',
+    };
+    if (streetName.trim().isNotEmpty && type != 'arrive') {
+      return '$action onto ${streetName.trim()}';
+    }
+    return action;
+  }
+
   RouteResult _generateFallbackRoute(LatLng origin, LatLng destination) {
-    final distance = const Distance().as(LengthUnit.Meter, origin, destination);
+    final distance = distanceMetersBetween(origin, destination);
     final durationSeconds = (distance / 8.33).clamp(60.0, 7200.0); // ~30 km/h city speed
 
     return RouteResult(
@@ -98,6 +156,8 @@ class RoutingService {
       formattedDistance: _formatDistance(distance),
       formattedDuration: _formatDuration(durationSeconds),
       formattedArrivalTime: _formatArrivalTime(durationSeconds),
+      nextInstruction: 'Head directly toward shoot spot',
+      nextStepDistance: _formatDistance(distance),
     );
   }
 

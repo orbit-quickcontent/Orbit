@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/orbit_theme.dart';
 
-/// Standard Operational Card for Partner App
+/// Standard Clean Card for Partner App (Porcelain Light / Night Slate)
 class OrbitCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -22,31 +22,38 @@ class OrbitCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardContent = Container(
-      padding: padding,
+    final palette = OrbitPartnerPalette.of(context);
+    final radius = borderRadius ?? const BorderRadius.all(Radius.circular(18));
+
+    final innerContent = onTap != null
+        ? InkWell(
+            borderRadius: radius,
+            onTap: () {
+              OrbitMotion.lightTap();
+              onTap!();
+            },
+            child: Padding(padding: padding, child: child),
+          )
+        : Padding(padding: padding, child: child);
+
+    return Container(
       decoration: BoxDecoration(
-        color: backgroundColor ?? OrbitColors.surface,
-        borderRadius: borderRadius ?? OrbitRadii.largeBorder,
-        border: border ?? Border.all(color: OrbitColors.borderSubtle, width: 1),
+        borderRadius: radius,
+        boxShadow: palette.cardShadow,
       ),
-      child: child,
-    );
-
-    if (onTap != null) {
-      return Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: borderRadius ?? OrbitRadii.largeBorder,
-          onTap: () {
-            OrbitMotion.lightTap();
-            onTap!();
-          },
-          child: cardContent,
+      child: Material(
+        color: backgroundColor ?? palette.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: border?.top ??
+              (palette.isDark
+                  ? BorderSide(color: palette.borderSubtle, width: 1)
+                  : BorderSide.none),
         ),
-      );
-    }
-
-    return cardContent;
+        clipBehavior: Clip.antiAlias,
+        child: innerContent,
+      ),
+    );
   }
 }
 
@@ -71,6 +78,7 @@ class OrbitMetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPartnerPalette.of(context);
     return OrbitCard(
       padding: const EdgeInsets.all(OrbitSpacing.space16),
       child: Column(
@@ -79,22 +87,26 @@ class OrbitMetricCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title.toUpperCase(),
-                style: OrbitTypography.labelSmall.copyWith(
-                  color: OrbitColors.textSecondary,
-                  fontSize: 10,
-                  letterSpacing: 0.8,
+              Expanded(
+                child: Text(
+                  title.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: OrbitTypography.labelSmall.copyWith(
+                    color: palette.textSecondary,
+                    fontSize: 10,
+                    letterSpacing: 0.7,
+                  ),
                 ),
               ),
-              Icon(icon, size: 18, color: iconColor ?? OrbitColors.primary),
+              Icon(icon, size: 18, color: iconColor ?? palette.primary),
             ],
           ),
           const SizedBox(height: OrbitSpacing.space8),
           Text(
             value,
             style: OrbitTypography.metricValue.copyWith(
-              color: valueColor ?? OrbitColors.textPrimary,
+              color: valueColor ?? palette.textPrimary,
             ),
           ),
           if (subtitle != null) ...[
@@ -103,7 +115,7 @@ class OrbitMetricCard extends StatelessWidget {
               subtitle!,
               style: OrbitTypography.bodySmall.copyWith(
                 fontSize: 12,
-                color: OrbitColors.textMuted,
+                color: palette.textSecondary,
               ),
             ),
           ],

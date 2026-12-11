@@ -39,28 +39,53 @@ class LocationService {
   bool _isTracking = false;
   bool get isTracking => _isTracking;
 
+  String? _activeBookingId;
+  String? get activeBookingId => _activeBookingId;
+
   double _lastValidHeading = 0.0;
+
+  /// Updates the currently linked active booking ID for live tracking telemetry.
+  void setActiveBookingId(String? bookingId) {
+    _activeBookingId = bookingId;
+  }
+
+  /// Checks whether location permissions are already granted without prompting.
+  Future<bool> hasGrantedPermission() async {
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) return false;
+      final permission = await Geolocator.checkPermission();
+      return permission == LocationPermission.always ||
+          permission == LocationPermission.whileInUse;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// Check and request GPS permissions
   Future<bool> checkPermission() async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      return false;
-    }
-
-    LocationPermission permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
         return false;
       }
-    }
 
-    if (permission == LocationPermission.deniedForever) {
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          return false;
+        }
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        return false;
+      }
+
+      return true;
+    } catch (_) {
       return false;
     }
-
-    return true;
   }
 
   /// Get immediate current location or cached fallback
@@ -90,8 +115,19 @@ class LocationService {
   }
 
   /// Start continuous GPS tracking
-  Future<void> startTracking({bool sendToBackend = true}) async {
-    if (_isTracking) return;
+  Future<void> startTracking({
+    bool sendToBackend = true,
+    String? bookingId,
+  }) async {
+    if (bookingId != null) {
+      _activeBookingId = bookingId;
+    }
+    if (_isTracking) {
+      if (sendToBackend && _lastKnownLocation != null) {
+        await _syncLocationToBackend(_lastKnownLocation!);
+      }
+      return;
+    }
     final hasPermission = await checkPermission();
     if (!hasPermission) return;
 
@@ -134,6 +170,12 @@ class LocationService {
     _isTracking = false;
   }
 
+  /// Immediately pushes the latest known position to the backend.
+  Future<void> syncNow() async {
+    final loc = _lastKnownLocation ?? await getCurrentLocation();
+    await _syncLocationToBackend(loc);
+  }
+
   PartnerLocation _mapPositionToPartnerLocation(Position pos) {
     // Smooth heading
     if (pos.heading > 0) {
@@ -154,6 +196,8 @@ class LocationService {
       await partnerApiClient.post(
         '/location/update',
         data: {
+          if (_activeBookingId != null && _activeBookingId!.isNotEmpty)
+            'bookingId': _activeBookingId,
           'latitude': loc.latitude,
           'longitude': loc.longitude,
           'heading': loc.heading,

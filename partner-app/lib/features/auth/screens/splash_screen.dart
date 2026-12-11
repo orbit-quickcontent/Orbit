@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../../core/theme.dart';
+import '../../../core/theme/orbit_theme.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -37,32 +37,34 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPartnerPalette.of(context);
     return Scaffold(
-      backgroundColor: OrbitPartnerTheme.background,
+      backgroundColor: palette.background,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 120,
-              height: 120,
+              width: 112,
+              height: 112,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: OrbitPartnerTheme.surface,
-                border: Border.all(color: OrbitPartnerTheme.outlineFaint, width: 2),
+                color: palette.surface,
+                border: Border.all(color: palette.borderSubtle, width: 1.5),
+                boxShadow: palette.cardShadow,
               ),
-              child: const Icon(
-                Icons.work_outline,
-                size: 60,
-                color: OrbitPartnerTheme.primary,
+              child: Icon(
+                Icons.videocam_rounded,
+                size: 52,
+                color: palette.primary,
               ),
             ).animate().scaleXY(begin: 0.6, end: 1.0, duration: 350.ms, curve: Curves.easeOutCubic).fadeIn(duration: 250.ms),
             const SizedBox(height: 24),
             Text(
               'ORBIT Partner',
-              style: OrbitPartnerTheme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: OrbitPartnerTheme.onSurface,
+              style: OrbitTypography.headlineMedium.copyWith(
+                fontWeight: FontWeight.w700,
+                color: palette.textPrimary,
               ),
             ).animate(delay: 100.ms).fadeIn(duration: 300.ms).slideY(begin: 0.1, duration: 300.ms, curve: Curves.easeOutCubic),
           ],

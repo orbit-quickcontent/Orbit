@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../core/theme/orbit_theme.dart';
 
-/// Shimmer Loading Skeleton Container for Partner App
 class OrbitLoadingSkeleton extends StatelessWidget {
   final double width;
   final double height;
@@ -17,15 +16,16 @@ class OrbitLoadingSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPartnerPalette.of(context);
     return Shimmer.fromColors(
-      baseColor: OrbitColors.surfaceElevated,
-      highlightColor: OrbitColors.surfaceHighlight,
+      baseColor: palette.surfaceElevated,
+      highlightColor: palette.surfaceHighlight,
       period: const Duration(milliseconds: 1200),
       child: Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: OrbitColors.surfaceElevated,
+          color: palette.surfaceElevated,
           borderRadius: BorderRadius.circular(borderRadius),
         ),
       ),
@@ -33,25 +33,26 @@ class OrbitLoadingSkeleton extends StatelessWidget {
   }
 }
 
-/// Loading Card Placeholder for Partner App
 class OrbitLoadingCard extends StatelessWidget {
   final double height;
   const OrbitLoadingCard({super.key, this.height = 120.0});
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPartnerPalette.of(context);
     return Shimmer.fromColors(
-      baseColor: OrbitColors.surfaceElevated,
-      highlightColor: OrbitColors.surfaceHighlight,
+      baseColor: palette.surfaceElevated,
+      highlightColor: palette.surfaceHighlight,
       child: Container(
         height: height,
         margin: const EdgeInsets.only(bottom: OrbitSpacing.space16),
         decoration: BoxDecoration(
-          color: OrbitColors.surfaceElevated,
+          color: palette.surfaceElevated,
           borderRadius: OrbitRadius.rounded20,
-          border: Border.all(color: OrbitColors.borderSubtle),
         ),
       ),
     );
   }
 }
+
+typedef OrbitSkeletonCard = OrbitLoadingCard;

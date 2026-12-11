@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme/orbit_theme.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/api_client.dart';
+import '../../../core/theme/orbit_theme.dart';
 import '../../../shared/widgets/orbit_button.dart';
 import '../../../shared/widgets/orbit_card.dart';
 import '../../../shared/widgets/orbit_status.dart';
@@ -73,7 +75,6 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
 
         final events = data['events'] as List? ?? [];
         if (events.isNotEmpty) {
-          // Reload booking data when any event arrives
           _loadBooking();
         }
       } catch (_) {}
@@ -85,8 +86,7 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
     analytics.trackReelDownloaded(bookingId: widget.bookingId);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Downloading 1080p Master Reel to your Gallery...'),
-        backgroundColor: OrbitColors.success,
+        content: Text('Downloading 1080p master reel to your gallery...'),
       ),
     );
   }
@@ -101,44 +101,53 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Thank you for rating your creator!'),
-        backgroundColor: OrbitColors.success,
       ),
     );
   }
 
   void _confirmCancelBooking() {
     OrbitMotion.lightTap();
+    final palette = OrbitPalette.of(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: OrbitColors.surface,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
-        title: const Row(
+        backgroundColor: palette.surface,
+        shape: const RoundedRectangleBorder(borderRadius: OrbitRadius.card),
+        title: Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: OrbitColors.danger, size: 24),
-            SizedBox(width: 8),
-            Text('Cancel Shoot?', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
+            Icon(LucideIcons.triangleAlert, color: palette.danger, size: 22),
+            const SizedBox(width: OrbitSpacing.space8),
+            Expanded(
+              child: Text(
+                'Cancel shoot?',
+                style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+              ),
+            ),
           ],
         ),
-        content: const Text(
-          'Are you sure you want to cancel this shoot booking? 100% refund will be processed to your original payment method immediately.',
-          style: TextStyle(color: OrbitColors.textSecondary, fontSize: 13, height: 1.4),
+        content: Text(
+          'Are you sure you want to cancel this booking? A full refund will be processed to your original payment method.',
+          style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Keep Booking', style: TextStyle(color: OrbitColors.textMuted)),
+            child: Text('Keep booking', style: OrbitTypography.bodySemiBold.copyWith(color: palette.textSecondary)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: OrbitColors.danger,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              backgroundColor: palette.danger,
+              foregroundColor: palette.textOnDark,
+              shape: const StadiumBorder(),
             ),
             onPressed: () {
               Navigator.pop(ctx);
               _cancelBooking();
             },
-            child: const Text('Yes, Cancel', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text(
+              'Yes, cancel',
+              style: OrbitTypography.bodyBold.copyWith(color: palette.textOnDark),
+            ),
           ),
         ],
       ),
@@ -155,7 +164,6 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Shoot cancelled. Refund initiated to your wallet/card.'),
-          backgroundColor: OrbitColors.danger,
         ),
       );
       context.go('/home');
@@ -164,10 +172,20 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
+
     if (_isLoading) {
-      return const Scaffold(
-        backgroundColor: OrbitColors.background,
-        body: Center(child: OrbitLoadingSkeleton(width: 200, height: 200)),
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: OrbitTheme.systemUiFor(context),
+        child: Scaffold(
+          backgroundColor: palette.background,
+          body: const Center(
+            child: Padding(
+              padding: EdgeInsets.all(OrbitSpacing.sidePadding),
+              child: OrbitLoadingCard(height: 180),
+            ),
+          ),
+        ),
       );
     }
 
@@ -175,229 +193,268 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
     final pkg = _booking?['package'] as Map<String, dynamic>? ?? {};
     final partner = _booking?['partner'] as Map<String, dynamic>? ?? {};
     final partnerUser = partner['user'] as Map<String, dynamic>? ?? {};
-    final creatorName = partnerUser['name'] ?? partner['displayName'] ?? 'Assigned Creator';
+    final rawCreatorName = partnerUser['name']?.toString() ?? partner['displayName']?.toString();
+    final creatorName = OrbitFormat.capitalizeName(rawCreatorName, fallback: 'Assigned Creator');
 
-    // ── Delivery Peak-End Screen (Reel Delivered) ──────────────────────
     if (status == 'DELIVERED' || status == 'COMPLETED') {
-      return Scaffold(
-        backgroundColor: OrbitColors.background,
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.close_rounded, size: 22),
-            onPressed: () => context.go('/home'),
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: OrbitTheme.systemUiFor(context),
+        child: Scaffold(
+          backgroundColor: palette.background,
+          appBar: AppBar(
+            backgroundColor: palette.background,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            leading: IconButton(
+              icon: Icon(LucideIcons.x, size: 20, color: palette.textPrimary),
+              onPressed: () => context.go('/home'),
+            ),
+            title: Text(
+              'Reel delivered',
+              style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+            ),
           ),
-          title: Text('Reel Delivered', style: OrbitTypography.titleLarge),
-        ),
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.space20, vertical: OrbitSpacing.space12),
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    children: [
-                      // Video Preview Card
-                      Container(
-                        height: 280,
-                        decoration: BoxDecoration(
-                          color: OrbitColors.surfaceElevated,
-                          borderRadius: OrbitRadius.rounded24,
-                          border: Border.all(color: OrbitColors.secondary.withValues(alpha: 0.4), width: 1.5),
-                        ),
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Column(
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: OrbitSpacing.sidePadding,
+                vertical: OrbitSpacing.space12,
+              ),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        OrbitCard(
+                          padding: const EdgeInsets.all(OrbitSpacing.space24),
+                          child: SizedBox(
+                            height: 220,
+                            child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Container(
-                                  width: 64,
-                                  height: 64,
-                                  decoration: const BoxDecoration(
-                                    gradient: OrbitColors.primaryGradient,
+                                  width: 60,
+                                  height: 60,
+                                  decoration: BoxDecoration(
+                                    color: palette.accent,
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 36),
+                                  child: Icon(LucideIcons.play, color: palette.onAccent, size: 28),
                                 ),
                                 const SizedBox(height: OrbitSpacing.space16),
-                                Text('Tap to Preview 9:16 Reel', style: OrbitTypography.titleSmall),
-                                const SizedBox(height: 4),
-                                Text('1080x1920 • 60 FPS • Master Export', style: OrbitTypography.bodySmall),
+                                Text(
+                                  'Tap to preview 9:16 reel',
+                                  style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                                ),
+                                const SizedBox(height: OrbitSpacing.space4),
+                                Text(
+                                  '1080×1920 · 60 FPS · Master export',
+                                  style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                                ),
                               ],
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-
-                      const SizedBox(height: OrbitSpacing.space24),
-                      Text('Your reel is ready.', style: OrbitTypography.displayLarge.copyWith(fontSize: 28)),
-                      const SizedBox(height: 4),
-                      Text('Edited by professional creator team with color grading and motion graphics.', style: OrbitTypography.bodyMedium),
-
-                      const SizedBox(height: OrbitSpacing.space24),
-
-                      // Rating Experience
-                      OrbitCard(
-                        child: Column(
-                          children: [
-                            Text(
-                              _ratingSubmitted ? 'Rating Submitted' : 'How was your experience with $creatorName?',
-                              style: OrbitTypography.titleSmall,
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: OrbitSpacing.space12),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: List.generate(5, (index) {
-                                final starNum = index + 1;
-                                return IconButton(
-                                  icon: Icon(
-                                    starNum <= _userRating ? Icons.star_rounded : Icons.star_outline_rounded,
-                                    color: OrbitColors.warning,
-                                    size: 32,
-                                  ),
-                                  onPressed: () => _submitRating(starNum),
-                                );
-                              }),
-                            ),
-                          ],
+                        const SizedBox(height: OrbitSpacing.space24),
+                        Text(
+                          'Your reel is ready.',
+                          style: OrbitTypography.headline.copyWith(color: palette.textPrimary),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: OrbitSpacing.space4),
+                        Text(
+                          'Edited with color grading and motion graphics.',
+                          style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                        ),
+                        const SizedBox(height: OrbitSpacing.space24),
+                        OrbitCard(
+                          child: Column(
+                            children: [
+                              Text(
+                                _ratingSubmitted
+                                    ? 'Rating submitted'
+                                    : 'How was your experience with $creatorName?',
+                                style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: OrbitSpacing.space12),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: List.generate(5, (index) {
+                                  final starNum = index + 1;
+                                  final filled = starNum <= _userRating;
+                                  return IconButton(
+                                    icon: Icon(
+                                      LucideIcons.star,
+                                      color: filled ? palette.accent : palette.textDisabled,
+                                      size: 28,
+                                    ),
+                                    onPressed: () => _submitRating(starNum),
+                                  );
+                                }),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-
-                // Dominant CTA (Thumb Zone)
-                OrbitPrimaryButton(
-                  label: 'DOWNLOAD REEL',
-                  icon: Icons.download_rounded,
-                  onPressed: _onDownloadReel,
-                ),
-                const SizedBox(height: OrbitSpacing.space12),
-                OrbitSecondaryButton(
-                  label: 'Back to Home',
-                  onPressed: () => context.go('/home'),
-                ),
-              ],
+                  OrbitPrimaryButton(
+                    label: 'Download reel',
+                    icon: LucideIcons.download,
+                    onPressed: _onDownloadReel,
+                  ),
+                  const SizedBox(height: OrbitSpacing.space12),
+                  OrbitSecondaryButton(
+                    label: 'Back to Home',
+                    onPressed: () => context.go('/home'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       );
     }
 
-    // ── Standard Live Status Timeline Screen ──────────────────────────
-    return Scaffold(
-      backgroundColor: OrbitColors.background,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: () => context.go('/home'),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: OrbitTheme.systemUiFor(context),
+      child: Scaffold(
+        backgroundColor: palette.background,
+        appBar: AppBar(
+          backgroundColor: palette.background,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leading: IconButton(
+            icon: Icon(LucideIcons.arrowLeft, size: 20, color: palette.textPrimary),
+            onPressed: () => context.go('/home'),
+          ),
+          title: Text(
+            'Booking status',
+            style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+          ),
+          actions: [
+            if (['PARTNER_ASSIGNED', 'EN_ROUTE'].contains(status))
+              IconButton(
+                icon: Icon(LucideIcons.mapPin, color: palette.textPrimary),
+                onPressed: () => context.push('/tracking/${widget.bookingId}'),
+              ),
+          ],
         ),
-        title: Text('Booking Status', style: OrbitTypography.titleLarge),
-        actions: [
-          if (['PARTNER_ASSIGNED', 'EN_ROUTE'].contains(status))
-            IconButton(
-              icon: const Icon(Icons.map_outlined, color: OrbitColors.secondary),
-              onPressed: () => context.push('/tracking/${widget.bookingId}'),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: OrbitSpacing.sidePadding,
+              vertical: OrbitSpacing.space12,
             ),
-        ],
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.space20, vertical: OrbitSpacing.space12),
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  children: [
-                    // Status Overview Card
-                    OrbitCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(pkg['name'] ?? 'Reel Shoot', style: OrbitTypography.titleLarge),
-                              OrbitStatusPill.fromStatus(status),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(_booking?['address'] ?? 'Confirmed Location', style: OrbitTypography.bodySmall),
-                          if (partner.isNotEmpty) ...[
-                            const Divider(color: OrbitColors.borderSubtle, height: OrbitSpacing.space20),
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    children: [
+                      OrbitCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: const BoxDecoration(
-                                    gradient: OrbitColors.primaryGradient,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.person, color: Colors.white, size: 20),
-                                ),
-                                const SizedBox(width: OrbitSpacing.space12),
                                 Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(creatorName, style: OrbitTypography.titleSmall),
-                                      Text('Assigned Videographer', style: OrbitTypography.bodySmall),
-                                    ],
+                                  child: Text(
+                                    pkg['name'] ?? 'Reel shoot',
+                                    style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
                                   ),
                                 ),
+                                const SizedBox(width: OrbitSpacing.space8),
+                                OrbitStatusPill.fromStatus(status),
                               ],
                             ),
+                            const SizedBox(height: OrbitSpacing.space8),
+                            Text(
+                              _booking?['address'] ?? 'Confirmed location',
+                              style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                            ),
+                            if (partner.isNotEmpty) ...[
+                              Divider(color: palette.borderSubtle, height: OrbitSpacing.space20),
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: palette.navBar,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(LucideIcons.user, color: palette.textOnDark, size: 18),
+                                  ),
+                                  const SizedBox(width: OrbitSpacing.space12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          creatorName,
+                                          style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                                        ),
+                                        Text(
+                                          'Assigned creator',
+                                          style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-
-                    const SizedBox(height: OrbitSpacing.space24),
-                    Text('Shoot Progression', style: OrbitTypography.headingMedium),
-                    const SizedBox(height: OrbitSpacing.space16),
-
-                    // Visual Step Timeline
-                    OrbitCard(
-                      child: OrbitBookingTimeline(currentStatus: status),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Contextual Action in Thumb Zone
-              if (['PARTNER_ASSIGNED', 'EN_ROUTE'].contains(status)) ...[
-                OrbitPrimaryButton(
-                  label: 'TRACK CREATOR LIVE',
-                  icon: Icons.navigation_rounded,
-                  onPressed: () => context.push('/tracking/${widget.bookingId}'),
+                      const SizedBox(height: OrbitSpacing.space24),
+                      Text(
+                        'Shoot progression',
+                        style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                      ),
+                      const SizedBox(height: OrbitSpacing.space12),
+                      OrbitCard(
+                        child: OrbitBookingTimeline(currentStatus: status),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: OrbitSpacing.space12),
-                TextButton.icon(
-                  onPressed: _confirmCancelBooking,
-                  icon: const Icon(Icons.cancel_outlined, color: OrbitColors.danger, size: 16),
-                  label: const Text('Cancel Shoot Booking', style: TextStyle(color: OrbitColors.danger, fontWeight: FontWeight.w600, fontSize: 13)),
-                ),
-              ] else if (['PENDING', 'DISPATCHING', 'CONFIRMED'].contains(status)) ...[
-                OrbitPrimaryButton(
-                  label: 'CANCEL SHOOT',
-                  icon: Icons.cancel_outlined,
-                  onPressed: _confirmCancelBooking,
-                ),
-                const SizedBox(height: OrbitSpacing.space12),
-                OrbitSecondaryButton(
-                  label: 'Back to Home',
-                  onPressed: () => context.go('/home'),
-                ),
-              ] else ...[
-                OrbitSecondaryButton(
-                  label: 'Back to Home',
-                  onPressed: () => context.go('/home'),
-                ),
+                if (['PARTNER_ASSIGNED', 'EN_ROUTE'].contains(status)) ...[
+                  OrbitPrimaryButton(
+                    label: 'Track creator live',
+                    icon: LucideIcons.navigation,
+                    onPressed: () => context.push('/tracking/${widget.bookingId}'),
+                  ),
+                  const SizedBox(height: OrbitSpacing.space8),
+                  OrbitSecondaryButton(
+                    label: 'Cancel shoot',
+                    icon: LucideIcons.xCircle,
+                    textColor: palette.danger,
+                    height: OrbitSpacing.minTouchTarget,
+                    onPressed: _confirmCancelBooking,
+                  ),
+                ] else if (['PENDING', 'DISPATCHING', 'CONFIRMED'].contains(status)) ...[
+                  OrbitPrimaryButton(
+                    label: 'Cancel shoot',
+                    icon: LucideIcons.xCircle,
+                    onPressed: _confirmCancelBooking,
+                  ),
+                  const SizedBox(height: OrbitSpacing.space12),
+                  OrbitSecondaryButton(
+                    label: 'Back to Home',
+                    onPressed: () => context.go('/home'),
+                  ),
+                ] else ...[
+                  OrbitSecondaryButton(
+                    label: 'Back to Home',
+                    onPressed: () => context.go('/home'),
+                  ),
+                ],
+                const SizedBox(height: OrbitSpacing.space8),
               ],
-              const SizedBox(height: OrbitSpacing.space8),
-            ],
+            ),
           ),
         ),
       ),

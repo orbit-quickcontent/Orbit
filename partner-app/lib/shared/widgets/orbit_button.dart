@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/orbit_theme.dart';
 
-/// Primary Dominant Action Button for Partner App
+/// Primary Dominant Action Button for Partner App (Solid Orbit Orange #FF7100, Midnight Ink #04061B text)
 class OrbitPrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -24,7 +24,10 @@ class OrbitPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPartnerPalette.of(context);
     final isEnabled = onPressed != null && !isLoading;
+    final bg = backgroundColor ?? palette.primary;
+    final fg = textColor ?? palette.onPrimary;
 
     return Semantics(
       button: true,
@@ -32,15 +35,18 @@ class OrbitPrimaryButton extends StatelessWidget {
       label: label,
       child: Container(
         height: height,
-        constraints: const BoxConstraints(minWidth: double.infinity, minHeight: OrbitSpacing.minTouchTarget),
+        constraints: const BoxConstraints(
+          minWidth: double.infinity,
+          minHeight: OrbitSpacing.minTouchTarget,
+        ),
         decoration: BoxDecoration(
-          color: isEnabled ? (backgroundColor ?? OrbitColors.primary) : OrbitColors.surfaceHighlight,
-          borderRadius: OrbitRadii.largeBorder,
+          color: isEnabled ? bg : palette.surfaceHighlight,
+          borderRadius: OrbitRadii.mediumBorder,
           boxShadow: isEnabled
               ? [
                   BoxShadow(
-                    color: (backgroundColor ?? OrbitColors.primary).withValues(alpha: 0.3),
-                    blurRadius: 16,
+                    color: bg.withValues(alpha: 0.22),
+                    blurRadius: 14,
                     offset: const Offset(0, 4),
                   ),
                 ]
@@ -48,8 +54,10 @@ class OrbitPrimaryButton extends StatelessWidget {
         ),
         child: Material(
           color: Colors.transparent,
+          borderRadius: OrbitRadii.mediumBorder,
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
-            borderRadius: OrbitRadii.largeBorder,
+            borderRadius: OrbitRadii.mediumBorder,
             onTap: isEnabled
                 ? () {
                     OrbitMotion.lightTap();
@@ -58,12 +66,12 @@ class OrbitPrimaryButton extends StatelessWidget {
                 : null,
             child: Center(
               child: isLoading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                        valueColor: AlwaysStoppedAnimation<Color>(fg),
                       ),
                     )
                   : Row(
@@ -71,15 +79,19 @@ class OrbitPrimaryButton extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (icon != null) ...[
-                          Icon(icon, size: 20, color: textColor ?? Colors.white),
+                          Icon(icon, size: 19, color: isEnabled ? fg : palette.textMuted),
                           const SizedBox(width: OrbitSpacing.space8),
                         ],
-                        Text(
-                          label,
-                          style: OrbitTypography.titleSmall.copyWith(
-                            color: isEnabled ? (textColor ?? Colors.white) : OrbitColors.textDisabled,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.2,
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: OrbitTypography.titleSmall.copyWith(
+                              color: isEnabled ? fg : palette.textMuted,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.1,
+                            ),
                           ),
                         ),
                       ],
@@ -92,7 +104,7 @@ class OrbitPrimaryButton extends StatelessWidget {
   }
 }
 
-/// Accept Booking Button (Dominant Operational Green)
+/// Accept Booking Button (Solid Orbit Orange #FF7100 with Midnight Ink text)
 class OrbitAcceptButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -102,7 +114,7 @@ class OrbitAcceptButton extends StatelessWidget {
 
   const OrbitAcceptButton({
     super.key,
-    this.label = 'ACCEPT BOOKING',
+    this.label = 'Accept Shoot',
     required this.onPressed,
     this.isLoading = false,
     this.icon = Icons.check_circle_outline_rounded,
@@ -111,19 +123,20 @@ class OrbitAcceptButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPartnerPalette.of(context);
     return OrbitPrimaryButton(
       label: label,
       onPressed: onPressed,
       isLoading: isLoading,
       icon: icon,
       height: height,
-      backgroundColor: OrbitColors.success,
-      textColor: Colors.black,
+      backgroundColor: palette.primary,
+      textColor: palette.onPrimary,
     );
   }
 }
 
-/// Secondary Outlined / Muted Action Button for Partner App
+/// Secondary Elevated / Outlined Action Button for Partner App
 class OrbitSecondaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -142,6 +155,7 @@ class OrbitSecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPartnerPalette.of(context);
     final isEnabled = onPressed != null;
 
     return Semantics(
@@ -150,16 +164,21 @@ class OrbitSecondaryButton extends StatelessWidget {
       label: label,
       child: Container(
         height: height,
-        constraints: const BoxConstraints(minWidth: double.infinity, minHeight: OrbitSpacing.minTouchTarget),
+        constraints: const BoxConstraints(
+          minWidth: double.infinity,
+          minHeight: OrbitSpacing.minTouchTarget,
+        ),
         decoration: BoxDecoration(
-          color: OrbitColors.surfaceElevated,
-          borderRadius: OrbitRadii.largeBorder,
-          border: Border.all(color: OrbitColors.borderSubtle, width: 1),
+          color: palette.surfaceElevated,
+          borderRadius: OrbitRadii.mediumBorder,
+          border: Border.all(color: palette.borderSubtle, width: 1),
         ),
         child: Material(
           color: Colors.transparent,
+          borderRadius: OrbitRadii.mediumBorder,
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
-            borderRadius: OrbitRadii.largeBorder,
+            borderRadius: OrbitRadii.mediumBorder,
             onTap: isEnabled
                 ? () {
                     OrbitMotion.lightTap();
@@ -172,14 +191,18 @@ class OrbitSecondaryButton extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (icon != null) ...[
-                    Icon(icon, size: 20, color: textColor ?? OrbitColors.textSecondary),
+                    Icon(icon, size: 19, color: textColor ?? palette.textSecondary),
                     const SizedBox(width: OrbitSpacing.space8),
                   ],
-                  Text(
-                    label,
-                    style: OrbitTypography.titleSmall.copyWith(
-                      color: textColor ?? OrbitColors.textPrimary,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: OrbitTypography.titleSmall.copyWith(
+                        color: textColor ?? palette.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -192,7 +215,7 @@ class OrbitSecondaryButton extends StatelessWidget {
   }
 }
 
-/// Danger / Decline Action Button (Subtle Red Outline)
+/// Quiet Danger / Log Out Action Button
 class OrbitDangerButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -209,22 +232,27 @@ class OrbitDangerButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPartnerPalette.of(context);
     return Semantics(
       button: true,
       enabled: onPressed != null,
       label: label,
       child: Container(
         height: height,
-        constraints: const BoxConstraints(minWidth: double.infinity, minHeight: OrbitSpacing.minTouchTarget),
+        constraints: const BoxConstraints(
+          minWidth: double.infinity,
+          minHeight: OrbitSpacing.minTouchTarget,
+        ),
         decoration: BoxDecoration(
-          color: OrbitColors.danger.withValues(alpha: 0.08),
-          borderRadius: OrbitRadii.largeBorder,
-          border: Border.all(color: OrbitColors.danger.withValues(alpha: 0.25), width: 1),
+          color: palette.dangerSurface,
+          borderRadius: OrbitRadii.mediumBorder,
         ),
         child: Material(
           color: Colors.transparent,
+          borderRadius: OrbitRadii.mediumBorder,
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
-            borderRadius: OrbitRadii.largeBorder,
+            borderRadius: OrbitRadii.mediumBorder,
             onTap: onPressed != null
                 ? () {
                     OrbitMotion.lightTap();
@@ -237,14 +265,18 @@ class OrbitDangerButton extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (icon != null) ...[
-                    Icon(icon, size: 20, color: OrbitColors.danger),
+                    Icon(icon, size: 19, color: palette.danger),
                     const SizedBox(width: OrbitSpacing.space8),
                   ],
-                  Text(
-                    label,
-                    style: OrbitTypography.titleSmall.copyWith(
-                      color: OrbitColors.danger,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: OrbitTypography.titleSmall.copyWith(
+                        color: palette.danger,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],

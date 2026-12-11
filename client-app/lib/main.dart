@@ -17,9 +17,12 @@ void main() async {
     return true;
   };
 
-  SystemChrome.setSystemUIOverlayStyle(OrbitTheme.lightSystemUi);
+  final savedMode = await loadSavedOrbitThemeMode();
+  final platformBrightness =
+      PlatformDispatcher.instance.platformBrightness;
+  final initialUi = OrbitTheme.systemUiForMode(savedMode, platformBrightness);
+  SystemChrome.setSystemUIOverlayStyle(initialUi);
 
-  // Lock to portrait
   try {
     await SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
@@ -27,14 +30,20 @@ void main() async {
     ]);
   } catch (_) {}
 
-  // Initialize Firebase safely
   try {
     await Firebase.initializeApp();
-  } catch (_) {
-    // Firebase not configured — continue without FCM
-  }
+  } catch (_) {}
 
-  runApp(const ProviderScope(child: OrbitClientApp()));
+  runApp(
+    ProviderScope(
+      overrides: [
+        themeModeProvider.overrideWith(
+          (_) => ThemeModeNotifier(initialMode: savedMode, autoLoad: false),
+        ),
+      ],
+      child: const OrbitClientApp(),
+    ),
+  );
 }
 
 class OrbitClientApp extends ConsumerWidget {
@@ -44,6 +53,13 @@ class OrbitClientApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(routerProvider);
     final themeMode = ref.watch(themeModeProvider);
+    final platformBrightness = MediaQuery.platformBrightnessOf(context);
+    final resolvedUi =
+        OrbitTheme.systemUiForMode(themeMode, platformBrightness);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      SystemChrome.setSystemUIOverlayStyle(resolvedUi);
+    });
 
     return MaterialApp.router(
       title: 'ORBIT',
@@ -51,10 +67,10 @@ class OrbitClientApp extends ConsumerWidget {
       theme: OrbitTheme.lightTheme,
       darkTheme: OrbitTheme.darkTheme,
       themeMode: themeMode,
+      themeAnimationDuration: Duration.zero,
       routerConfig: router,
       builder: (context, child) {
         final palette = OrbitPalette.of(context);
-        SystemChrome.setSystemUIOverlayStyle(OrbitTheme.systemUiFor(context));
         ErrorWidget.builder = (FlutterErrorDetails details) {
           return Material(
             color: palette.background,
@@ -70,7 +86,10 @@ class OrbitClientApp extends ConsumerWidget {
             ),
           );
         };
-        return child ?? const SizedBox.shrink();
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: resolvedUi,
+          child: child ?? const SizedBox.shrink(),
+        );
       },
     );
   }

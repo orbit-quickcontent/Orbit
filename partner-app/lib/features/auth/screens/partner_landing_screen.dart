@@ -3,9 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import '../../../core/theme/orbit_theme.dart';
+import '../../../shared/widgets/orbit_button.dart';
 import '../providers/partner_auth_provider.dart';
 
-// ── Master Login Credentials ─────────────────────────────────────────────────
 const String _masterEmail = 'orbit.quickcontent@gmail.com';
 const String _masterPassword = '123456';
 
@@ -13,19 +14,18 @@ class PartnerLandingScreen extends ConsumerStatefulWidget {
   const PartnerLandingScreen({super.key});
 
   @override
-  ConsumerState<PartnerLandingScreen> createState() => _PartnerLandingScreenState();
+  ConsumerState<PartnerLandingScreen> createState() =>
+      _PartnerLandingScreenState();
 }
 
 class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
     with SingleTickerProviderStateMixin {
-  // Existing Partner Login Form Controllers
   final _existingEmailCtrl = TextEditingController();
   final _existingPasswordCtrl = TextEditingController();
   bool _isLoading = false;
   bool _obscurePassword = true;
   String? _loginError;
 
-  // Animation
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
 
@@ -36,7 +36,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
       vsync: this,
       duration: const Duration(milliseconds: 2000),
     )..repeat(reverse: true);
-    _pulseAnimation = Tween<double>(begin: 0.6, end: 1.0).animate(
+    _pulseAnimation = Tween<double>(begin: 0.7, end: 1.0).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
   }
@@ -49,33 +49,37 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
     super.dispose();
   }
 
-  // ── Master Login Check ─────────────────────────────────────────────────────
   bool _isMasterLogin(String email, String password) {
     return email.toLowerCase().trim() == _masterEmail &&
         password.trim() == _masterPassword;
   }
 
-  // ── Execute Login ──────────────────────────────────────────────────────────
-  Future<void> _executeLogin(String email, String name, {bool skipOnboarding = false}) async {
+  Future<void> _executeLogin(
+    String email,
+    String name, {
+    bool skipOnboarding = false,
+  }) async {
     final router = GoRouter.of(context);
 
     await ref.read(partnerAuthProvider.notifier).setAuthenticated(
-      accessToken: 'partner_token_${DateTime.now().millisecondsSinceEpoch}',
-      refreshToken: 'refresh_token_${DateTime.now().millisecondsSinceEpoch}',
-      user: {
-        'id': 'partner_${DateTime.now().millisecondsSinceEpoch}',
-        'email': email,
-        'name': name,
-        'role': 'PARTNER',
-      },
-      partner: skipOnboarding
-          ? {
-              'id': 'p_${DateTime.now().millisecondsSinceEpoch}',
-              'status': 'ACTIVE',
-              'isOnline': true,
-            }
-          : null,
-    );
+          accessToken:
+              'partner_token_${DateTime.now().millisecondsSinceEpoch}',
+          refreshToken:
+              'refresh_token_${DateTime.now().millisecondsSinceEpoch}',
+          user: {
+            'id': 'partner_${DateTime.now().millisecondsSinceEpoch}',
+            'email': email,
+            'name': name,
+            'role': 'PARTNER',
+          },
+          partner: skipOnboarding
+              ? {
+                  'id': 'p_${DateTime.now().millisecondsSinceEpoch}',
+                  'status': 'ACTIVE',
+                  'isOnline': true,
+                }
+              : null,
+        );
 
     if (skipOnboarding) {
       await ref.read(partnerAuthProvider.notifier).completedOnboarding();
@@ -85,7 +89,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
     }
   }
 
-  // ── Show Login Modal ───────────────────────────────────────────────────────
   void _showLoginModal() {
     _existingEmailCtrl.clear();
     _existingPasswordCtrl.clear();
@@ -93,6 +96,8 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
       _loginError = null;
       _obscurePassword = true;
     });
+
+    final palette = OrbitPartnerPalette.of(context);
 
     showModalBottomSheet(
       context: context,
@@ -106,273 +111,200 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
             top: 8,
             bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
           ),
-          decoration: const BoxDecoration(
-            color: Color(0xFF04061B),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black54,
-                blurRadius: 30,
-                offset: Offset(0, -8),
-              ),
-            ],
+          decoration: BoxDecoration(
+            color: palette.surface,
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(28)),
+            boxShadow: palette.sheetShadow,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Drag handle
               Center(
                 child: Container(
-                  width: 44,
+                  width: 40,
                   height: 4,
-                  margin: const EdgeInsets.only(top: 12, bottom: 20),
+                  margin: const EdgeInsets.only(top: 10, bottom: 18),
                   decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: palette.borderStrong,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
-
-              // Header
               Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 42,
+                    height: 42,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
-                      ),
+                      color: palette.primaryTint,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.lock_open_rounded, color: Colors.white, size: 20),
+                    child: Icon(
+                      Icons.lock_open_rounded,
+                      color: palette.primary,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Partner Sign In',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
+                          style: OrbitTypography.headlineSmall.copyWith(
+                            color: palette.textPrimary,
                           ),
                         ),
                         Text(
-                          'Login with your credentials',
-                          style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 13),
+                          'Login with your creator credentials',
+                          style: OrbitTypography.caption.copyWith(
+                            color: palette.textSecondary,
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
-              // Error Banner
               if (_loginError != null) ...[
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF450A0A),
+                    color: palette.dangerSurface,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: palette.danger.withValues(alpha: 0.35),
+                    ),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline, color: Color(0xFFEF4444), size: 18),
+                      Icon(
+                        Icons.error_outline,
+                        color: palette.danger,
+                        size: 18,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _loginError!,
-                          style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12),
+                          style: OrbitTypography.caption.copyWith(
+                            color: palette.danger,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
               ],
 
-              // Email Field
-              const Text(
-                'EMAIL',
-                style: TextStyle(
-                  color: Color(0xFFC9C2B2),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
+              Text(
+                'Email',
+                style: OrbitTypography.labelMedium.copyWith(
+                  color: palette.textSecondary,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               TextField(
                 controller: _existingEmailCtrl,
                 keyboardType: TextInputType.emailAddress,
-                style: const TextStyle(color: Colors.white, fontSize: 15),
-                decoration: InputDecoration(
-                  hintText: 'partner@orbit.com',
-                  hintStyle: const TextStyle(color: Color(0xFF8C877B), fontSize: 14),
-                  prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFFFF7100), size: 20),
-                  filled: true,
-                  fillColor: const Color(0xFF023341),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFF0B2A38)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFF0B2A38)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFFFF7100), width: 1.5),
-                  ),
+                style: OrbitTypography.bodyLarge.copyWith(
+                  color: palette.textPrimary,
+                ),
+                decoration: _inputDecoration(
+                  hint: 'partner@orbit.com',
+                  icon: Icons.email_outlined,
+                  palette: palette,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
-              // Password Field
-              const Text(
-                'PASSWORD',
-                style: TextStyle(
-                  color: Color(0xFFC9C2B2),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
+              Text(
+                'Password',
+                style: OrbitTypography.labelMedium.copyWith(
+                  color: palette.textSecondary,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               TextField(
                 controller: _existingPasswordCtrl,
                 obscureText: _obscurePassword,
-                style: const TextStyle(color: Colors.white, fontSize: 15),
-                decoration: InputDecoration(
-                  hintText: 'Enter password',
-                  hintStyle: const TextStyle(color: Color(0xFF8C877B), fontSize: 14),
-                  prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFFFF7100), size: 20),
+                style: OrbitTypography.bodyLarge.copyWith(
+                  color: palette.textPrimary,
+                ),
+                decoration: _inputDecoration(
+                  hint: 'Enter password',
+                  icon: Icons.lock_outline,
+                  palette: palette,
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                      color: const Color(0xFF8C877B),
+                      _obscurePassword
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      color: palette.textMuted,
                       size: 20,
                     ),
-                    onPressed: () => setModalState(() => _obscurePassword = !_obscurePassword),
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFF023341),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFF0B2A38)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFF0B2A38)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFFFF7100), width: 1.5),
+                    onPressed: () => setModalState(
+                      () => _obscurePassword = !_obscurePassword,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 22),
 
-              // Sign In Button
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
-                    ),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFFF7100).withValues(alpha: 0.35),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                    onPressed: _isLoading
-                        ? null
-                        : () async {
-                            final email = _existingEmailCtrl.text.trim();
-                            final pass = _existingPasswordCtrl.text.trim();
+              OrbitPrimaryButton(
+                label: 'Sign In',
+                icon: Icons.arrow_forward_rounded,
+                isLoading: _isLoading,
+                onPressed: _isLoading
+                    ? null
+                    : () async {
+                        final email = _existingEmailCtrl.text.trim();
+                        final pass = _existingPasswordCtrl.text.trim();
 
-                            if (email.isEmpty || pass.isEmpty) {
-                              setModalState(() => _loginError = 'Please enter email and password.');
-                              return;
-                            }
+                        if (email.isEmpty || pass.isEmpty) {
+                          setModalState(
+                            () => _loginError =
+                                'Please enter email and password.',
+                          );
+                          return;
+                        }
 
-                            // Check master login
-                            if (_isMasterLogin(email, pass)) {
-                              setModalState(() {
-                                _isLoading = true;
-                                _loginError = null;
-                              });
-                              HapticFeedback.mediumImpact();
-                              Navigator.of(ctx).pop();
-                              await _executeLogin(
-                                _masterEmail,
-                                'Orbit Admin',
-                                skipOnboarding: true,
-                              );
-                              if (mounted) setState(() => _isLoading = false);
-                              return;
-                            }
+                        if (_isMasterLogin(email, pass)) {
+                          setModalState(() {
+                            _isLoading = true;
+                            _loginError = null;
+                          });
+                          HapticFeedback.mediumImpact();
+                          Navigator.of(ctx).pop();
+                          await _executeLogin(
+                            _masterEmail,
+                            'Orbit Admin',
+                            skipOnboarding: true,
+                          );
+                          if (mounted) setState(() => _isLoading = false);
+                          return;
+                        }
 
-                            // For any other email/password: attempt generic partner login
-                            setModalState(() {
-                              _isLoading = true;
-                              _loginError = null;
-                            });
-                            HapticFeedback.mediumImpact();
-                            Navigator.of(ctx).pop();
-                            await _executeLogin(
-                              email,
-                              email.split('@')[0],
-                              skipOnboarding: true,
-                            );
-                            if (mounted) setState(() => _isLoading = false);
-                          },
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2.5,
-                            ),
-                          )
-                        : const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                'Sign In',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              SizedBox(width: 8),
-                              Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 20),
-                            ],
-                          ),
-                  ),
-                ),
+                        setModalState(() {
+                          _isLoading = true;
+                          _loginError = null;
+                        });
+                        HapticFeedback.mediumImpact();
+                        Navigator.of(ctx).pop();
+                        await _executeLogin(
+                          email,
+                          email.split('@')[0],
+                          skipOnboarding: true,
+                        );
+                        if (mounted) setState(() => _isLoading = false);
+                      },
               ),
             ],
           ),
@@ -381,7 +313,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
     );
   }
 
-  // ── Google Sign-In ─────────────────────────────────────────────────────────
   Future<void> _handleGoogleSignIn() async {
     setState(() {
       _isLoading = true;
@@ -390,7 +321,8 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
 
     try {
       final GoogleSignIn googleSignIn = GoogleSignIn(
-        serverClientId: '753333113627-4lbfu2006cghbdrc21rla0b78cj37a4d.apps.googleusercontent.com',
+        serverClientId:
+            '753333113627-4lbfu2006cghbdrc21rla0b78cj37a4d.apps.googleusercontent.com',
         scopes: ['email', 'profile'],
       );
 
@@ -412,10 +344,13 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Google Sign-In requires a configured device. Use email/password login instead.'),
-            backgroundColor: const Color(0xFF023341),
+            content: const Text(
+              'Google Sign-In requires a configured device. Use email/password login instead.',
+            ),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -424,10 +359,10 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
     }
   }
 
-  // ── New Partner Apply Modal ────────────────────────────────────────────────
   void _showApplyModal() {
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
+    final palette = OrbitPartnerPalette.of(context);
 
     showModalBottomSheet(
       context: context,
@@ -440,84 +375,75 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
           top: 8,
           bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
         ),
-        decoration: const BoxDecoration(
-          color: Color(0xFF04061B),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black54,
-              blurRadius: 30,
-              offset: Offset(0, -8),
-            ),
-          ],
+        decoration: BoxDecoration(
+          color: palette.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          boxShadow: palette.sheetShadow,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Drag handle
             Center(
               child: Container(
-                width: 44,
+                width: 40,
                 height: 4,
-                margin: const EdgeInsets.only(top: 12, bottom: 20),
+                margin: const EdgeInsets.only(top: 10, bottom: 18),
                 decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: palette.borderStrong,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
-
-            // Header
             Row(
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 42,
+                  height: 42,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF22C55E), Color(0xFFFF7100)],
-                    ),
+                    color: palette.primaryTint,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.person_add_outlined, color: Colors.white, size: 20),
+                  child: Icon(
+                    Icons.person_add_outlined,
+                    color: palette.primary,
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Apply as Creator Partner',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
+                        style: OrbitTypography.headlineSmall.copyWith(
+                          color: palette.textPrimary,
                         ),
                       ),
                       Text(
-                        'Join our creator network',
-                        style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 13),
+                        'Join the verified creator network',
+                        style: OrbitTypography.caption.copyWith(
+                          color: palette.textSecondary,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
-            // Google Sign-In
             SizedBox(
               width: double.infinity,
-              height: 52,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF023341),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
+              height: 50,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: palette.surfaceElevated,
+                  foregroundColor: palette.textPrimary,
+                  side: BorderSide(color: palette.borderSubtle),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    side: const BorderSide(color: Color(0xFF0B2A38)),
                   ),
                 ),
                 onPressed: () async {
@@ -531,27 +457,24 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                       width: 24,
                       height: 24,
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(4),
+                        color: palette.surface,
+                        borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Center(
-                        child: Text(
-                          'G',
-                          style: TextStyle(
-                            color: Color(0xFF4285F4),
-                            fontWeight: FontWeight.w900,
-                            fontSize: 16,
-                          ),
+                      alignment: Alignment.center,
+                      child: const Text(
+                        'G',
+                        style: TextStyle(
+                          color: Color(0xFF4285F4),
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    const Text(
+                    const SizedBox(width: 10),
+                    Text(
                       'Sign up with Google',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
+                      style: OrbitTypography.labelLarge.copyWith(
+                        color: palette.textPrimary,
                       ),
                     ),
                   ],
@@ -560,120 +483,326 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
             ),
             const SizedBox(height: 16),
 
-            // Divider
             Row(
               children: [
-                Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.1))),
+                Expanded(child: Divider(color: palette.divider)),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
                     'OR ENTER DETAILS',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.3),
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.8,
+                    style: OrbitTypography.caption.copyWith(
+                      color: palette.textMuted,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
                     ),
                   ),
                 ),
-                Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.1))),
+                Expanded(child: Divider(color: palette.divider)),
               ],
             ),
             const SizedBox(height: 16),
 
-            // Name field
             TextField(
               controller: nameCtrl,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-              decoration: InputDecoration(
-                labelText: 'Full Name',
-                labelStyle: const TextStyle(color: Color(0xFF8C877B)),
-                hintText: 'e.g. Utkarsh Sharma',
-                hintStyle: const TextStyle(color: Color(0xFF57544D)),
-                prefixIcon: const Icon(Icons.person_outline, color: Color(0xFFFF7100), size: 20),
-                filled: true,
-                fillColor: const Color(0xFF023341),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF0B2A38)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF0B2A38)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFFF7100), width: 1.5),
-                ),
+              style: OrbitTypography.bodyLarge.copyWith(
+                color: palette.textPrimary,
+              ),
+              decoration: _inputDecoration(
+                hint: 'Full Name (e.g. Utkarsh Sharma)',
+                icon: Icons.person_outline,
+                palette: palette,
               ),
             ),
             const SizedBox(height: 12),
-
-            // Email field
             TextField(
               controller: emailCtrl,
               keyboardType: TextInputType.emailAddress,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-              decoration: InputDecoration(
-                labelText: 'Email Address',
-                labelStyle: const TextStyle(color: Color(0xFF8C877B)),
-                hintText: 'e.g. yourname@gmail.com',
-                hintStyle: const TextStyle(color: Color(0xFF57544D)),
-                prefixIcon: const Icon(Icons.email_outlined, color: Color(0xFFFF7100), size: 20),
-                filled: true,
-                fillColor: const Color(0xFF023341),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF0B2A38)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF0B2A38)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFFF7100), width: 1.5),
-                ),
+              style: OrbitTypography.bodyLarge.copyWith(
+                color: palette.textPrimary,
+              ),
+              decoration: _inputDecoration(
+                hint: 'Email Address (yourname@gmail.com)',
+                icon: Icons.email_outlined,
+                palette: palette,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
-            // Continue Application
-            SizedBox(
-              width: double.infinity,
-              height: 50,
+            OrbitAcceptButton(
+              label: 'Submit Application',
+              icon: Icons.arrow_forward_rounded,
+              onPressed: () {
+                final n = nameCtrl.text.trim().isNotEmpty
+                    ? nameCtrl.text.trim()
+                    : 'Creator';
+                final e = emailCtrl.text.trim().isNotEmpty
+                    ? emailCtrl.text.trim()
+                    : 'creator@orbit.app';
+                Navigator.of(ctx).pop();
+                _executeLogin(e, n, skipOnboarding: false);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration({
+    required String hint,
+    required IconData icon,
+    required OrbitPartnerPalette palette,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: OrbitTypography.bodyMedium.copyWith(
+        color: palette.textMuted,
+      ),
+      prefixIcon: Icon(icon, color: palette.primary, size: 19),
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: palette.surfaceElevated,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 14,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: palette.borderSubtle),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: palette.borderSubtle),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: palette.primary, width: 1.5),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OrbitPartnerPalette.of(context);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: OrbitTheme.systemUiFor(context),
+      child: Scaffold(
+        backgroundColor: palette.background,
+        body: Column(
+          children: [
+            // ── Top Area: Stylized Map & Creator Scene ──────────────────────
+            Expanded(
+              flex: 11,
               child: Container(
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF22C55E), Color(0xFF16A34A)],
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF22C55E).withValues(alpha: 0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
+                width: double.infinity,
+                color: palette.background,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: AnimatedBuilder(
+                        animation: _pulseAnimation,
+                        builder: (_, __) => CustomPaint(
+                          painter: _CreatorScenePainter(
+                            isDark: palette.isDark,
+                            pulse: _pulseAnimation.value,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    // Top Brand Bar
+                    SafeArea(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Text(
+                                  'Orbit',
+                                  style: OrbitTypography.displaySmall.copyWith(
+                                    color: palette.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.6,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: palette.brandOrange,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.primaryTint,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.videocam_rounded,
+                                    color: palette.accentText,
+                                    size: 14,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    'Partner',
+                                    style: OrbitTypography.caption.copyWith(
+                                      color: palette.accentText,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // Feature Pills
+                    Positioned(
+                      bottom: 16,
+                      left: 16,
+                      child: _buildFeatureChip(
+                        icon: Icons.bolt_rounded,
+                        iconColor: palette.primary,
+                        label: 'Instant Shoots',
+                        palette: palette,
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 16,
+                      right: 16,
+                      child: _buildFeatureChip(
+                        icon: Icons.payments_outlined,
+                        iconColor: palette.success,
+                        label: 'Same-Day Payouts',
+                        palette: palette,
+                      ),
                     ),
                   ],
                 ),
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.transparent,
-                    shadowColor: Colors.transparent,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  onPressed: () {
-                    final n = nameCtrl.text.trim().isNotEmpty ? nameCtrl.text.trim() : 'Creator';
-                    final e = emailCtrl.text.trim().isNotEmpty ? emailCtrl.text.trim() : 'creator@orbit.app';
-                    Navigator.of(ctx).pop();
-                    _executeLogin(e, n, skipOnboarding: false);
-                  },
-                  child: const Text(
-                    'Submit Application →',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
-                  ),
+              ),
+            ),
+
+            // ── Bottom White Porcelain Action Sheet ─────────────────────────
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(24, 22, 24, 16),
+              decoration: BoxDecoration(
+                color: palette.surface,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(28)),
+                border: Border(
+                  top: BorderSide(color: palette.borderSubtle),
+                ),
+                boxShadow: palette.sheetShadow,
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Welcome to the',
+                      style: OrbitTypography.titleMedium.copyWith(
+                        color: palette.textSecondary,
+                        fontWeight: FontWeight.w400,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Creator Partner Hub',
+                      style: OrbitTypography.headlineLarge.copyWith(
+                        color: palette.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Film on-demand reels for local brands.\nEarn verified same-day UPI payouts.',
+                      style: OrbitTypography.bodyMedium.copyWith(
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+
+                    OrbitPrimaryButton(
+                      label: 'Sign In as Partner',
+                      icon: Icons.login_rounded,
+                      isLoading: _isLoading,
+                      onPressed: _isLoading ? null : _showLoginModal,
+                    ),
+                    const SizedBox(height: 10),
+                    OrbitSecondaryButton(
+                      label: 'New Partner? Apply Now',
+                      icon: Icons.person_add_outlined,
+                      onPressed: _showApplyModal,
+                    ),
+                    const SizedBox(height: 8),
+
+                    Center(
+                      child: TextButton(
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (dlgCtx) => AlertDialog(
+                              backgroundColor: palette.surface,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              title: Text(
+                                'Book Shoots as Client',
+                                style: OrbitTypography.titleLarge.copyWith(
+                                  color: palette.textPrimary,
+                                ),
+                              ),
+                              content: Text(
+                                'To book creators and request on-demand video reels for your brand, please open the Orbit Client App.',
+                                style: OrbitTypography.bodyMedium.copyWith(
+                                  color: palette.textSecondary,
+                                ),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dlgCtx),
+                                  child: Text(
+                                    'Got it',
+                                    style: OrbitTypography.labelLarge.copyWith(
+                                      color: palette.accentText,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                        child: Text(
+                          'Book shoots as Client instead →',
+                          style: OrbitTypography.labelMedium.copyWith(
+                            color: palette.accentText,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -683,345 +812,30 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF000000),
-      body: Column(
+  Widget _buildFeatureChip({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+    required OrbitPartnerPalette palette,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: palette.borderSubtle),
+        boxShadow: palette.cardShadow,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // ── Top Area: Stylized Creator Scene (Flexible) ──────────────
-          Expanded(
-            flex: 11,
-            child: Container(
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF000000),
-                    Color(0xFF04061B),
-                    Color(0xFF023341),
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-              ),
-              child: Stack(
-                children: [
-                  // Background custom paint
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _CreatorScenePainter(),
-                    ),
-                  ),
-
-                  // Animated glow orb
-                  Center(
-                    child: AnimatedBuilder(
-                      animation: _pulseAnimation,
-                      builder: (context, child) => Container(
-                        width: 110,
-                        height: 110,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFFF7100).withValues(alpha: 0.12 * _pulseAnimation.value),
-                              blurRadius: 70,
-                              spreadRadius: 25,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Top App Bar
-                  SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              const Text(
-                                'Orbit',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.8,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: const Color(0xFFFF7100),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFFFF7100).withValues(alpha: 0.6),
-                                      blurRadius: 8,
-                                      spreadRadius: 1,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFF7100).withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFFFF7100).withValues(alpha: 0.3)),
-                            ),
-                            child: const Row(
-                              children: [
-                                Icon(Icons.videocam_rounded, color: Color(0xFFFF7100), size: 13),
-                                SizedBox(width: 4),
-                                Text(
-                                  'PARTNER',
-                                  style: TextStyle(
-                                    color: Color(0xFFFF9238),
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.8,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Feature pills
-                  Positioned(
-                    bottom: 12,
-                    left: 16,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF000000).withValues(alpha: 0.85),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFFF7100).withValues(alpha: 0.25)),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.bolt_rounded, color: Color(0xFFFF7100), size: 13),
-                          SizedBox(width: 4),
-                          Text('Instant Shoots', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 12,
-                    right: 16,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF000000).withValues(alpha: 0.85),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF22C55E).withValues(alpha: 0.25)),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.payments_outlined, color: Color(0xFF22C55E), size: 13),
-                          SizedBox(width: 4),
-                          Text('Daily Payouts', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // ── Bottom Sheet: Responsive Container ───────────────────────
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF04061B),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              border: Border(
-                top: BorderSide(color: const Color(0xFFFF7100).withValues(alpha: 0.15), width: 1),
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black54,
-                  blurRadius: 30,
-                  offset: Offset(0, -10),
-                ),
-              ],
-            ),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Welcome text
-                  const Text(
-                    'Welcome to the',
-                    style: TextStyle(
-                      color: Color(0xFFC9C2B2),
-                      fontSize: 18,
-                      fontWeight: FontWeight.w400,
-                      height: 1.1,
-                    ),
-                  ),
-                  ShaderMask(
-                    blendMode: BlendMode.srcIn,
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [Color(0xFFFF7100), Color(0xFFFF9238), Color(0xFFFF7100)],
-                    ).createShader(bounds),
-                    child: const Text(
-                      'Creator Partner Hub',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w900,
-                        height: 1.15,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Film on-demand reels for top brands.\nEarn same-day payouts.',
-                    style: TextStyle(color: Color(0xFF8C877B), fontSize: 12, height: 1.35),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // CTAs
-                  // Sign In CTA (Primary)
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFFF7100).withValues(alpha: 0.35),
-                            blurRadius: 20,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          shadowColor: Colors.transparent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        onPressed: _isLoading ? null : _showLoginModal,
-                        child: _isLoading
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
-                              )
-                            : const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.login_rounded, color: Colors.white, size: 18),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Sign In as Partner',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-
-                  // New Partner / Apply (Secondary)
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Color(0xFF0B2A38), width: 1.5),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        backgroundColor: const Color(0xFF023341),
-                      ),
-                      onPressed: _showApplyModal,
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.person_add_outlined, color: Color(0xFFC9C2B2), size: 18),
-                          SizedBox(width: 8),
-                          Text(
-                            'New Partner? Apply Now',
-                            style: TextStyle(
-                              color: Color(0xFFFCF5E3),
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Client switcher
-                  Center(
-                    child: GestureDetector(
-                      onTap: () {
-                        showDialog(
-                          context: context,
-                          builder: (dlgCtx) => AlertDialog(
-                            backgroundColor: const Color(0xFF023341),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                            title: const Text('Book Shoots as Client', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                            content: const Text(
-                              'To book creators and request on-demand video reels for your brand, please open the Orbit Client App.',
-                              style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 14),
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(dlgCtx),
-                                child: const Text('Got it', style: TextStyle(color: Color(0xFFFF7100), fontWeight: FontWeight.bold)),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                      child: const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 4),
-                        child: Text(
-                          'or Book shoots as Client →',
-                          style: TextStyle(
-                            color: Color(0xFFFF7100),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+          Icon(icon, color: iconColor, size: 15),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: OrbitTypography.caption.copyWith(
+              color: palette.textPrimary,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -1030,128 +844,83 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
   }
 }
 
-/// Custom Vector Scene Painter for Filmmaker / Creator On-Location Visual
 class _CreatorScenePainter extends CustomPainter {
+  final bool isDark;
+  final double pulse;
+
+  const _CreatorScenePainter({required this.isDark, required this.pulse});
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
 
-    // Background glow
-    final glowPaint = Paint()
-      ..shader = RadialGradient(
-        center: const Alignment(0.4, -0.2),
-        radius: 0.9,
-        colors: [
-          const Color(0xFFFF7100).withValues(alpha: 0.12),
-          const Color(0xFFFF7100).withValues(alpha: 0.06),
-          Colors.transparent,
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, w, h));
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), glowPaint);
+    final gridPaint = Paint()
+      ..color = isDark
+          ? const Color(0xFF19204A)
+          : const Color(0xFFE8DFC6).withValues(alpha: 0.75)
+      ..strokeWidth = 1.2;
 
-    // Architectural backdrop buildings
-    final buildingPaint = Paint()..color = const Color(0xFF023341).withValues(alpha: 0.5);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.1, h * 0.22, w * 0.35, h * 0.5), const Radius.circular(8)),
-      buildingPaint,
+    for (double y = h * 0.2; y < h; y += 54) {
+      canvas.drawLine(Offset(0, y), Offset(w, y), gridPaint);
+    }
+    for (double x = 36; x < w; x += 64) {
+      canvas.drawLine(Offset(x, h * 0.14), Offset(x, h), gridPaint);
+    }
+
+    // Subtle Orbit Orange route arc
+    final routePath = Path()
+      ..moveTo(w * 0.22, h * 0.72)
+      ..cubicTo(w * 0.35, h * 0.48, w * 0.58, h * 0.56, w * 0.74, h * 0.34);
+
+    canvas.drawPath(
+      routePath,
+      Paint()
+        ..color = const Color(0xFFFF7100).withValues(alpha: 0.24)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10
+        ..strokeCap = StrokeCap.round,
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.52, h * 0.15, w * 0.4, h * 0.6), const Radius.circular(8)),
-      buildingPaint,
-    );
-
-    // Studio / Street Light Pole
-    final polePaint = Paint()
-      ..color = const Color(0xFF0B2A38)
-      ..strokeWidth = 5
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(w * 0.82, h * 0.12), Offset(w * 0.82, h * 0.65), polePaint);
-
-    // Studio Softbox Light Bar
-    final softboxPaint = Paint()..color = const Color(0xFFFF9238).withValues(alpha: 0.8);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.68, h * 0.10, w * 0.26, 16), const Radius.circular(6)),
-      softboxPaint,
+    canvas.drawPath(
+      routePath,
+      Paint()
+        ..color = const Color(0xFFFF7100)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.5
+        ..strokeCap = StrokeCap.round,
     );
 
-    // Light Beam
-    final beamPath = Path()
-      ..moveTo(w * 0.70, h * 0.12)
-      ..lineTo(w * 0.92, h * 0.12)
-      ..lineTo(w * 0.65, h * 0.75)
-      ..lineTo(w * 0.20, h * 0.75)
-      ..close();
-    final beamPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          const Color(0xFFFF7100).withValues(alpha: 0.15),
-          Colors.transparent,
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, w, h));
-    canvas.drawPath(beamPath, beamPaint);
-
-    // Mobile Creator Vehicle
-    final carBodyPaint = Paint()..color = const Color(0xFFFF7100).withValues(alpha: 0.7);
-    final carPath = Path()
-      ..moveTo(-20, h * 0.72)
-      ..lineTo(w * 0.38, h * 0.68)
-      ..cubicTo(w * 0.44, h * 0.65, w * 0.46, h * 0.55, w * 0.40, h * 0.48)
-      ..lineTo(w * 0.20, h * 0.44)
-      ..cubicTo(w * 0.10, h * 0.35, 0, h * 0.40, -20, h * 0.42)
-      ..close();
-    canvas.drawPath(carPath, carBodyPaint);
-
-    // Windshield
-    final windshieldPaint = Paint()..color = const Color(0xFFFF7100).withValues(alpha: 0.5);
-    final windPath = Path()
-      ..moveTo(0, h * 0.44)
-      ..lineTo(w * 0.18, h * 0.46)
-      ..lineTo(w * 0.28, h * 0.56)
-      ..lineTo(-20, h * 0.58)
-      ..close();
-    canvas.drawPath(windPath, windshieldPaint);
-
-    // Creator Silhouette
-    final personPaint = Paint()..color = const Color(0xFF000000);
-    final skirtPaint = Paint()..color = const Color(0xFFFF7100).withValues(alpha: 0.8);
-
-    // Head
-    canvas.drawCircle(Offset(w * 0.86, h * 0.32), 16, personPaint);
-    // Torso
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.81, h * 0.35, 30, 48), const Radius.circular(8)),
-      personPaint,
+    // Pulsing origin orange pin
+    canvas.drawCircle(
+      Offset(w * 0.22, h * 0.72),
+      18 * pulse,
+      Paint()..color = const Color(0xFFFF7100).withValues(alpha: 0.18),
     );
-    // Skirt
-    final skirtPath = Path()
-      ..moveTo(w * 0.81, h * 0.43)
-      ..lineTo(w * 0.94, h * 0.43)
-      ..lineTo(w * 0.98, h * 0.62)
-      ..lineTo(w * 0.78, h * 0.62)
-      ..close();
-    canvas.drawPath(skirtPath, skirtPaint);
-
-    // Boots
-    final bootPaint = Paint()..color = const Color(0xFF000000);
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.80, h * 0.62, 12, 28), const Radius.circular(4)), bootPaint);
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.88, h * 0.62, 12, 28), const Radius.circular(4)), bootPaint);
-
-    // Cinema Gimbal Rig
-    final gimbalPaint = Paint()
-      ..color = const Color(0xFFFF7100)
-      ..strokeWidth = 3.5
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(w * 0.76, h * 0.40), Offset(w * 0.72, h * 0.35), gimbalPaint);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.66, h * 0.32, 20, 14), const Radius.circular(3)),
-      Paint()..color = const Color(0xFF023341),
+    canvas.drawCircle(
+      Offset(w * 0.22, h * 0.72),
+      9,
+      Paint()..color = isDark ? const Color(0xFF04061B) : Colors.white,
     );
-    canvas.drawCircle(Offset(w * 0.67, h * 0.39), 4, Paint()..color = const Color(0xFFFF7100));
+    canvas.drawCircle(
+      Offset(w * 0.22, h * 0.72),
+      5.5,
+      Paint()..color = const Color(0xFFFF7100),
+    );
+
+    // Destination Shoot Pin (Midnight Ink square badge)
+    final destRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(w * 0.74, h * 0.34), width: 26, height: 26),
+      const Radius.circular(8),
+    );
+    canvas.drawRRect(destRect, Paint()..color = const Color(0xFF04061B));
+    canvas.drawCircle(
+      Offset(w * 0.74, h * 0.34),
+      4.5,
+      Paint()..color = const Color(0xFFFCF5E3),
+    );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _CreatorScenePainter oldDelegate) =>
+      oldDelegate.pulse != pulse || oldDelegate.isDark != isDark;
 }

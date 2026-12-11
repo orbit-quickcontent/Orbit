@@ -567,6 +567,15 @@ class OrbitTheme {
     return OrbitPalette.of(context).isDark ? darkSystemUi : lightSystemUi;
   }
 
+  static SystemUiOverlayStyle systemUiForMode(
+    ThemeMode mode,
+    Brightness platformBrightness,
+  ) {
+    final isDark = mode == ThemeMode.dark ||
+        (mode == ThemeMode.system && platformBrightness == Brightness.dark);
+    return isDark ? darkSystemUi : lightSystemUi;
+  }
+
   static ThemeData get lightTheme => _buildTheme(OrbitPalette.light, lightSystemUi);
   static ThemeData get darkTheme => _buildTheme(OrbitPalette.dark, darkSystemUi);
 
@@ -714,6 +723,27 @@ class OrbitTheme {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(OrbitRadius.r20)),
         ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: palette.surface,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+        contentTextStyle: OrbitTypography.body.copyWith(color: palette.textSecondary),
+        shape: const RoundedRectangleBorder(borderRadius: OrbitRadius.card),
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: palette.surface,
+        surfaceTintColor: Colors.transparent,
+        headerBackgroundColor: palette.surfaceMuted,
+        headerForegroundColor: palette.textPrimary,
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: palette.surface,
+        dialBackgroundColor: palette.surfaceMuted,
+        hourMinuteColor: palette.surfaceMuted,
+        hourMinuteTextColor: palette.textPrimary,
+        dayPeriodColor: palette.surfaceMuted,
+        dayPeriodTextColor: palette.textPrimary,
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: palette.navBar,

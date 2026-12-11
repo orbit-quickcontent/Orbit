@@ -1,12 +1,23 @@
 import 'dart:async';
+import 'dart:ui' as ui;
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
-import '../../../core/theme.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/api_client.dart';
+import '../../../core/theme/orbit_theme.dart';
 
 class LiveTrackingScreen extends StatefulWidget {
   final String bookingId;
-  const LiveTrackingScreen({super.key, required this.bookingId});
+  @visibleForTesting
+  final Widget? previewMapBackdrop;
+
+  const LiveTrackingScreen({
+    super.key,
+    required this.bookingId,
+    this.previewMapBackdrop,
+  });
 
   @override
   State<LiveTrackingScreen> createState() => _LiveTrackingScreenState();
@@ -19,8 +30,11 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   LatLng? _clientLocation;
   double? _etaMinutes;
   Symbol? _partnerMarker;
+  Symbol? _clientMarker;
   Line? _routeLine;
-  String _partnerName = 'Your Partner';
+  bool _styleLoaded = false;
+  bool _imagesRegistered = false;
+  String _partnerName = 'Your Creator';
 
   @override
   void initState() {
@@ -39,16 +53,26 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
     try {
       final res = await apiClient.get('/bookings/${widget.bookingId}');
       final booking = res.data;
+      if (!mounted) return;
+      final rawName = booking['partner']?['user']?['name']?.toString() ??
+          booking['partner']?['displayName']?.toString();
       setState(() {
-        _clientLocation = LatLng(booking['latitude'] ?? 28.6, booking['longitude'] ?? 77.2);
-        _partnerName = booking['partner']?['user']?['name'] ?? booking['partner']?['displayName'] ?? 'Your Partner';
+        _clientLocation = LatLng(
+          (booking['latitude'] as num?)?.toDouble() ?? 28.6,
+          (booking['longitude'] as num?)?.toDouble() ?? 77.2,
+        );
+        _partnerName =
+            OrbitFormat.capitalizeName(rawName, fallback: 'Your Creator');
       });
+      if (_clientLocation != null) {
+        await _updateClientMarker(_clientLocation!);
+      }
 
-      // Update partner location from booking data if available
       final partnerLat = booking['partner']?['latitude'];
       final partnerLng = booking['partner']?['longitude'];
       if (partnerLat != null && partnerLng != null) {
-        final loc = LatLng((partnerLat as num).toDouble(), (partnerLng as num).toDouble());
+        final loc = LatLng(
+            (partnerLat as num).toDouble(), (partnerLng as num).toDouble());
         setState(() => _partnerLocation = loc);
         await _updatePartnerMarker(loc);
         if (_clientLocation != null) {
@@ -69,10 +93,15 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
         final partnerLng = booking['partner']?['longitude'];
 
         if (partnerLat != null && partnerLng != null) {
-          final newLocation = LatLng((partnerLat as num).toDouble(), (partnerLng as num).toDouble());
+          final newLocation = LatLng(
+              (partnerLat as num).toDouble(), (partnerLng as num).toDouble());
+          final rawName = booking['partner']?['displayName']?.toString();
           setState(() {
             _partnerLocation = newLocation;
-            _partnerName = booking['partner']?['displayName'] ?? _partnerName;
+            if (rawName != null && rawName.trim().isNotEmpty) {
+              _partnerName =
+                  OrbitFormat.capitalizeName(rawName, fallback: _partnerName);
+            }
           });
           await _updatePartnerMarker(newLocation);
           if (_clientLocation != null) {
@@ -84,39 +113,112 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   }
 
   Future<void> _updatePartnerMarker(LatLng position) async {
-    if (_mapController == null) return;
-    if (_partnerMarker != null) await _mapController!.removeSymbol(_partnerMarker!);
+    if (_mapController == null || !_styleLoaded) return;
+    if (_partnerMarker != null) {
+      await _mapController!.removeSymbol(_partnerMarker!);
+    }
     _partnerMarker = await _mapController!.addSymbol(SymbolOptions(
       geometry: position,
-      iconImage: 'marker',
-      iconSize: 1.2,
+      iconImage: 'orbit_creator_pin',
+      iconSize: 0.78,
       textField: _partnerName,
-      textColor: '#47D6FF',
+      textColor: '#FCF5E3',
+      textHaloColor: '#04061B',
+      textHaloWidth: 1.8,
       textSize: 11,
       textOffset: const Offset(0, 1.5),
     ));
     _mapController!.animateCamera(CameraUpdate.newLatLng(position));
   }
 
+  Future<void> _updateClientMarker(LatLng position) async {
+    if (_mapController == null || !_styleLoaded) return;
+    if (_clientMarker != null) {
+      await _mapController!.removeSymbol(_clientMarker!);
+    }
+    _clientMarker = await _mapController!.addSymbol(SymbolOptions(
+      geometry: position,
+      iconImage: 'orbit_client_pin',
+      iconSize: 0.75,
+    ));
+  }
+
+  Future<void> _registerTrackingIcons(MapLibreMapController controller) async {
+    if (_imagesRegistered) return;
+    try {
+      Future<Uint8List> drawDisc(Color fill, Color ring) async {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder);
+        canvas.drawCircle(const Offset(28, 28), 20, Paint()..color = fill);
+        canvas.drawCircle(
+          const Offset(28, 28),
+          18,
+          Paint()
+            ..color = ring
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 5,
+        );
+        canvas.drawCircle(
+            const Offset(28, 28), 6, Paint()..color = const Color(0xFFFCF5E3));
+        final image = await recorder.endRecording().toImage(56, 56);
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        return data!.buffer.asUint8List();
+      }
+
+      await Future.wait([
+        controller.addImage('orbit_creator_pin',
+            await drawDisc(const Color(0xFF04061B), const Color(0xFFFF7100))),
+        controller.addImage('orbit_client_pin',
+            await drawDisc(const Color(0xFFFF7100), const Color(0xFF04061B))),
+      ]);
+      _imagesRegistered = true;
+    } catch (_) {}
+  }
+
   Future<void> _drawRoute(LatLng origin, LatLng dest) async {
     try {
-      final res = await apiClient.get('/maps/route', params: {
-        'originLat': origin.latitude,
-        'originLng': origin.longitude,
-        'destLat': dest.latitude,
-        'destLng': dest.longitude,
-      });
-      final geometry = res.data['geometry'];
-      if (geometry != null && _mapController != null) {
+      dynamic routeData;
+      try {
+        final res = await apiClient.get('/maps/route', params: {
+          'originLat': origin.latitude,
+          'originLng': origin.longitude,
+          'destLat': dest.latitude,
+          'destLng': dest.longitude,
+        });
+        routeData = res.data;
+      } catch (_) {
+        final osrmRes = await Dio().get(
+          'https://router.project-osrm.org/route/v1/driving/${origin.longitude},${origin.latitude};${dest.longitude},${dest.latitude}?overview=full&geometries=geojson',
+        );
+        final routes = osrmRes.data?['routes'] as List?;
+        if (routes != null && routes.isNotEmpty) {
+          routeData = {
+            'geometry': routes.first['geometry'],
+            'durationSeconds': routes.first['duration'],
+          };
+        }
+      }
+
+      if (routeData == null || !mounted) return;
+      final durationSeconds =
+          (routeData['durationSeconds'] as num?)?.toDouble();
+      if (durationSeconds != null && durationSeconds > 0) {
+        setState(
+            () => _etaMinutes = (durationSeconds / 60.0).clamp(1.0, 120.0));
+      }
+
+      final geometry = routeData['geometry'];
+      if (geometry != null && _mapController != null && _styleLoaded) {
         if (_routeLine != null) await _mapController!.removeLine(_routeLine!);
         final coords = (geometry['coordinates'] as List)
-            .map((c) => LatLng(c[1].toDouble(), c[0].toDouble()))
+            .map((c) =>
+                LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()))
             .toList();
         _routeLine = await _mapController!.addLine(LineOptions(
           geometry: coords,
-          lineColor: '#47D6FF',
-          lineWidth: 3.0,
-          lineOpacity: 0.8,
+          lineColor: '#FF7100',
+          lineWidth: 4.0,
+          lineOpacity: 0.95,
         ));
       }
     } catch (_) {}
@@ -124,83 +226,152 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Stack(
-        children: [
-          // Map
-          MapLibreMap(
-            styleString: 'https://tiles.openfreemap.org/styles/liberty',
-            initialCameraPosition: CameraPosition(
-              target: _clientLocation ?? const LatLng(28.6139, 77.2090),
-              zoom: 14,
-            ),
-            onMapCreated: (controller) async {
-              _mapController = controller;
-              if (_clientLocation != null) {
-                await controller.addSymbol(SymbolOptions(
-                  geometry: _clientLocation!,
-                  iconImage: 'marker',
-                  iconColor: '#FF7100',
-                ));
-              }
-            },
-            myLocationEnabled: true,
-          ),
+    final palette = OrbitPalette.of(context);
 
-          // Back button
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: GestureDetector(
-                onTap: () => Navigator.pop(context),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: OrbitTheme.systemUiFor(context),
+      child: Scaffold(
+        backgroundColor: palette.background,
+        body: Stack(
+          children: [
+            if (widget.previewMapBackdrop != null)
+              SizedBox.expand(child: widget.previewMapBackdrop!)
+            else
+              MapLibreMap(
+                key: ValueKey('track_map_${palette.isDark}'),
+                styleString: palette.isDark
+                    ? 'https://tiles.openfreemap.org/styles/dark'
+                    : 'https://tiles.openfreemap.org/styles/liberty',
+                initialCameraPosition: CameraPosition(
+                  target: _clientLocation ?? const LatLng(28.6139, 77.2090),
+                  zoom: 14,
+                ),
+                onMapCreated: (controller) {
+                  _mapController = controller;
+                },
+                onStyleLoadedCallback: () async {
+                  final controller = _mapController;
+                  if (controller == null || !mounted) return;
+                  _styleLoaded = true;
+                  await _registerTrackingIcons(controller);
+                  if (_clientLocation != null) {
+                    await _updateClientMarker(_clientLocation!);
+                  }
+                  if (_partnerLocation != null) {
+                    await _updatePartnerMarker(_partnerLocation!);
+                    if (_clientLocation != null) {
+                      await _drawRoute(_partnerLocation!, _clientLocation!);
+                    }
+                  }
+                },
+                myLocationEnabled: false,
+              ),
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(OrbitSpacing.sidePadding),
                 child: Container(
-                  width: 40, height: 40,
+                  width: OrbitSpacing.minTouchTarget,
+                  height: OrbitSpacing.minTouchTarget,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: OrbitClientTheme.surfaceContainerLowest.withValues(alpha: 0.9),
-                    border: Border.all(color: OrbitClientTheme.outlineVariant),
+                    color: palette.surface,
+                    border: palette.cardBorder != null
+                        ? Border.all(color: palette.cardBorder!, width: 1)
+                        : null,
+                    boxShadow: palette.cardShadow,
                   ),
-                  child: const Icon(Icons.arrow_back_ios, size: 16, color: OrbitClientTheme.onSurface),
+                  child: Material(
+                    color: Colors.transparent,
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => Navigator.pop(context),
+                      child: Icon(LucideIcons.arrowLeft,
+                          size: 20, color: palette.textPrimary),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-
-          // Bottom ETA card
-          Positioned(
-            left: 0, right: 0, bottom: 0,
-            child: Container(
-              padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(context).padding.bottom + 20),
-              decoration: BoxDecoration(
-                color: OrbitClientTheme.surfaceContainerLowest.withValues(alpha: 0.95),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: Row(children: [
-                Container(
-                  width: 42, height: 42,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, gradient: OrbitClientTheme.primaryGradient),
-                  child: const Icon(Icons.directions_car, color: Colors.white, size: 20),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: EdgeInsets.fromLTRB(
+                  OrbitSpacing.sidePadding,
+                  OrbitSpacing.space20,
+                  OrbitSpacing.sidePadding,
+                  MediaQuery.paddingOf(context).bottom + OrbitSpacing.space20,
                 ),
-                const SizedBox(width: 14),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(_partnerName, style: OrbitClientTheme.textTheme.titleMedium),
-                  Text(
-                    _partnerLocation != null
-                        ? (_etaMinutes != null ? 'ETA: ~${_etaMinutes!.round()} min' : 'Partner is on the way')
-                        : 'Waiting for partner location...',
-                    style: OrbitClientTheme.textTheme.bodySmall?.copyWith(color: OrbitClientTheme.onSurfaceVariant),
-                  ),
-                ])),
-                if (_etaMinutes != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(gradient: OrbitClientTheme.primaryGradient, borderRadius: BorderRadius.circular(999)),
-                    child: Text('~${_etaMinutes!.round()} min', style: OrbitClientTheme.textTheme.labelMedium?.copyWith(color: Colors.white)),
-                  ),
-              ]),
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(OrbitRadius.r20)),
+                  border: palette.isDark
+                      ? Border(
+                          top:
+                              BorderSide(color: palette.borderSubtle, width: 1))
+                      : null,
+                  boxShadow: palette.cardShadow,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: palette.accent,
+                      ),
+                      child: Icon(LucideIcons.navigation,
+                          color: palette.onAccent, size: 20),
+                    ),
+                    const SizedBox(width: OrbitSpacing.space12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _partnerName,
+                            style: OrbitTypography.bodyBold
+                                .copyWith(color: palette.textPrimary),
+                          ),
+                          Text(
+                            _partnerLocation != null
+                                ? (_etaMinutes != null
+                                    ? 'ETA: ~${_etaMinutes!.round()} min'
+                                    : 'Creator is on the way')
+                                : 'Waiting for creator location...',
+                            style: OrbitTypography.caption
+                                .copyWith(color: palette.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_etaMinutes != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: OrbitSpacing.space12,
+                          vertical: OrbitSpacing.space8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.accent,
+                          borderRadius: OrbitRadius.pill,
+                        ),
+                        child: Text(
+                          '~${_etaMinutes!.round()} min',
+                          style: OrbitTypography.captionBold
+                              .copyWith(color: palette.onAccent),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -1,21 +1,32 @@
-/// Global Map and Geospatial Configuration for ORBIT Partner App.
-/// Supports switching between public and self-hosted OpenStreetMap / OSRM / Nominatim infrastructure.
+/// Global MapLibre GL and Geospatial Configuration for ORBIT Partner App.
+/// Supports OpenFreeMap / Carto vector styles alongside OSRM / Nominatim endpoints.
 class MapConfig {
   MapConfig._();
 
-  /// Dark matter / sleek mobility tile provider (Uber-style)
+  /// MapLibre Style Spec v8 dark vector style (matches Orbit Midnight Ink palette)
+  static const String mapLibreDarkStyle =
+      'https://tiles.openfreemap.org/styles/dark';
+
+  /// MapLibre Style Spec v8 light vector style (shared with Client App)
+  static const String mapLibreLightStyle =
+      'https://tiles.openfreemap.org/styles/liberty';
+
+  /// MapLibre fallback globe / demo style
+  static const String mapLibreDemoStyle =
+      'https://demotiles.maplibre.org/globe.json';
+
+  /// Active MapLibre GL style URL
+  static String activeStyleUrl({bool isDark = true}) =>
+      isDark ? mapLibreDarkStyle : mapLibreLightStyle;
+
+  /// Legacy raster fallback URLs (retained for reference)
   static const String darkTileUrl =
       'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png';
-
-  /// Clean light voyager tile provider
   static const String lightTileUrl =
       'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
-
-  /// Standard OpenStreetMap tile provider
   static const String osmTileUrl =
       'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
-  /// Active tile URL template
   static String activeTileUrl({bool isDark = true}) =>
       isDark ? darkTileUrl : lightTileUrl;
 

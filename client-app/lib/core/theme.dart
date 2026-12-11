@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'theme/orbit_theme.dart';
 export 'theme/orbit_theme.dart';
 
-/// Backward-compatible adapter delegating to the unified light design system in `orbit_theme.dart`.
+/// Backward-compatible adapter delegating to the unified dual design system in `orbit_theme.dart`.
 class OrbitClientTheme {
   OrbitClientTheme._();
 
@@ -67,20 +67,21 @@ class OrbitGradientButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
     return SizedBox(
       height: height,
       width: width ?? double.infinity,
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         child: isLoading
-            ? const SizedBox(
+            ? SizedBox(
                 width: 20,
                 height: 20,
-                child: CircularProgressIndicator(color: OrbitColors.onAccent, strokeWidth: 2),
+                child: CircularProgressIndicator(color: palette.onAccent, strokeWidth: 2),
               )
             : Text(
                 label,
-                style: OrbitTypography.bodyBold.copyWith(color: OrbitColors.onAccent),
+                style: OrbitTypography.bodyBold.copyWith(color: palette.onAccent),
               ),
       ),
     );
@@ -101,12 +102,14 @@ class OrbitGlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
     return Container(
       padding: padding ?? const EdgeInsets.all(OrbitSpacing.space20),
       decoration: BoxDecoration(
-        color: OrbitColors.surface,
+        color: palette.surface,
         borderRadius: BorderRadius.circular(borderRadius),
-        boxShadow: OrbitShadows.card,
+        border: palette.cardBorder != null ? Border.all(color: palette.cardBorder!, width: 1) : null,
+        boxShadow: palette.cardShadow,
       ),
       child: child,
     );
@@ -121,9 +124,10 @@ class OrbitGradientText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
     return Text(
       text,
-      style: (style ?? OrbitTypography.headline).copyWith(color: OrbitColors.textPrimary),
+      style: (style ?? OrbitTypography.headline).copyWith(color: palette.textPrimary),
     );
   }
 }

@@ -17,12 +17,12 @@ void main() async {
     return true;
   };
 
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: Color(0xFF000000),
-    systemNavigationBarIconBrightness: Brightness.light,
-  ));
+  final savedMode = await loadSavedPartnerThemeMode();
+  final platformBrightness =
+      PlatformDispatcher.instance.platformBrightness;
+  SystemChrome.setSystemUIOverlayStyle(
+    OrbitTheme.systemUiForMode(savedMode, platformBrightness),
+  );
 
   try {
     await SystemChrome.setPreferredOrientations([
@@ -35,7 +35,19 @@ void main() async {
     await Firebase.initializeApp();
   } catch (_) {}
 
-  runApp(const ProviderScope(child: OrbitPartnerApp()));
+  runApp(
+    ProviderScope(
+      overrides: [
+        partnerThemeModeProvider.overrideWith(
+          (_) => PartnerThemeModeNotifier(
+            initialMode: savedMode,
+            autoLoad: false,
+          ),
+        ),
+      ],
+      child: const OrbitPartnerApp(),
+    ),
+  );
 }
 
 class OrbitPartnerApp extends ConsumerWidget {
@@ -44,28 +56,44 @@ class OrbitPartnerApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(partnerRouterProvider);
+    final themeMode = ref.watch(partnerThemeModeProvider);
+    final platformBrightness = MediaQuery.platformBrightnessOf(context);
+    final resolvedUi =
+        OrbitTheme.systemUiForMode(themeMode, platformBrightness);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      SystemChrome.setSystemUIOverlayStyle(resolvedUi);
+    });
+
     return MaterialApp.router(
       title: 'ORBIT Partner',
       debugShowCheckedModeBanner: false,
-      theme: OrbitPartnerTheme.theme,
+      theme: OrbitTheme.lightTheme,
+      darkTheme: OrbitTheme.darkTheme,
+      themeMode: themeMode,
+      themeAnimationDuration: Duration.zero,
       routerConfig: router,
       builder: (context, child) {
+        final palette = OrbitPartnerPalette.of(context);
         ErrorWidget.builder = (FlutterErrorDetails details) {
-          return const Material(
-            color: Color(0xFF000000),
+          return Material(
+            color: palette.background,
             child: Center(
               child: Padding(
-                padding: EdgeInsets.all(24.0),
+                padding: const EdgeInsets.all(24.0),
                 child: Text(
                   'Something went wrong. Please restart the app.',
-                  style: TextStyle(color: Color(0xFFFCF5E3), fontSize: 14),
+                  style: OrbitTypography.bodyMedium.copyWith(color: palette.textPrimary),
                   textAlign: TextAlign.center,
                 ),
               ),
             ),
           );
         };
-        return child ?? const SizedBox.shrink();
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: resolvedUi,
+          child: child ?? const SizedBox.shrink(),
+        );
       },
     );
   }

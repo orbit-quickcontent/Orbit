@@ -3,22 +3,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/api_client.dart';
-import '../../../core/theme/orbit_theme.dart';
-import '../../../shared/widgets/orbit_map_workspace.dart';
+import 'package:latlong2/latlong.dart' as ll;
 import '../../../analytics/analytics_service.dart';
-import '../../../services/realtime_service.dart';
+import '../../../core/api_client.dart';
+import '../../../core/config/map_config.dart';
+import '../../../core/theme/orbit_theme.dart';
 import '../../../features/auth/providers/partner_auth_provider.dart';
+import '../../../features/map/data/routing_service.dart';
+import '../../../services/location_service.dart';
+import '../../../services/realtime_service.dart';
+import '../../../shared/widgets/orbit_bottom_sheet.dart';
+import '../../../shared/widgets/orbit_button.dart';
+import '../../../shared/widgets/orbit_map_workspace.dart';
 
 class AvailableWorkScreen extends ConsumerStatefulWidget {
   const AvailableWorkScreen({super.key});
 
   @override
-  ConsumerState<AvailableWorkScreen> createState() => _AvailableWorkScreenState();
+  ConsumerState<AvailableWorkScreen> createState() =>
+      _AvailableWorkScreenState();
 }
 
-class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
-    with SingleTickerProviderStateMixin {
+class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   Timer? _liveRefreshTimer;
   Map<String, dynamic>? _activeJob;
@@ -28,7 +34,6 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
   final int _targetToday = 5;
   final int _bonusAmount = 300;
 
-  // Real-time client bookings combined with nearby opportunities
   List<Map<String, dynamic>> _nearbyJobs = [];
   List<Map<String, dynamic>> _clientPins = [];
 
@@ -36,14 +41,14 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     {
       'id': 'job_loft_01',
       'clientName': 'The Loft Cafe',
-      'category': 'FASHION & CAFE',
-      'shootType': '1 Reel (30–60s) • Color Grade',
+      'category': 'Fashion & Cafe',
+      'shootType': '1 Reel (30–60s) · Color Grade',
       'price': 1999,
       'payout': 1400,
       'distanceKm': 1.8,
       'etaMin': 4,
       'address': 'Baner High Street, Pune',
-      'urgency': 'URGENT',
+      'urgency': 'Urgent',
       'surgeBonus': 150,
       'isLiveClient': false,
       'xRatio': 0.20,
@@ -52,14 +57,14 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     {
       'id': 'job_aura_02',
       'clientName': 'Aura Luxury Salon',
-      'category': 'BEAUTY & LIFESTYLE',
+      'category': 'Beauty & Lifestyle',
       'shootType': '3 UGC Commercial Reels',
       'price': 4999,
       'payout': 3500,
       'distanceKm': 3.2,
       'etaMin': 8,
       'address': 'Koregaon Park, Lane 7',
-      'urgency': 'HIGH PAYOUT',
+      'urgency': 'High Payout',
       'surgeBonus': 200,
       'isLiveClient': false,
       'xRatio': 0.80,
@@ -68,14 +73,14 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     {
       'id': 'job_brew_03',
       'clientName': 'Urban Brewery & Kitchen',
-      'category': 'NIGHTLIFE & EVENTS',
+      'category': 'Nightlife & Events',
       'shootType': 'Live DJ & Event Video',
       'price': 2999,
       'payout': 2100,
       'distanceKm': 2.1,
       'etaMin': 6,
       'address': 'Balewadi High St, Pune',
-      'urgency': 'POPULAR',
+      'urgency': 'Popular',
       'surgeBonus': 100,
       'isLiveClient': false,
       'xRatio': 0.80,
@@ -84,14 +89,14 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     {
       'id': 'job_cross_04',
       'clientName': 'CrossFit Studio',
-      'category': 'FITNESS & SPORTS',
+      'category': 'Fitness & Sports',
       'shootType': 'HIIT Workout Promo Reel',
       'price': 999,
       'payout': 750,
       'distanceKm': 4.5,
       'etaMin': 12,
       'address': 'Aundh Main Road, Pune',
-      'urgency': 'QUICK SHOOT',
+      'urgency': 'Quick Shoot',
       'surgeBonus': 50,
       'isLiveClient': false,
       'xRatio': 0.18,
@@ -100,14 +105,14 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     {
       'id': 'job_prism_05',
       'clientName': 'Prism Luxury Real Estate',
-      'category': 'COMMERCIAL & ADS',
+      'category': 'Commercial & Ads',
       'shootType': '5 4K Master Video Ads',
       'price': 8999,
       'payout': 6300,
       'distanceKm': 5.8,
       'etaMin': 15,
       'address': 'Senapati Bapat Road, Pune',
-      'urgency': 'PREMIUM TIER',
+      'urgency': 'Premium Tier',
       'surgeBonus': 500,
       'isLiveClient': false,
       'xRatio': 0.50,
@@ -124,7 +129,6 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     _loadDashboardData();
     _startRealtimePolling();
 
-    // Periodic live sync every 3.5s for real-time client booking detection
     _liveRefreshTimer = Timer.periodic(const Duration(milliseconds: 3500), (_) {
       if (mounted && _isOnline) {
         _loadDashboardData();
@@ -141,24 +145,66 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
   }
 
   void _buildClientPinsFromJobs() {
+    final anchor = partnerLocationService.lastKnownLocation?.position ??
+        const ll.LatLng(MapConfig.defaultLat, MapConfig.defaultLng);
     final List<Map<String, dynamic>> pins = [];
-    final mediaQuery = MediaQuery.of(context);
-    final w = mediaQuery.size.width > 0 ? mediaQuery.size.width : 390.0;
-    final h = mediaQuery.size.height > 0 ? mediaQuery.size.height : 844.0;
 
     for (final job in _nearbyJobs) {
-      final xR = (job['xRatio'] as double?) ?? 0.5;
-      final yR = (job['yRatio'] as double?) ?? 0.5;
+      final explicitLat = (job['latitude'] as num?)?.toDouble() ??
+          (job['lat'] as num?)?.toDouble();
+      final explicitLng = (job['longitude'] as num?)?.toDouble() ??
+          (job['lng'] as num?)?.toDouble();
+      final xR = (job['xRatio'] as num?)?.toDouble() ?? 0.5;
+      final yR = (job['yRatio'] as num?)?.toDouble() ?? 0.5;
+
+      final lat = explicitLat ?? (anchor.latitude + (xR - 0.5) * 0.032);
+      final lng = explicitLng ?? (anchor.longitude + (yR - 0.5) * 0.032);
+
       pins.add({
         'name': job['clientName'] ?? 'Client',
+        'clientName': job['clientName'] ?? 'Client',
         'pkg': '₹${job['price'] ?? 1999}',
-        'x': w * xR,
-        'y': h * yR,
-        'job': job,
+        'price': job['price'],
+        'lat': lat,
+        'lng': lng,
+        'isLiveClient': job['isLiveClient'] == true,
+        'job': {
+          ...job,
+          'latitude': lat,
+          'longitude': lng,
+        },
       });
     }
 
     _clientPins = pins;
+  }
+
+  List<DemandZone> _buildDynamicDemandZones() {
+    final anchor = partnerLocationService.lastKnownLocation?.position ??
+        const ll.LatLng(MapConfig.defaultLat, MapConfig.defaultLng);
+    return [
+      DemandZone(
+        name: 'Core Demand Hub',
+        center: ll.LatLng(anchor.latitude + 0.006, anchor.longitude + 0.004),
+        multiplier: 1.8,
+        radiusMeters: 450,
+        color: const Color(0xFFFF7100),
+      ),
+      DemandZone(
+        name: 'Creator Hotzone',
+        center: ll.LatLng(anchor.latitude - 0.005, anchor.longitude - 0.004),
+        multiplier: 1.4,
+        radiusMeters: 380,
+        color: const Color(0xFFB45309),
+      ),
+      DemandZone(
+        name: 'Evening Surge Zone',
+        center: ll.LatLng(anchor.latitude + 0.008, anchor.longitude - 0.007),
+        multiplier: 1.6,
+        radiusMeters: 400,
+        color: const Color(0xFFF59E0B),
+      ),
+    ];
   }
 
   void _startRealtimePolling() {
@@ -183,8 +229,10 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
 
   void _showIncomingBookingPopup(Map<String, dynamic> offer) {
     HapticFeedback.heavyImpact();
+    final palette = OrbitPartnerPalette.of(context);
     final packageName = offer['packageName'] ?? 'Shoot Package';
-    final clientArea = offer['clientArea'] ?? offer['address'] ?? 'Nearby Client';
+    final clientArea =
+        offer['clientArea'] ?? offer['address'] ?? 'Nearby Client';
     final earning = offer['earning'] ?? offer['partnerSalary'] ?? 1400;
     final etaMinutes = offer['etaMinutes'] ?? 5;
 
@@ -196,115 +244,150 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
       isScrollControlled: true,
       builder: (ctx) => Container(
         margin: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
-          color: const Color(0xFF04061B),
+          color: palette.surface,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0xFF22D55E), width: 1.5),
-          boxShadow: [
-            BoxShadow(color: const Color(0xFF22D55E).withValues(alpha: 0.25), blurRadius: 30, spreadRadius: 5),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 48, height: 4,
-                decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Container(
-                    width: 50, height: 50,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF22D55E).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFF22C55E).withValues(alpha: 0.4)),
-                    ),
-                    child: const Icon(Icons.videocam_rounded, color: Color(0xFF22C55E), size: 28),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Row(
-                          children: [
-                            Text('🎬 LIVE CLIENT DISPATCH', style: TextStyle(color: Color(0xFF22C55E), fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(packageName, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF023341),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF0B2A38)),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    Column(
-                      children: [
-                        const Text('GUARANTEED PAYOUT', style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 10, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 2),
-                        Text('₹$earning', style: const TextStyle(color: Color(0xFF22C55E), fontSize: 18, fontWeight: FontWeight.w900)),
-                      ],
-                    ),
-                    Container(width: 1, height: 26, color: const Color(0xFF0B2A38)),
-                    Column(
-                      children: [
-                        const Text('ARRIVAL ETA', style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 10, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 2),
-                        Text('~$etaMinutes mins', style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Icon(Icons.location_on_outlined, color: Color(0xFFFF7100), size: 16),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      clientArea,
-                      style: const TextStyle(color: Color(0xFFFCF5E3), fontSize: 12.5),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF22C55E),
-                    foregroundColor: Colors.black,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    context.push('/incoming', extra: offer);
-                  },
-                  child: const Text('ACCEPT & COMMENCE DISPATCH', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 0.4)),
-                ),
-              ),
-            ],
+          border: Border.all(
+            color: palette.primary.withValues(alpha: 0.35),
+            width: 1.5,
           ),
+          boxShadow: palette.sheetShadow,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: palette.borderStrong,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: palette.primaryTint,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    Icons.videocam_rounded,
+                    color: palette.primary,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Live Client Dispatch',
+                        style: OrbitTypography.labelMedium.copyWith(
+                          color: palette.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        packageName,
+                        style: OrbitTypography.titleLarge.copyWith(
+                          color: palette.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: palette.surfaceElevated,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: palette.borderSubtle),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  Column(
+                    children: [
+                      Text(
+                        'Guaranteed Payout',
+                        style: OrbitTypography.caption.copyWith(
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '₹$earning',
+                        style: OrbitTypography.tabularFigures(
+                          OrbitTypography.headlineSmall.copyWith(
+                            color: palette.success,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Container(width: 1, height: 28, color: palette.divider),
+                  Column(
+                    children: [
+                      Text(
+                        'Arrival ETA',
+                        style: OrbitTypography.caption.copyWith(
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '~$etaMinutes mins',
+                        style: OrbitTypography.titleMedium.copyWith(
+                          color: palette.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(
+                  Icons.location_on_outlined,
+                  color: palette.primary,
+                  size: 16,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    clientArea,
+                    style: OrbitTypography.bodyMedium.copyWith(
+                      color: palette.textSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            OrbitAcceptButton(
+              label: 'Accept & Start Dispatch',
+              onPressed: () {
+                Navigator.pop(ctx);
+                context.push('/incoming', extra: offer);
+              },
+            ),
+          ],
         ),
       ),
     );
@@ -312,13 +395,16 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
 
   Future<void> _loadDashboardData() async {
     try {
-      // 1. Fetch real-time available jobs and active bookings
+      final anchor = partnerLocationService.lastKnownLocation?.position ??
+          const ll.LatLng(MapConfig.defaultLat, MapConfig.defaultLng);
+
       final res = await partnerApiClient.get('/partner/available-jobs');
       final data = res.data;
 
-      // 2. Also fetch all active bookings to detect live clients
-      final bookingsRes = await partnerApiClient.get('/bookings', params: {'limit': '10'});
-      final rawBookings = List<Map<String, dynamic>>.from(bookingsRes.data['bookings'] ?? []);
+      final bookingsRes =
+          await partnerApiClient.get('/bookings', params: {'limit': '10'});
+      final rawBookings =
+          List<Map<String, dynamic>>.from(bookingsRes.data['bookings'] ?? []);
 
       final liveClientJobs = <Map<String, dynamic>>[];
       int xIdx = 0;
@@ -332,22 +418,46 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
 
       for (final bk in rawBookings) {
         final status = bk['status'] as String? ?? '';
-        if (['PAID', 'DISPATCHING', 'PARTNER_OFFERED', 'PARTNER_ASSIGNED', 'EN_ROUTE', 'ARRIVED', 'SHOOTING'].contains(status)) {
+        if ([
+          'PAID',
+          'DISPATCHING',
+          'PARTNER_OFFERED',
+          'PARTNER_ASSIGNED',
+          'EN_ROUTE',
+          'ARRIVED',
+          'SHOOTING',
+        ].contains(status)) {
           final pkg = bk['package'] as Map<String, dynamic>? ?? {};
           final coord = coords[xIdx % coords.length];
           xIdx++;
 
+          final bkLat = (bk['latitude'] as num?)?.toDouble();
+          final bkLng = (bk['longitude'] as num?)?.toDouble();
+          final targetLatLng = (bkLat != null && bkLng != null)
+              ? ll.LatLng(bkLat, bkLng)
+              : ll.LatLng(
+                  anchor.latitude + (coord[0] - 0.5) * 0.03,
+                  anchor.longitude + (coord[1] - 0.5) * 0.03,
+                );
+          final distMeters =
+              RoutingService.distanceMetersBetween(anchor, targetLatLng);
+          final distKm = double.parse((distMeters / 1000.0).toStringAsFixed(1));
+          final etaMin = RoutingService.estimateEtaMinutes(distMeters);
+
           liveClientJobs.add({
             'id': bk['id'] ?? 'bk_live',
-            'clientName': bk['user']?['name'] ?? 'Orbit Client (${bk['address']?.toString().split(',')[0] ?? 'Live'})',
-            'category': 'LIVE CLIENT SHOOT',
+            'clientName': bk['user']?['name'] ??
+                'Orbit Client (${bk['address']?.toString().split(',')[0] ?? 'Live'})',
+            'category': 'Live Client Shoot',
             'shootType': pkg['name'] ?? 'Cinematic Shoot',
             'price': pkg['price'] ?? 1999,
             'payout': pkg['partnerPayout'] ?? 1400,
-            'distanceKm': 1.6,
-            'etaMin': 4,
+            'distanceKm': distKm,
+            'etaMin': etaMin,
             'address': bk['address'] ?? 'Nearby Location',
-            'urgency': 'LIVE REQUEST',
+            'latitude': targetLatLng.latitude,
+            'longitude': targetLatLng.longitude,
+            'urgency': 'Live Request',
             'surgeBonus': 200,
             'isLiveClient': true,
             'xRatio': coord[0],
@@ -360,13 +470,22 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
         setState(() {
           if (data != null && data['activeJob'] != null) {
             _activeJob = data['activeJob'];
+          } else {
+            _activeJob = null;
           }
 
-          // Merge live client jobs with default seed jobs
           final combined = <Map<String, dynamic>>[...liveClientJobs];
           for (final sj in _defaultSeedJobs) {
             if (!combined.any((j) => j['clientName'] == sj['clientName'])) {
-              combined.add(sj);
+              final xR = (sj['xRatio'] as num?)?.toDouble() ?? 0.5;
+              final yR = (sj['yRatio'] as num?)?.toDouble() ?? 0.5;
+              final sjLat = anchor.latitude + (xR - 0.5) * 0.032;
+              final sjLng = anchor.longitude + (yR - 0.5) * 0.032;
+              combined.add({
+                ...sj,
+                'latitude': sjLat,
+                'longitude': sjLng,
+              });
             }
           }
           _nearbyJobs = combined;
@@ -376,159 +495,184 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     } catch (_) {}
   }
 
-  void _toggleOnlineStatus() {
-    HapticFeedback.heavyImpact();
+  Future<void> _toggleOnlineStatus() async {
+    HapticFeedback.mediumImpact();
     setState(() {
       _isOnline = !_isOnline;
     });
 
+    if (_isOnline) {
+      partnerLocationService.startTracking(sendToBackend: true);
+      final loc = await partnerLocationService.getCurrentLocation();
+      try {
+        await partnerApiClient.patch('/partner/status', data: {
+          'isOnline': true,
+          'latitude': loc.latitude,
+          'longitude': loc.longitude,
+        });
+      } catch (_) {}
+    } else {
+      partnerLocationService.stopTracking();
+      try {
+        await partnerApiClient.patch('/partner/status', data: {
+          'isOnline': false,
+        });
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    final palette = OrbitPartnerPalette.of(context);
     final snackText = _isOnline
-        ? 'You are now ONLINE • Real-time client requests active'
-        : 'You are now OFFLINE • Real-time client requests paused';
+        ? 'You are now online · Real-time client requests active'
+        : 'You are now offline · Dispatch requests paused';
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
-            Icon(_isOnline ? Icons.check_circle_rounded : Icons.pause_circle_outline_rounded,
-                color: _isOnline ? const Color(0xFF22C55E) : Colors.orange, size: 20),
+            Icon(
+              _isOnline
+                  ? Icons.check_circle_rounded
+                  : Icons.pause_circle_outline_rounded,
+              color: _isOnline ? palette.success : palette.warning,
+              size: 20,
+            ),
             const SizedBox(width: 10),
             Expanded(child: Text(snackText)),
           ],
         ),
-        backgroundColor: const Color(0xFF023341),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
       ),
     );
   }
 
-  // ── Safety Modal ─────────────────────────────────────────────────────────
   void _showSafetyModal() {
     HapticFeedback.mediumImpact();
-    showModalBottomSheet(
+    final palette = OrbitPartnerPalette.of(context);
+
+    OrbitBottomSheet.show(
       context: context,
-      backgroundColor: const Color(0xFF04061B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
-            ),
-            const SizedBox(height: 18),
-            const Row(
-              children: [
-                Icon(Icons.shield_rounded, color: Color(0xFFFF7100), size: 24),
-                SizedBox(width: 10),
-                Text('Partner Safety & Emergency Desk', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Your GPS location is live-shared with Orbit Safety Command during all active client shoots.',
-              style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
-            ),
-            const SizedBox(height: 20),
-            // Emergency SOS
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFEF4444),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      title: 'Partner Safety & Emergency Desk',
+      subtitle:
+          'Your GPS location is live-shared with Orbit Safety Command during all active client shoots.',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          OrbitDangerButton(
+            label: 'Trigger Emergency SOS',
+            icon: Icons.sos_rounded,
+            onPressed: () {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: const Text(
+                    'Emergency alert dispatched to Orbit 24/7 Command & Local Authorities.',
+                  ),
+                  backgroundColor: palette.danger,
+                  behavior: SnackBarBehavior.floating,
                 ),
-                icon: const Icon(Icons.sos_rounded, color: Colors.white, size: 24),
-                label: const Text('TRIGGER EMERGENCY SOS (POLICE & HQ)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('🚨 Emergency alert dispatched to Orbit 24/7 Command & Local Authorities!'),
-                      backgroundColor: Color(0xFFEF4444),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFFFF7100)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          OrbitSecondaryButton(
+            label: 'Call Partner Support Desk',
+            icon: Icons.phone_in_talk_rounded,
+            onPressed: () {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Calling Orbit 24/7 Helpline...'),
                 ),
-                icon: const Icon(Icons.phone_in_talk_rounded, color: Color(0xFFFF7100), size: 20),
-                label: const Text('Call Partner Support Desk (+91 1800-ORBIT)', style: TextStyle(color: Color(0xFFFF7100), fontWeight: FontWeight.bold)),
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Calling Orbit 24/7 Helpline...')),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }
 
-  // ── Nearby Clients & Available Jobs Modal / Scroll Sheet ───────────────────
   void _showNearbyClientsModal() {
     HapticFeedback.mediumImpact();
+    final palette = OrbitPartnerPalette.of(context);
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF04061B),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      backgroundColor: palette.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       builder: (ctx) => DraggableScrollableSheet(
         initialChildSize: 0.65,
         minChildSize: 0.4,
         maxChildSize: 0.9,
         expand: false,
         builder: (ctx, scrollController) => Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
-                child: Container(width: 44, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: palette.borderStrong,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('NEARBY CLIENT SHOOTS', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 0.4)),
-                      const SizedBox(height: 2),
-                      Text('${_nearbyJobs.length} real-time client opportunities near you', style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 12)),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Nearby Client Shoots',
+                          style: OrbitTypography.headlineSmall.copyWith(
+                            color: palette.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_nearbyJobs.length} creator opportunities near your zone',
+                          style: OrbitTypography.caption.copyWith(
+                            color: palette.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF22C55E).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFF22C55E)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
                     ),
-                    child: const Row(
+                    decoration: BoxDecoration(
+                      color: palette.successSurface,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.radar_rounded, size: 12, color: Color(0xFF22C55E)),
-                        SizedBox(width: 4),
-                        Text('REAL-TIME', style: TextStyle(color: Color(0xFF22C55E), fontSize: 10.5, fontWeight: FontWeight.w900)),
+                        Icon(
+                          Icons.radar_rounded,
+                          size: 13,
+                          color: palette.success,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Live',
+                          style: OrbitTypography.caption.copyWith(
+                            color: palette.success,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -540,10 +684,8 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                   controller: scrollController,
                   itemCount: _nearbyJobs.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    final job = _nearbyJobs[index];
-                    return _buildJobCard(job, ctx);
-                  },
+                  itemBuilder: (context, index) =>
+                      _buildJobCard(_nearbyJobs[index], ctx, palette),
                 ),
               ),
             ],
@@ -553,96 +695,122 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     );
   }
 
-  Widget _buildJobCard(Map<String, dynamic> job, BuildContext modalCtx) {
+  Widget _buildJobCard(
+    Map<String, dynamic> job,
+    BuildContext modalCtx,
+    OrbitPartnerPalette palette,
+  ) {
     final isLive = job['isLiveClient'] == true;
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF023341),
+        color: palette.surfaceElevated,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isLive ? const Color(0xFF22C55E) : const Color(0xFF0B2A38),
-          width: isLive ? 1.5 : 1.2,
+          color: isLive
+              ? palette.primary.withValues(alpha: 0.45)
+              : palette.borderSubtle,
+          width: isLive ? 1.5 : 1.0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: (isLive ? const Color(0xFF22C55E) : Colors.black).withValues(alpha: isLive ? 0.18 : 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: Category, Urgency, and Payout
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
-                      color: (isLive ? const Color(0xFF22C55E) : const Color(0xFFFF7100)).withValues(alpha: 0.15),
+                      color: isLive ? palette.primaryTint : palette.surface,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: isLive ? const Color(0xFF22C55E) : const Color(0xFFFF7100)),
                     ),
                     child: Text(
                       job['category'] as String,
-                      style: TextStyle(
-                        color: isLive ? const Color(0xFF22C55E) : const Color(0xFFFF7100),
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
+                      style: OrbitTypography.caption.copyWith(
+                        color: isLive ? palette.primary : palette.textSecondary,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                   if (isLive) ...[
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Colors.redAccent.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 4,
                       ),
-                      child: const Text('● LIVE', style: TextStyle(color: Colors.redAccent, fontSize: 9, fontWeight: FontWeight.bold)),
+                      decoration: BoxDecoration(
+                        color: palette.successSurface,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        'Live',
+                        style: OrbitTypography.caption.copyWith(
+                          color: palette.success,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ],
                 ],
               ),
-              Row(
-                children: [
-                  const Text('Payout: ', style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 12)),
-                  Text(
-                    '₹${job['payout']}',
-                    style: const TextStyle(color: Color(0xFF22C55E), fontSize: 18, fontWeight: FontWeight.w900),
+              Text(
+                '₹${job['payout']}',
+                style: OrbitTypography.tabularFigures(
+                  OrbitTypography.titleLarge.copyWith(
+                    color: palette.success,
+                    fontWeight: FontWeight.w700,
                   ),
-                ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-
-          // Client Name & Shoot Type
-          Text(job['clientName'] as String, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          Text(
+            job['clientName'] as String,
+            style: OrbitTypography.titleMedium.copyWith(
+              color: palette.textPrimary,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text(job['shootType'] as String, style: const TextStyle(color: Color(0xFFFCF5E3), fontSize: 12.5, fontWeight: FontWeight.w500)),
+          Text(
+            job['shootType'] as String,
+            style: OrbitTypography.bodyMedium.copyWith(
+              color: palette.textSecondary,
+            ),
+          ),
           const SizedBox(height: 8),
-
-          // Distance, Time & Location
           Row(
             children: [
-              const Icon(Icons.navigation_rounded, color: Color(0xFFFF7100), size: 14),
+              Icon(
+                Icons.navigation_rounded,
+                color: palette.primary,
+                size: 14,
+              ),
               const SizedBox(width: 4),
-              Text('${job['distanceKm']} km (${job['etaMin']} min arrival)', style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 12, fontWeight: FontWeight.w600)),
+              Text(
+                '${job['distanceKm']} km (${job['etaMin']} min)',
+                style: OrbitTypography.caption.copyWith(
+                  color: palette.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const SizedBox(width: 8),
-              const Text('•', style: TextStyle(color: Colors.white24)),
+              Text('·', style: TextStyle(color: palette.textMuted)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   job['address'] as String,
-                  style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 11.5),
+                  style: OrbitTypography.caption.copyWith(
+                    color: palette.textSecondary,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -650,32 +818,14 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
             ],
           ),
           const SizedBox(height: 14),
-
-          // Action Button: Accept & Navigate
-          SizedBox(
-            width: double.infinity,
-            height: 44,
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isLive ? const Color(0xFF22C55E) : const Color(0xFFFF7100),
-                foregroundColor: Colors.black,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                elevation: 0,
-              ),
-              onPressed: () {
-                Navigator.pop(modalCtx);
-                _openJobDispatch(job);
-              },
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(isLive ? 'ACCEPT LIVE CLIENT BOOKING' : 'ACCEPT & START NAVIGATION',
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: 0.4)),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.arrow_forward_rounded, size: 16, color: Colors.black),
-                ],
-              ),
-            ),
+          OrbitAcceptButton(
+            label: isLive ? 'Accept Live Booking' : 'Accept & Navigate',
+            icon: Icons.arrow_forward_rounded,
+            height: 46,
+            onPressed: () {
+              Navigator.pop(modalCtx);
+              _openJobDispatch(job);
+            },
           ),
         ],
       ),
@@ -687,9 +837,12 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
       'id': job['id'],
       'earning': job['payout'],
       'distanceKm': job['distanceKm'],
-      'shootDurationMin': 30,
+      'shootDurationMin': job['etaMin'] ?? 30,
       'locationName': job['clientName'],
       'address': job['address'],
+      'latitude': job['latitude'] ?? job['lat'],
+      'longitude': job['longitude'] ?? job['lng'],
+      'isLiveClient': job['isLiveClient'] == true,
       'reelsCount': 1,
       'shootType': job['shootType'],
       'clientName': job['clientName'],
@@ -701,18 +854,26 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     });
   }
 
-  // ── Partner Sliding Drawer ────────────────────────────────────────────────
-  Widget _buildPartnerDrawer() {
+  Widget _buildPartnerDrawer(OrbitPartnerPalette palette) {
     final auth = ref.watch(partnerAuthProvider);
-    final partnerName = auth.name?.isNotEmpty == true ? auth.name! : 'Utkarsh P';
+    final partnerName =
+        auth.name?.isNotEmpty == true ? auth.name! : 'Utkarsh P';
+    final initials = partnerName.isNotEmpty
+        ? partnerName
+            .trim()
+            .split(RegExp(r'\s+'))
+            .map((n) => n[0])
+            .take(2)
+            .join('')
+            .toUpperCase()
+        : 'OP';
 
     return Drawer(
-      backgroundColor: const Color(0xFF04061B),
+      backgroundColor: palette.surface,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Drawer Header
             Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -721,15 +882,23 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                   Row(
                     children: [
                       Container(
-                        width: 54,
-                        height: 54,
+                        width: 52,
+                        height: 52,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF023341),
+                          color: palette.primaryTint,
                           shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFFFF7100), width: 2),
+                          border: Border.all(
+                            color: palette.primary.withValues(alpha: 0.35),
+                            width: 1.5,
+                          ),
                         ),
-                        child: const Center(
-                          child: Text('UP', style: TextStyle(color: Color(0xFFFF7100), fontSize: 20, fontWeight: FontWeight.bold)),
+                        alignment: Alignment.center,
+                        child: Text(
+                          initials,
+                          style: OrbitTypography.titleLarge.copyWith(
+                            color: palette.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -742,17 +911,38 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                                 Flexible(
                                   child: Text(
                                     partnerName,
-                                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                                    style: OrbitTypography.titleLarge.copyWith(
+                                      color: palette.textPrimary,
+                                    ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                                 const SizedBox(width: 4),
-                                const Icon(Icons.verified_rounded, color: Color(0xFFFF7100), size: 16),
+                                Icon(
+                                  Icons.verified_rounded,
+                                  color: palette.primary,
+                                  size: 16,
+                                ),
                               ],
                             ),
                             const SizedBox(height: 2),
-                            const Text('PTR-8829 • ★ 4.9 Pro Creator', style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 12)),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.star_rounded,
+                                  color: palette.ratingGold,
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  '4.9 · PTR-8829 Pro Creator',
+                                  style: OrbitTypography.caption.copyWith(
+                                    color: palette.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -762,11 +952,14 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
 
                   // Online Toggle Pill
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF023341),
+                      color: palette.surfaceElevated,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFF0B2A38)),
+                      border: Border.all(color: palette.borderSubtle),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -774,27 +967,30 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                         Row(
                           children: [
                             Container(
-                              width: 10,
-                              height: 10,
+                              width: 9,
+                              height: 9,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: _isOnline ? const Color(0xFF22C55E) : Colors.grey,
+                                color: _isOnline
+                                    ? palette.success
+                                    : palette.textMuted,
                               ),
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              _isOnline ? 'ONLINE • READY' : 'OFFLINE',
-                              style: TextStyle(
-                                color: _isOnline ? const Color(0xFF22C55E) : Colors.grey,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
+                              _isOnline ? 'Online · Ready' : 'Offline',
+                              style: OrbitTypography.labelMedium.copyWith(
+                                color: _isOnline
+                                    ? palette.success
+                                    : palette.textSecondary,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],
                         ),
                         Switch(
                           value: _isOnline,
-                          activeThumbColor: const Color(0xFF22C55E),
+                          activeThumbColor: palette.primary,
                           onChanged: (_) => _toggleOnlineStatus(),
                         ),
                       ],
@@ -806,117 +1002,160 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF023341),
+                      color: palette.surfaceElevated,
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _buildDrawerStat('₹$_todayEarnings', 'Today Earned'),
-                        Container(width: 1, height: 26, color: const Color(0xFF0B2A38)),
-                        _buildDrawerStat('$_completedToday/$_targetToday', 'Shoots Done'),
-                        Container(width: 1, height: 26, color: const Color(0xFF0B2A38)),
-                        _buildDrawerStat('98%', 'Accept Rate'),
+                        _buildDrawerStat(
+                          '₹$_todayEarnings',
+                          'Today Earned',
+                          palette,
+                        ),
+                        Container(
+                          width: 1,
+                          height: 26,
+                          color: palette.divider,
+                        ),
+                        _buildDrawerStat(
+                          '$_completedToday/$_targetToday',
+                          'Shoots Done',
+                          palette,
+                        ),
+                        Container(
+                          width: 1,
+                          height: 26,
+                          color: palette.divider,
+                        ),
+                        _buildDrawerStat('98%', 'Accept Rate', palette),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-
-            const Divider(color: Color(0xFF0B2A38), height: 1),
-
-            // Navigation Items
+            Divider(color: palette.divider, height: 1),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
                   _buildDrawerItem(
-                    icon: Icons.map_rounded,
+                    icon: Icons.map_outlined,
                     title: 'Live Map & Demand Zones',
+                    palette: palette,
                     onTap: () => Navigator.pop(context),
                   ),
                   _buildDrawerItem(
-                    icon: Icons.groups_rounded,
+                    icon: Icons.groups_outlined,
                     title: 'Nearby Real-Time Shoots',
                     badge: '${_nearbyJobs.length}',
+                    palette: palette,
                     onTap: () {
                       Navigator.pop(context);
                       _showNearbyClientsModal();
                     },
                   ),
                   _buildDrawerItem(
-                    icon: Icons.movie_creation_rounded,
-                    title: 'Past Shoots & Work History',
+                    icon: Icons.movie_creation_outlined,
+                    title: 'My Shoots & Work History',
+                    palette: palette,
                     onTap: () {
                       Navigator.pop(context);
                       context.push('/work-history');
                     },
                   ),
                   _buildDrawerItem(
-                    icon: Icons.account_balance_wallet_rounded,
+                    icon: Icons.account_balance_wallet_outlined,
                     title: 'Earnings & Instant Payouts',
+                    palette: palette,
                     onTap: () {
                       Navigator.pop(context);
                       context.push('/earnings');
                     },
                   ),
                   _buildDrawerItem(
-                    icon: Icons.person_rounded,
+                    icon: Icons.person_outline_rounded,
                     title: 'Creator Profile & Settings',
+                    palette: palette,
                     onTap: () {
                       Navigator.pop(context);
                       context.push('/profile');
                     },
                   ),
                   _buildDrawerItem(
-                    icon: Icons.shield_rounded,
+                    icon: Icons.shield_outlined,
                     title: 'Safety Command & SOS',
-                    iconColor: const Color(0xFFEF4444),
+                    iconColor: palette.danger,
+                    palette: palette,
                     onTap: () {
                       Navigator.pop(context);
                       _showSafetyModal();
                     },
                   ),
                   _buildDrawerItem(
-                    icon: Icons.headset_mic_rounded,
-                    title: 'Help Desk & WhatsApp Support',
+                    icon: Icons.headset_mic_outlined,
+                    title: 'Help Desk & Support',
+                    palette: palette,
                     onTap: () {
                       Navigator.pop(context);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Opening Orbit Partner 24/7 Support Desk...')),
+                        const SnackBar(
+                          content: Text(
+                              'Opening Orbit Partner 24/7 Support Desk...'),
+                        ),
                       );
                     },
                   ),
                 ],
               ),
             ),
-
-            const Divider(color: Color(0xFF0B2A38), height: 1),
-
-            // Logout Action
+            Divider(color: palette.divider, height: 1),
             ListTile(
-              leading: const Icon(Icons.logout_rounded, color: Color(0xFFEF4444)),
-              title: const Text('Log Out of Orbit', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.bold, fontSize: 14)),
+              leading: Icon(Icons.logout_rounded, color: palette.danger),
+              title: Text(
+                'Log Out of Orbit',
+                style: OrbitTypography.titleSmall.copyWith(
+                  color: palette.danger,
+                ),
+              ),
               onTap: () async {
                 Navigator.pop(context);
                 await ref.read(partnerAuthProvider.notifier).logout();
                 if (mounted) context.go('/login');
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildDrawerStat(String val, String label) {
+  Widget _buildDrawerStat(
+    String val,
+    String label,
+    OrbitPartnerPalette palette,
+  ) {
     return Column(
       children: [
-        Text(val, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+        Text(
+          val,
+          style: OrbitTypography.tabularFigures(
+            OrbitTypography.titleSmall.copyWith(
+              color: palette.textPrimary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
         const SizedBox(height: 2),
-        Text(label, style: const TextStyle(color: Color(0xFFC9C2B2), fontSize: 10)),
+        Text(
+          label,
+          style: OrbitTypography.caption.copyWith(
+            color: palette.textSecondary,
+            fontSize: 10.5,
+          ),
+        ),
       ],
     );
   }
@@ -926,394 +1165,606 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen>
     required String title,
     String? badge,
     Color? iconColor,
+    required OrbitPartnerPalette palette,
     required VoidCallback onTap,
   }) {
     return ListTile(
-      leading: Icon(icon, color: iconColor ?? const Color(0xFFFF7100), size: 22),
-      title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
+      leading: Icon(icon, color: iconColor ?? palette.primary, size: 22),
+      title: Text(
+        title,
+        style: OrbitTypography.titleSmall.copyWith(
+          color: palette.textPrimary,
+        ),
+      ),
       trailing: badge != null
           ? Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(color: const Color(0xFFFF7100), borderRadius: BorderRadius.circular(10)),
-              child: Text(badge, style: const TextStyle(color: Colors.black, fontSize: 11, fontWeight: FontWeight.bold)),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: palette.primaryTint,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                badge,
+                style: OrbitTypography.caption.copyWith(
+                  color: palette.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             )
-          : const Icon(Icons.chevron_right_rounded, color: Colors.white38, size: 18),
+          : Icon(
+              Icons.chevron_right_rounded,
+              color: palette.textMuted,
+              size: 18,
+            ),
       onTap: onTap,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: _scaffoldKey,
-      backgroundColor: const Color(0xFF000000),
-      drawer: _buildPartnerDrawer(),
-      body: Stack(
-        children: [
-          // ── 1. Fullscreen Dark Map Workspace with Real-time Client Pins ──
-          OrbitMapWorkspace(
-            isOnline: _isOnline,
-            clientPins: _clientPins,
-            onClientPinTap: (pinData) {
-              final job = pinData['job'] as Map<String, dynamic>?;
-              if (job != null) _openJobDispatch(job);
-            },
-            onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
-            onSafetyPressed: _showSafetyModal,
-            onNearbyClientsPressed: _showNearbyClientsModal,
-            onRecenterPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('GPS Centered at your live coordinates'), duration: Duration(seconds: 1)),
-              );
-            },
-          ),
+    final palette = OrbitPartnerPalette.of(context);
+    final auth = ref.watch(partnerAuthProvider);
+    final partnerName = auth.name?.isNotEmpty == true ? auth.name! : 'UP';
+    final initials = partnerName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .map((n) => n[0])
+        .take(2)
+        .join('')
+        .toUpperCase();
 
-          // ── 2. Top Floating Operational Header ───────────────────────────
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    const Color(0xFF000000).withValues(alpha: 0.95),
-                    const Color(0xFF000000).withValues(alpha: 0.6),
-                    const Color(0xFF000000).withValues(alpha: 0.0),
-                  ],
-                ),
-              ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: OrbitTheme.systemUiFor(context),
+      child: Scaffold(
+        key: _scaffoldKey,
+        backgroundColor: palette.background,
+        drawer: _buildPartnerDrawer(palette),
+        body: Stack(
+          children: [
+            // ── 1. Fullscreen MapLibre Vector Workspace ───────────────────────
+            OrbitMapWorkspace(
+              isOnline: _isOnline,
+              demandZones: _buildDynamicDemandZones(),
+              clientPins: _clientPins,
+              controlsBottomOffset: 244,
+              onClientPinTap: (pinData) {
+                final job = pinData['job'] as Map<String, dynamic>?;
+                if (job != null) _openJobDispatch(job);
+              },
+              onMenuPressed: () => _scaffoldKey.currentState?.openDrawer(),
+              onSafetyPressed: _showSafetyModal,
+              onNearbyClientsPressed: _showNearbyClientsModal,
+              onRecenterPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('GPS centered at your live coordinates'),
+                    duration: Duration(seconds: 1),
+                  ),
+                );
+              },
+            ),
+
+            // ── 2. Top Floating Porcelain Header ──────────────────────────────
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
               child: SafeArea(
                 bottom: false,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // Left: Hamburger Menu Button with Live Badge
-                      GestureDetector(
-                        onTap: () => _scaffoldKey.currentState?.openDrawer(),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF04061B),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFF0B2A38), width: 1.2),
-                            boxShadow: [
-                              BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 10),
-                            ],
-                          ),
-                          child: Stack(
-                            children: [
-                              const Center(child: Icon(Icons.menu_rounded, color: Colors.white, size: 22)),
-                              Positioned(
-                                top: 4,
-                                right: 4,
-                                child: Container(
-                                  width: 14,
-                                  height: 14,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFFF7100),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Center(
+                      // Left: Hamburger Menu Circle
+                      Material(
+                        color: palette.surface,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          onTap: () => _scaffoldKey.currentState?.openDrawer(),
+                          customBorder: const CircleBorder(),
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: palette.borderSubtle),
+                              boxShadow: palette.cardShadow,
+                            ),
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Icon(
+                                  Icons.menu_rounded,
+                                  color: palette.textPrimary,
+                                  size: 22,
+                                ),
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: Container(
+                                    width: 14,
+                                    height: 14,
+                                    decoration: BoxDecoration(
+                                      color: palette.primary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    alignment: Alignment.center,
                                     child: Text(
                                       '${_nearbyJobs.length}',
-                                      style: const TextStyle(color: Colors.black, fontSize: 8.5, fontWeight: FontWeight.w900),
+                                      style: TextStyle(
+                                        color: palette.onPrimary,
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
 
-                      // Center: Floating Today's Earnings Pill
+                      // Center: Today's Earnings White Pill
                       GestureDetector(
                         onTap: () => context.push('/earnings'),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF04061B),
+                            color: palette.surface,
                             borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: const Color(0xFF0B2A38), width: 1.2),
-                            boxShadow: [
-                              BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 12, offset: const Offset(0, 3)),
-                            ],
+                            border: Border.all(color: palette.borderSubtle),
+                            boxShadow: palette.cardShadow,
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Text(
-                                '₹',
-                                style: TextStyle(
-                                  color: Color(0xFF22C55E),
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w900,
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: _isOnline
+                                      ? palette.success
+                                      : palette.textMuted,
+                                  shape: BoxShape.circle,
                                 ),
                               ),
-                              const SizedBox(width: 2),
+                              const SizedBox(width: 8),
                               Text(
-                                '$_todayEarnings',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-
-                      // Right: Search / Nearby Clients Icon
-                      GestureDetector(
-                        onTap: _showNearbyClientsModal,
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF04061B),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFF0B2A38), width: 1.2),
-                            boxShadow: [
-                              BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 10),
-                            ],
-                          ),
-                          child: const Center(child: Icon(Icons.search_rounded, color: Colors.white, size: 22)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // ── 3. Central GO / ONLINE Pulse Action Button ───────────────────
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 230,
-            child: Center(
-              child: GestureDetector(
-                onTap: _toggleOnlineStatus,
-                child: Container(
-                  width: 78,
-                  height: 78,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _isOnline ? const Color(0xFF22C55E) : const Color(0xFFFF7100),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.4),
-                      width: 3.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: (_isOnline ? const Color(0xFF22C55E) : const Color(0xFFFF7100)).withValues(alpha: 0.5),
-                        blurRadius: 20,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Text(
-                      _isOnline ? 'ON' : 'GO',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // ── 4. Bottom Operational Sheet & Incentive Challenges ────────────
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-              decoration: const BoxDecoration(
-                color: Color(0xFF04061B),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                border: Border(top: BorderSide(color: Color(0xFF0B2A38), width: 1.2)),
-                boxShadow: [
-                  BoxShadow(color: Colors.black54, blurRadius: 20, offset: Offset(0, -4)),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Status Strip (Tappable to see live nearby client shoots)
-                  GestureDetector(
-                    onTap: _showNearbyClientsModal,
-                    child: Container(
-                      color: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Icon(Icons.tune_rounded, color: Colors.white70, size: 20),
-                          Row(
-                            children: [
-                              if (_isOnline) ...[
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Color(0xFF22C55E),
+                                '₹$_todayEarnings',
+                                style: OrbitTypography.tabularFigures(
+                                  OrbitTypography.titleLarge.copyWith(
+                                    color: palette.textPrimary,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                const SizedBox(width: 6),
-                                const Text(
-                                  'This area is busy • High demand',
-                                  style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
-                                ),
-                              ] else ...[
-                                const Text(
-                                  "You're offline",
-                                  style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
-                                ),
-                              ],
+                              ),
                             ],
                           ),
-                          const Icon(Icons.format_list_bulleted_rounded, color: Color(0xFFFF7100), size: 20),
+                        ),
+                      ),
+
+                      // Right: Search / Nearby Shoots & Avatar Circle
+                      Row(
+                        children: [
+                          Material(
+                            color: palette.surface,
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              onTap: _showNearbyClientsModal,
+                              customBorder: const CircleBorder(),
+                              child: Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border:
+                                      Border.all(color: palette.borderSubtle),
+                                  boxShadow: palette.cardShadow,
+                                ),
+                                child: Icon(
+                                  Icons.search_rounded,
+                                  color: palette.textPrimary,
+                                  size: 21,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: () => context.push('/profile'),
+                            child: Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: palette.primaryTint,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: palette.surface,
+                                  width: 2,
+                                ),
+                                boxShadow: palette.cardShadow,
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                initials,
+                                style: OrbitTypography.caption.copyWith(
+                                  color: palette.accentText,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            // ── 3. Calm Centered Online / Go Capsule Toggle ──────────────────
+            Positioned(
+              left: 74,
+              right: 74,
+              bottom: 244,
+              child: Center(
+                child: Material(
+                  color: _isOnline ? palette.surface : palette.primary,
+                  borderRadius: BorderRadius.circular(28),
+                  child: InkWell(
+                    onTap: _toggleOnlineStatus,
+                    borderRadius: BorderRadius.circular(28),
+                    child: Container(
+                      height: 48,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(28),
+                        border: Border.all(
+                          color: _isOnline
+                              ? palette.success.withValues(alpha: 0.45)
+                              : palette.primary,
+                          width: 1.4,
+                        ),
+                        boxShadow: palette.cardShadow,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: _isOnline
+                                  ? palette.success
+                                  : palette.onPrimary,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _isOnline ? 'Online' : 'Go Online',
+                            style: OrbitTypography.labelLarge.copyWith(
+                              color: _isOnline
+                                  ? palette.textPrimary
+                                  : palette.onPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ),
+                ),
+              ),
+            ),
 
-                  const SizedBox(height: 12),
-
-                  // Active Shoot Card (If any) or Incentive Card
-                  if (_activeJob != null) ...[
-                    GestureDetector(
-                      onTap: () => context.push('/job/${_activeJob!['id']}'),
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF023341),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFFF7100), width: 1.2),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('ACTIVE SHOOT IN PROGRESS', style: TextStyle(color: Color(0xFFFF7100), fontSize: 10, fontWeight: FontWeight.w800)),
-                                const SizedBox(height: 4),
-                                Text(_activeJob!['packageName'] ?? _activeJob!['package']?['name'] ?? 'Reel Shoot',
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-                              ],
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              decoration: BoxDecoration(color: const Color(0xFFFF7100), borderRadius: BorderRadius.circular(20)),
-                              child: const Text('Resume ➔', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 12)),
-                            ),
-                          ],
-                        ),
+            // ── 4. Porcelain Operational Sheet & Bottom Navigation ───────────
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  12,
+                  18,
+                  MediaQuery.of(context).padding.bottom > 0
+                      ? MediaQuery.of(context).padding.bottom + 8
+                      : 14,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(28),
+                  ),
+                  border: Border(
+                    top: BorderSide(color: palette.borderSubtle),
+                  ),
+                  boxShadow: palette.sheetShadow,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: palette.borderStrong,
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-                  ] else ...[
-                    // Today's Incentive Challenge (Tappable to see nearby client shoots)
+                    const SizedBox(height: 12),
+
+                    // Area Status Strip
                     GestureDetector(
                       onTap: _showNearbyClientsModal,
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF023341),
+                      behavior: HitTestBehavior.opaque,
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.tune_rounded,
+                            color: palette.textSecondary,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (_isOnline) ...[
+                                  Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: palette.success,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                Flexible(
+                                  child: Text(
+                                    _isOnline
+                                        ? 'High demand · ${_nearbyJobs.length} shoots nearby'
+                                        : 'Dispatch paused · Tap Online to start',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: OrbitTypography.titleSmall.copyWith(
+                                      color: palette.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Icon(
+                            Icons.format_list_bulleted_rounded,
+                            color: palette.primary,
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Active Shoot Banner OR Goal-Gradient Daily Target Card
+                    if (_activeJob != null) ...[
+                      Material(
+                        color: palette.primaryTint,
+                        borderRadius: BorderRadius.circular(16),
+                        child: InkWell(
+                          onTap: () => context.push(
+                            '/job/${_activeJob!['bookingId'] ?? _activeJob!['id']}',
+                          ),
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFF0B2A38)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: palette.primary.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Row(
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Active Shoot In Progress',
+                                        style: OrbitTypography.caption.copyWith(
+                                          color: palette.primary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        _activeJob!['packageName'] ??
+                                            _activeJob!['package']?['name'] ??
+                                            'Reel Shoot',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: OrbitTypography.titleMedium
+                                            .copyWith(
+                                          color: palette.textPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: palette.primary,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    'Resume',
+                                    style: OrbitTypography.labelMedium.copyWith(
+                                      color: palette.onPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ] else ...[
+                      Material(
+                        color: palette.surfaceElevated,
+                        borderRadius: BorderRadius.circular(16),
+                        child: InkWell(
+                          onTap: _showNearbyClientsModal,
+                          borderRadius: BorderRadius.circular(16),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Icon(Icons.workspace_premium_rounded, color: Colors.amber, size: 16),
-                                    SizedBox(width: 6),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.workspace_premium_rounded,
+                                          color: palette.warning,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          "Today's Goal",
+                                          style: OrbitTypography.labelMedium
+                                              .copyWith(
+                                            color: palette.textPrimary,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                     Text(
-                                      "TODAY'S CHALLENGE",
-                                      style: TextStyle(color: Colors.amber, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+                                      '$_completedToday / $_targetToday shoots',
+                                      style: OrbitTypography.tabularFigures(
+                                        OrbitTypography.caption.copyWith(
+                                          color: palette.accentText,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
-                                Text(
-                                  '$_completedToday / $_targetToday shoots',
-                                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                                const SizedBox(height: 8),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: LinearProgressIndicator(
+                                    value: _completedToday / _targetToday,
+                                    backgroundColor: palette.borderSubtle,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      palette.primary,
+                                    ),
+                                    minHeight: 6,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Earn ₹$_bonusAmount bonus after $_targetToday completed shoots',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: OrbitTypography.caption.copyWith(
+                                          color: palette.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: palette.textMuted,
+                                      size: 16,
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                value: (_completedToday / _targetToday).clamp(0.0, 1.0),
-                                backgroundColor: const Color(0xFF0B2A38),
-                                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF22C55E)),
-                                minHeight: 6,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'Earn ₹$_bonusAmount bonus on completing $_targetToday shoots',
-                                  style: const TextStyle(color: OrbitColors.textSecondary, fontSize: 11.5),
-                                ),
-                                const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white54, size: 12),
-                              ],
-                            ),
-                          ],
+                          ),
                         ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+
+                    // Streamlined Midnight Ink Bottom Navigation Bar (matching Client App)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: palette.navBar,
+                        borderRadius: BorderRadius.circular(22),
+                        border: palette.isDark
+                            ? Border.all(color: palette.borderSubtle)
+                            : null,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _NavItem(
+                            icon: Icons.map_outlined,
+                            activeIcon: Icons.map_rounded,
+                            label: 'Map',
+                            isSelected: true,
+                            onTap: () {},
+                          ),
+                          _NavItem(
+                            icon: Icons.movie_creation_outlined,
+                            activeIcon: Icons.movie_creation_rounded,
+                            label: 'My Shoots',
+                            isSelected: false,
+                            onTap: () => context.push('/work-history'),
+                          ),
+                          _NavItem(
+                            icon: Icons.account_balance_wallet_outlined,
+                            activeIcon: Icons.account_balance_wallet_rounded,
+                            label: 'Earnings',
+                            isSelected: false,
+                            onTap: () => context.push('/earnings'),
+                          ),
+                          _NavItem(
+                            icon: Icons.person_outline_rounded,
+                            activeIcon: Icons.person_rounded,
+                            label: 'Profile',
+                            isSelected: false,
+                            onTap: () => context.push('/profile'),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-
-                  const SizedBox(height: 12),
-
-                  // ── 5. Streamlined Bottom Navigation Bar ───────────────────
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF000000),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFF0B2A38)),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _NavItem(icon: Icons.map_outlined, activeIcon: Icons.map_rounded, label: 'Map', isSelected: true, onTap: () {}),
-                        _NavItem(icon: Icons.movie_creation_outlined, activeIcon: Icons.movie_creation_rounded, label: 'Jobs', isSelected: false, onTap: () => context.push('/work-history')),
-                        _NavItem(icon: Icons.account_balance_wallet_outlined, activeIcon: Icons.account_balance_wallet_rounded, label: 'Earnings', isSelected: false, onTap: () => context.push('/earnings')),
-                        _NavItem(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'Profile', isSelected: false, onTap: () => context.push('/profile')),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1336,32 +1787,38 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF04061B) : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isSelected ? activeIcon : icon,
-              color: isSelected ? const Color(0xFFFF7100) : Colors.grey.shade500,
-              size: 20,
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? Colors.white : Colors.grey.shade500,
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+    final palette = OrbitPartnerPalette.of(context);
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? palette.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isSelected ? activeIcon : icon,
+                color: isSelected ? palette.onPrimary : palette.navInactive,
+                size: 20,
               ),
-            ),
-          ],
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: OrbitTypography.caption.copyWith(
+                  color: isSelected ? palette.onPrimary : palette.navInactive,
+                  fontSize: 10.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'theme/orbit_theme.dart';
@@ -49,13 +50,16 @@ class MainShell extends StatelessWidget {
     final currentIndex = _locationToIndex(location);
     final palette = OrbitPalette.of(context);
 
-    return Scaffold(
-      backgroundColor: palette.background,
-      body: child,
-      extendBody: true,
-      bottomNavigationBar: _OrbitFloatingNavBar(
-        currentIndex: currentIndex,
-        onTap: (i) => _onItemTapped(context, i),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: OrbitTheme.systemUiFor(context),
+      child: Scaffold(
+        backgroundColor: palette.background,
+        body: child,
+        extendBody: true,
+        bottomNavigationBar: _OrbitFloatingNavBar(
+          currentIndex: currentIndex,
+          onTap: (i) => _onItemTapped(context, i),
+        ),
       ),
     );
   }

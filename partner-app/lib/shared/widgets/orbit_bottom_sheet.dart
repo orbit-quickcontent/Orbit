@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/orbit_theme.dart';
 
-/// Standard Modal Bottom Sheet for Partner App
+/// Standard Floating Rounded Bottom Sheet for Partner App
 class OrbitBottomSheet extends StatelessWidget {
   final Widget child;
   final String? title;
+  final String? subtitle;
   final VoidCallback? onClose;
 
   const OrbitBottomSheet({
     super.key,
     required this.child,
     this.title,
+    this.subtitle,
     this.onClose,
   });
 
@@ -18,6 +20,7 @@ class OrbitBottomSheet extends StatelessWidget {
     required BuildContext context,
     required Widget child,
     String? title,
+    String? subtitle,
   }) {
     OrbitMotion.lightTap();
     return showModalBottomSheet<T>(
@@ -25,27 +28,28 @@ class OrbitBottomSheet extends StatelessWidget {
       useRootNavigator: true,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (ctx) => OrbitBottomSheet(title: title, child: child),
+      builder: (ctx) => OrbitBottomSheet(
+        title: title,
+        subtitle: subtitle,
+        child: child,
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final palette = OrbitPartnerPalette.of(context);
     return Container(
       padding: EdgeInsets.only(
         left: OrbitSpacing.space24,
         right: OrbitSpacing.space24,
-        top: OrbitSpacing.space16,
+        top: OrbitSpacing.space12,
         bottom: MediaQuery.of(context).viewInsets.bottom + OrbitSpacing.space24,
       ),
-      decoration: const BoxDecoration(
-        color: OrbitColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(OrbitRadius.r32)),
-        border: Border(
-          top: BorderSide(color: OrbitColors.borderMedium, width: 1),
-          left: BorderSide(color: OrbitColors.borderSubtle, width: 1),
-          right: BorderSide(color: OrbitColors.borderSubtle, width: 1),
-        ),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        boxShadow: palette.sheetShadow,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -53,27 +57,51 @@ class OrbitBottomSheet extends StatelessWidget {
         children: [
           Center(
             child: Container(
-              width: 44,
+              width: 40,
               height: 4,
-              decoration: const BoxDecoration(
-                color: OrbitColors.textDisabled,
+              decoration: BoxDecoration(
+                color: palette.borderStrong,
                 borderRadius: OrbitRadius.roundedFull,
               ),
             ),
           ),
           if (title != null) ...[
-            const SizedBox(height: OrbitSpacing.space20),
+            const SizedBox(height: OrbitSpacing.space16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title!, style: OrbitTypography.titleLarge),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title!,
+                        style: OrbitTypography.titleLarge
+                            .copyWith(color: palette.textPrimary),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitle!,
+                          style: OrbitTypography.caption
+                              .copyWith(color: palette.textSecondary),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
                 IconButton(
-                  icon: const Icon(Icons.close, size: 20, color: OrbitColors.textMuted),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 22,
+                    color: palette.textSecondary,
+                  ),
                   onPressed: onClose ?? () => Navigator.of(context).pop(),
                 ),
               ],
             ),
-            const Divider(color: OrbitColors.borderSubtle, height: OrbitSpacing.space24),
+            Divider(color: palette.divider, height: OrbitSpacing.space20),
           ] else ...[
             const SizedBox(height: OrbitSpacing.space16),
           ],

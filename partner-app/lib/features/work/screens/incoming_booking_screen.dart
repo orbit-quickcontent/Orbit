@@ -1,12 +1,16 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
-import '../../../core/theme/orbit_theme.dart';
-import '../../../core/api_client.dart';
-import '../../../shared/widgets/orbit_map_workspace.dart';
 import '../../../analytics/analytics_service.dart';
+import '../../../core/api_client.dart';
+import '../../../core/theme/orbit_theme.dart';
+import '../../../features/map/data/routing_service.dart';
+import '../../../shared/widgets/orbit_button.dart';
+import '../../../shared/widgets/orbit_map_workspace.dart';
+import '../../../shared/widgets/orbit_route_timeline.dart';
 
 class IncomingBookingScreen extends StatefulWidget {
   final Map<String, dynamic> dispatch;
@@ -21,6 +25,7 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
   Timer? _timer;
   bool _isResponding = false;
   late final DateTime _receivedAt;
+  RouteResult? _liveRoute;
 
   @override
   void initState() {
@@ -28,7 +33,8 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
     _receivedAt = DateTime.now();
     OrbitMotion.successHaptic();
 
-    final booking = widget.dispatch['booking'] as Map<String, dynamic>? ?? widget.dispatch;
+    final booking =
+        widget.dispatch['booking'] as Map<String, dynamic>? ?? widget.dispatch;
     partnerAnalytics.trackRequestReceived(
       bookingId: booking['id']?.toString() ?? 'unknown',
       earning: (booking['earning'] ?? booking['partnerSalary'] ?? 500) as int,
@@ -61,24 +67,34 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
     setState(() => _isResponding = true);
     _timer?.cancel();
 
-    final booking = widget.dispatch['booking'] as Map<String, dynamic>? ?? widget.dispatch;
-    final bookingId = booking['id']?.toString() ?? widget.dispatch['bookingId']?.toString() ?? widget.dispatch['id']?.toString();
+    final booking =
+        widget.dispatch['booking'] as Map<String, dynamic>? ?? widget.dispatch;
+    final bookingId = booking['id']?.toString() ??
+        widget.dispatch['bookingId']?.toString() ??
+        widget.dispatch['id']?.toString();
     if (bookingId == null) {
       if (mounted) context.go('/work');
       return;
     }
 
-    final responseTimeMs = DateTime.now().difference(_receivedAt).inMilliseconds;
+    final responseTimeMs =
+        DateTime.now().difference(_receivedAt).inMilliseconds;
 
     try {
       if (accept) {
         OrbitMotion.successHaptic();
-        partnerAnalytics.trackRequestAccepted(bookingId: bookingId, responseTimeMs: responseTimeMs);
+        partnerAnalytics.trackRequestAccepted(
+          bookingId: bookingId,
+          responseTimeMs: responseTimeMs,
+        );
         await partnerApiClient.post('/bookings/$bookingId/accept');
         if (mounted) context.go('/job/$bookingId');
       } else {
         OrbitMotion.lightTap();
-        partnerAnalytics.trackRequestRejected(bookingId: bookingId, reason: 'manual_decline');
+        partnerAnalytics.trackRequestRejected(
+          bookingId: bookingId,
+          reason: 'manual_decline',
+        );
         await partnerApiClient.post('/bookings/$bookingId/decline');
         if (mounted) context.go('/work');
       }
@@ -86,8 +102,11 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.response?.data['message'] ?? 'Job no longer available or assigned to another creator.'),
-            backgroundColor: OrbitColors.danger,
+            content: Text(
+              e.response?.data['message'] ??
+                  'Job no longer available or assigned to another creator.',
+            ),
+            backgroundColor: OrbitPartnerPalette.of(context).danger,
           ),
         );
         context.go('/work');
@@ -99,294 +118,380 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final booking = widget.dispatch['booking'] as Map<String, dynamic>? ?? widget.dispatch;
-    final totalEarning = (booking['earning'] ?? booking['partnerSalary'] ?? 500) as int;
+    final palette = OrbitPartnerPalette.of(context);
+    final booking =
+        widget.dispatch['booking'] as Map<String, dynamic>? ?? widget.dispatch;
+    final totalEarning =
+        (booking['earning'] ?? booking['partnerSalary'] ?? 500) as int;
     final distanceKm = ((booking['distanceKm'] ?? 1.8) as num).toDouble();
     final durationMin = (booking['shootDurationMin'] ?? 25) as int;
     final locationName = booking['locationName']?.toString() ?? 'The Loft Cafe';
     final address = booking['address']?.toString() ?? 'Baner High Street, Pune';
     final clientName = booking['clientName']?.toString() ?? 'Arjun & Maya';
-    final shootType = booking['shootType']?.toString() ?? '1 Reel (30s vertical) • Color Grade';
+    final shootType = booking['shootType']?.toString() ??
+        '1 Reel (30s vertical) · Color Grade';
 
-    final breakdown = booking['pricingBreakdown'] as Map<String, dynamic>? ?? {
-      'shoot': 400,
-      'distance': 50,
-      'surge': 50,
-    };
+    final breakdown = booking['pricingBreakdown'] as Map<String, dynamic>? ??
+        {
+          'shoot': 400,
+          'distance': 50,
+          'surge': 50,
+        };
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF000000),
-      body: Stack(
-        children: [
-          // ── Background Live Map ───────────────────────────────────────────
-          OrbitMapWorkspace(
-            isOnline: true,
-            isNavigating: true,
-            destination: LatLng(
-              (booking['latitude'] as num?)?.toDouble() ?? 18.5620,
-              (booking['longitude'] as num?)?.toDouble() ?? 73.7880,
-            ),
-            destinationAddress: locationName,
-          ),
-
-          // ── Top Decline Button & Countdown Pill ───────────────────────────
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  GestureDetector(
-                    onTap: _isResponding ? null : () => _respond(accept: false),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF04061B),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFF0B2A38)),
-                        boxShadow: [
-                          BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 8),
-                        ],
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.close, color: Colors.white, size: 16),
-                          SizedBox(width: 4),
-                          Text('Decline', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Circular Countdown Badge
-                  ValueListenableBuilder<int>(
-                    valueListenable: _countdown,
-                    builder: (context, val, _) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF04061B),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0xFFFF7100), width: 1.2),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.timer_outlined, color: Color(0xFFFF7100), size: 15),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${val}s',
-                              style: const TextStyle(color: Color(0xFFFF7100), fontWeight: FontWeight.w900, fontSize: 13),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: OrbitTheme.systemUiFor(context),
+      child: Scaffold(
+        backgroundColor: palette.background,
+        body: Stack(
+          children: [
+            // ── Background Live MapLibre Route Preview ──────────────────────
+            OrbitMapWorkspace(
+              isOnline: true,
+              isNavigating: true,
+              showVenuePill: true,
+              controlsBottomOffset: 380,
+              destination: LatLng(
+                (booking['latitude'] as num?)?.toDouble() ??
+                    (booking['lat'] as num?)?.toDouble() ??
+                    18.5620,
+                (booking['longitude'] as num?)?.toDouble() ??
+                    (booking['lng'] as num?)?.toDouble() ??
+                    73.7880,
               ),
+              destinationAddress: locationName,
+              onRouteUpdated: (route) {
+                if (mounted) setState(() => _liveRoute = route);
+              },
             ),
-          ),
 
-          // ── Bottom Decision-Critical Request Sheet ─────────────────────────
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-              decoration: const BoxDecoration(
-                color: Color(0xFF04061B),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                border: Border(top: BorderSide(color: Color(0xFF0B2A38), width: 1.2)),
-                boxShadow: [
-                  BoxShadow(color: Colors.black87, blurRadius: 24, offset: Offset(0, -6)),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Client & Shoot Type Header
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF023341),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Text(
-                              'NEW ORBIT SHOOT',
-                              style: TextStyle(color: Color(0xFFFF7100), fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 0.8),
-                            ),
+            // ── Top Quiet Decline Pill & Calm Countdown Badge ──────────────
+            SafeArea(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Material(
+                      color: palette.surface,
+                      borderRadius: BorderRadius.circular(24),
+                      child: InkWell(
+                        onTap: _isResponding
+                            ? null
+                            : () => _respond(accept: false),
+                        borderRadius: BorderRadius.circular(24),
+                        child: Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: palette.borderSubtle),
+                            boxShadow: palette.cardShadow,
                           ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          const Icon(Icons.star_rounded, color: Colors.amber, size: 16),
-                          const SizedBox(width: 3),
-                          Text('4.9 ★ $clientName', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-                        ],
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // ── UPFRONT PAYOUT & SURGE ──
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Text('₹', style: TextStyle(color: Color(0xFF22C55E), fontSize: 24, fontWeight: FontWeight.w900)),
+                              Icon(
+                                Icons.close_rounded,
+                                color: palette.textSecondary,
+                                size: 17,
+                              ),
+                              const SizedBox(width: 6),
                               Text(
-                                '$totalEarning',
-                                style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900, height: 1.0),
+                                'Decline',
+                                style: OrbitTypography.labelLarge.copyWith(
+                                  color: palette.textPrimary,
+                                ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 3),
-                          const Text(
-                            '1.6x Peak Surge applied • 100% direct payout',
-                            style: TextStyle(color: Color(0xFF22C55E), fontSize: 11, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                    ValueListenableBuilder<int>(
+                      valueListenable: _countdown,
+                      builder: (context, val, _) {
+                        return Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: palette.surface,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: val <= 5
+                                  ? palette.danger.withValues(alpha: 0.45)
+                                  : palette.primary.withValues(alpha: 0.35),
+                            ),
+                            boxShadow: palette.cardShadow,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.timer_outlined,
+                                color: val <= 5
+                                    ? palette.danger
+                                    : palette.accentText,
+                                size: 16,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                '${val}s',
+                                style: OrbitTypography.tabularFigures(
+                                  OrbitTypography.labelLarge.copyWith(
+                                    color: val <= 5
+                                        ? palette.danger
+                                        : palette.accentText,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // ── Bottom Decision-Critical Request Sheet ──────────────────────
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  14,
+                  20,
+                  MediaQuery.of(context).padding.bottom > 0
+                      ? MediaQuery.of(context).padding.bottom + 12
+                      : 20,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(28),
+                  ),
+                  border: Border(
+                    top: BorderSide(color: palette.borderSubtle),
+                  ),
+                  boxShadow: palette.sheetShadow,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: palette.borderStrong,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Badge & Client Rating Row
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.primaryTint,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'New Shoot Request',
+                            style: OrbitTypography.caption.copyWith(
+                              color: palette.accentText,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.star_rounded,
+                              color: palette.ratingGold,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              '4.9 · $clientName',
+                              style: OrbitTypography.labelMedium.copyWith(
+                                color: palette.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Upfront Payout & ETA Badge
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    '₹',
+                                    style:
+                                        OrbitTypography.headlineSmall.copyWith(
+                                      color: palette.success,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                Text(
+                                  '$totalEarning',
+                                  style: OrbitTypography.tabularFigures(
+                                    OrbitTypography.displayMedium.copyWith(
+                                      color: palette.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.0,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Direct UPI payout on completion',
+                              style: OrbitTypography.caption.copyWith(
+                                color: palette.success,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.surfaceElevated,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: palette.borderSubtle),
+                          ),
+                          child: Text(
+                            _liveRoute != null
+                                ? '${_liveRoute!.formattedDistance} · ${_liveRoute!.formattedDuration}'
+                                : '${distanceKm}km · ~$durationMin min',
+                            style: OrbitTypography.labelLarge.copyWith(
+                              color: palette.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Divider(height: 1, color: palette.divider),
+                    const SizedBox(height: 14),
+
+                    // Origin -> Venue Timeline
+                    OrbitRouteTimeline(
+                      originLabel: 'Your Current Location',
+                      destinationLabel: '$locationName · $address',
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Shoot Specs & Payout Breakdown Strip
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: palette.surfaceElevated,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.videocam_outlined,
+                                color: palette.primary,
+                                size: 16,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  shootType,
+                                  style: OrbitTypography.labelMedium.copyWith(
+                                    color: palette.textPrimary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Shoot: ₹${breakdown['shoot'] ?? 400}',
+                                style: OrbitTypography.caption.copyWith(
+                                  color: palette.textSecondary,
+                                ),
+                              ),
+                              Text(
+                                'Travel: ₹${breakdown['distance'] ?? 50}',
+                                style: OrbitTypography.caption.copyWith(
+                                  color: palette.textSecondary,
+                                ),
+                              ),
+                              Text(
+                                'Surge: +₹${breakdown['surge'] ?? 50}',
+                                style: OrbitTypography.caption.copyWith(
+                                  color: palette.success,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF023341),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFF0B2A38)),
-                        ),
-                        child: Text(
-                          '${distanceKm}km • ~${durationMin}min',
-                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const Divider(color: Color(0xFF0B2A38), height: 24),
-
-                  // ── Location & Shoot Specs ──
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF023341),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(Icons.location_on_outlined, color: Color(0xFFFF7100), size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(locationName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-                            const SizedBox(height: 2),
-                            Text(address, style: const TextStyle(color: OrbitColors.textSecondary, fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 10),
-
-                  // Shoot Specs Tag
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF023341),
-                      borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.videocam_outlined, color: Colors.white70, size: 16),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            shootType,
-                            style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                    const SizedBox(height: 16),
 
-                  const SizedBox(height: 14),
-
-                  // Transparent Earnings Breakdown Row
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF000000),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF0B2A38)),
+                    // Dominant Cobalt Accept Shoot CTA
+                    OrbitPrimaryButton(
+                      label: 'Accept Shoot',
+                      icon: Icons.arrow_forward_rounded,
+                      isLoading: _isResponding,
+                      height: 54,
+                      onPressed: () => _respond(accept: true),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        Text('Shoot: ₹${breakdown['shoot'] ?? 400}', style: const TextStyle(color: OrbitColors.textSecondary, fontSize: 11)),
-                        const Text('•', style: TextStyle(color: Colors.grey)),
-                        Text('Travel: ₹${breakdown['distance'] ?? 50}', style: const TextStyle(color: OrbitColors.textSecondary, fontSize: 11)),
-                        const Text('•', style: TextStyle(color: Colors.grey)),
-                        Text('Surge: ₹${breakdown['surge'] ?? 50}', style: const TextStyle(color: Color(0xFF22C55E), fontSize: 11, fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  // ── ACCEPT JOB DOMINANT CTA ──
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF22C55E),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        elevation: 4,
-                      ),
-                      onPressed: _isResponding ? null : () => _respond(accept: true),
-                      child: _isResponding
-                          ? const CircularProgressIndicator(color: Colors.black)
-                          : const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  'ACCEPT JOB',
-                                  style: TextStyle(
-                                    color: Colors.black,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.8,
-                                  ),
-                                ),
-                                SizedBox(width: 8),
-                                Icon(Icons.arrow_forward_rounded, color: Colors.black, size: 20),
-                              ],
-                            ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

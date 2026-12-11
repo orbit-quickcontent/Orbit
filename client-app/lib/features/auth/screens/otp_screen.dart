@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 import 'package:dio/dio.dart';
-import '../../../core/theme.dart';
 import '../../../core/api_client.dart';
+import '../../../core/theme/orbit_theme.dart';
+import '../../../shared/widgets/orbit_button.dart';
+import '../../../shared/widgets/orbit_card.dart';
 import '../providers/auth_provider.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
@@ -53,7 +56,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   Future<void> _verifyOtp(String otp) async {
     if (otp.length != 6) return;
-    setState(() { _isVerifying = true; _error = null; });
+    setState(() {
+      _isVerifying = true;
+      _error = null;
+    });
 
     try {
       final res = await apiClient.post('/auth/verify-otp', data: {
@@ -71,7 +77,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         );
         if (mounted) context.go('/personal-info');
       } else {
-        setState(() => _error = data['message'] ?? 'Invalid OTP');
+        setState(() => _error = data['message'] ?? 'Invalid verification code');
       }
     } on DioException catch (e) {
       setState(() => _error = e.response?.data['message'] ?? e.response?.data['error'] ?? 'Verification failed');
@@ -82,18 +88,21 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   Future<void> _resendOtp() async {
     if (_resendCountdown.value > 0) return;
-    setState(() { _isResending = true; _error = null; });
+    setState(() {
+      _isResending = true;
+      _error = null;
+    });
 
     try {
       await apiClient.post('/auth/send-otp', data: {'email': widget.email});
       _startResendTimer();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('OTP resent successfully')),
+          const SnackBar(content: Text('Verification code resent')),
         );
       }
     } on DioException catch (e) {
-      setState(() => _error = e.response?.data['message'] ?? 'Failed to resend OTP');
+      setState(() => _error = e.response?.data['message'] ?? 'Failed to resend code');
     } finally {
       if (mounted) setState(() => _isResending = false);
     }
@@ -101,164 +110,149 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: OrbitClientTheme.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, size: 18),
-          onPressed: () => context.pop(),
+    final palette = OrbitPalette.of(context);
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: OrbitTheme.systemUiFor(context),
+      child: Scaffold(
+        backgroundColor: palette.background,
+        appBar: AppBar(
+          backgroundColor: palette.background,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          leading: IconButton(
+            icon: Icon(LucideIcons.arrowLeft, size: 20, color: palette.textPrimary),
+            onPressed: () => context.pop(),
+          ),
         ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 24),
-
-              // Icon
-              Container(
-                width: 56, height: 56,
-                decoration: BoxDecoration(
-                  gradient: OrbitClientTheme.primaryGradient,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [BoxShadow(color: OrbitClientTheme.primaryFixed.withValues(alpha: 0.3), blurRadius: 16)],
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(
+              horizontal: OrbitSpacing.sidePadding,
+              vertical: OrbitSpacing.space12,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: palette.accent,
+                    borderRadius: OrbitRadius.input,
+                  ),
+                  child: Icon(LucideIcons.mailCheck, color: palette.onAccent, size: 24),
                 ),
-                child: const Icon(Icons.mark_email_read_outlined, color: Colors.white, size: 28),
-              ).animate().scale(duration: 300.ms, curve: Curves.easeOutCubic),
-
-              const SizedBox(height: 24),
-
-              Text('Verify your email', style: OrbitClientTheme.textTheme.headlineLarge)
-                  .animate(delay: 60.ms).fadeIn(duration: 250.ms).slideX(begin: -0.05),
-              const SizedBox(height: 8),
-
-              RichText(
-                text: TextSpan(
-                  style: OrbitClientTheme.textTheme.bodyMedium,
-                  children: [
-                    const TextSpan(text: 'Enter the 6-digit code sent to '),
-                    TextSpan(
-                      text: widget.email,
-                      style: const TextStyle(color: OrbitClientTheme.primaryFixed, fontWeight: FontWeight.w600),
-                    ),
-                  ],
+                const SizedBox(height: OrbitSpacing.space20),
+                Text(
+                  'Verify your email',
+                  style: OrbitTypography.headline.copyWith(color: palette.textPrimary),
                 ),
-              ).animate(delay: 100.ms).fadeIn(duration: 250.ms),
-
-              const SizedBox(height: 36),
-
-              // Pin code input
-              PinCodeTextField(
-                appContext: context,
-                length: 6,
-                controller: _otpController,
-                keyboardType: TextInputType.number,
-                animationType: AnimationType.fade,
-                pinTheme: PinTheme(
-                  shape: PinCodeFieldShape.box,
-                  borderRadius: BorderRadius.circular(12),
-                  fieldHeight: 52,
-                  fieldWidth: 44,
-                  activeColor: OrbitClientTheme.primaryFixed,
-                  selectedColor: OrbitClientTheme.primaryFixed,
-                  inactiveColor: OrbitClientTheme.outlineVariant,
-                  activeFillColor: OrbitClientTheme.surfaceHigh,
-                  selectedFillColor: OrbitClientTheme.surfaceHigh,
-                  inactiveFillColor: OrbitClientTheme.surfaceHigh,
+                const SizedBox(height: OrbitSpacing.space8),
+                Text(
+                  'Enter the 6-digit code sent to ${widget.email}',
+                  style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
                 ),
-                enableActiveFill: true,
-                cursorColor: OrbitClientTheme.primaryFixed,
-                textStyle: const TextStyle(
-                  color: OrbitClientTheme.onSurface,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-                onChanged: (_) => setState(() => _error = null),
-                onCompleted: _verifyOtp,
-              ),
-
-              const SizedBox(height: 8),
-
-              // Universal Sandbox Hint
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: OrbitClientTheme.surfaceHigh,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: OrbitClientTheme.outlineVariant),
-                ),
-                child: const Text(
-                  'Development & Test Master Bypass OTP: 123456',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: OrbitClientTheme.outline,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
+                const SizedBox(height: OrbitSpacing.space24),
+                OrbitCard(
+                  padding: const EdgeInsets.all(OrbitSpacing.space20),
+                  child: Column(
+                    children: [
+                      PinCodeTextField(
+                        appContext: context,
+                        length: 6,
+                        controller: _otpController,
+                        keyboardType: TextInputType.number,
+                        animationType: AnimationType.fade,
+                        pinTheme: PinTheme(
+                          shape: PinCodeFieldShape.box,
+                          borderRadius: BorderRadius.circular(OrbitRadius.r14),
+                          fieldHeight: 52,
+                          fieldWidth: 42,
+                          activeColor: palette.textPrimary,
+                          selectedColor: palette.accent,
+                          inactiveColor: palette.borderMedium,
+                          activeFillColor: palette.surfaceContainerLowest,
+                          selectedFillColor: palette.surfaceContainerLowest,
+                          inactiveFillColor: palette.surfaceContainerLowest,
+                        ),
+                        enableActiveFill: true,
+                        cursorColor: palette.textPrimary,
+                        textStyle: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                        onChanged: (_) => setState(() => _error = null),
+                        onCompleted: _verifyOtp,
+                      ),
+                      const SizedBox(height: OrbitSpacing.space12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: OrbitSpacing.space12,
+                          vertical: OrbitSpacing.space8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.surfaceMuted,
+                          borderRadius: OrbitRadius.input,
+                        ),
+                        child: Text(
+                          'Test code: 123456',
+                          textAlign: TextAlign.center,
+                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-
-              // Error
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(_error!, style: const TextStyle(color: OrbitClientTheme.error, fontSize: 13)),
+                if (_error != null) ...[
+                  const SizedBox(height: OrbitSpacing.space12),
+                  Container(
+                    padding: const EdgeInsets.all(OrbitSpacing.space12),
+                    decoration: BoxDecoration(
+                      color: palette.dangerSurface,
+                      borderRadius: OrbitRadius.input,
+                    ),
+                    child: Text(
+                      _error!,
+                      style: OrbitTypography.captionSemiBold.copyWith(color: palette.danger),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: OrbitSpacing.space24),
+                OrbitPrimaryButton(
+                  label: 'Verify code',
+                  onPressed: _isVerifying ? null : () => _verifyOtp(_otpController.text),
+                  isLoading: _isVerifying,
                 ),
-
-              const SizedBox(height: 24),
-
-              // Verify button
-              OrbitGradientButton(
-                label: 'Verify Code',
-                onPressed: _isVerifying ? null : () => _verifyOtp(_otpController.text),
-                isLoading: _isVerifying,
-              ),
-
-              const SizedBox(height: 12),
-
-              // Quick Auto-fill 123456 for instant testing
-              Center(
-                child: TextButton.icon(
+                const SizedBox(height: OrbitSpacing.space12),
+                OrbitSecondaryButton(
+                  label: 'Auto-fill test code (123456)',
+                  icon: LucideIcons.zap,
+                  height: OrbitSpacing.minTouchTarget,
                   onPressed: () {
                     _otpController.text = '123456';
                     _verifyOtp('123456');
                   },
-                  icon: const Icon(Icons.flash_on, size: 14, color: OrbitClientTheme.primaryFixed),
-                  label: const Text('Auto-Fill Master OTP (123456)', style: TextStyle(color: OrbitClientTheme.primaryFixed, fontSize: 12, fontWeight: FontWeight.bold)),
                 ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Resend Timer (Isolated with ValueListenableBuilder for zero re-render lag)
-              Center(
-                child: ValueListenableBuilder<int>(
-                  valueListenable: _resendCountdown,
-                  builder: (context, countdown, _) {
-                    return GestureDetector(
-                      onTap: countdown == 0 && !_isResending ? _resendOtp : null,
-                      child: Padding(
-                        padding: const EdgeInsets.all(8.0),
+                const SizedBox(height: OrbitSpacing.space16),
+                Center(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _resendCountdown,
+                    builder: (context, countdown, _) {
+                      return TextButton(
+                        onPressed: countdown == 0 && !_isResending ? _resendOtp : null,
                         child: Text(
                           countdown > 0
                               ? 'Resend code in ${countdown}s'
-                              : (_isResending ? 'Resending...' : 'Resend OTP'),
-                          style: OrbitClientTheme.textTheme.bodySmall?.copyWith(
-                            color: countdown == 0 ? OrbitClientTheme.primaryFixed : OrbitClientTheme.outline,
-                            fontWeight: countdown == 0 ? FontWeight.w600 : FontWeight.w400,
+                              : (_isResending ? 'Resending...' : 'Resend code'),
+                          style: OrbitTypography.bodySemiBold.copyWith(
+                            color: countdown == 0 ? palette.textPrimary : palette.textSecondary,
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/api_client.dart';
+import '../../../core/theme/orbit_theme.dart';
+import '../../../shared/widgets/orbit_button.dart';
+import '../../../shared/widgets/orbit_card.dart';
 
 class PersonalInfoScreen extends StatefulWidget {
   const PersonalInfoScreen({super.key});
@@ -17,14 +22,12 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
   bool _isLoading = false;
   String? _error;
   int _selectedPersonaIndex = 0;
-  bool _isAvatarMode = true;
 
   final List<Map<String, dynamic>> _personas = const [
-    {'name': 'Creator', 'icon': Icons.movie_creation_outlined, 'color': Color(0xFFFF7100)},
-    {'name': 'Professional', 'icon': Icons.business_center_outlined, 'color': Color(0xFFC9C2B2)},
-    {'name': 'Artist', 'icon': Icons.palette_outlined, 'color': Color(0xFFC9C2B2)},
-    {'name': 'Explorer', 'icon': Icons.explore_outlined, 'color': Color(0xFFC9C2B2)},
-    {'name': 'Visionary', 'icon': Icons.auto_awesome_outlined, 'color': Color(0xFFC9C2B2)},
+    {'name': 'Creator', 'icon': LucideIcons.clapperboard},
+    {'name': 'Business', 'icon': LucideIcons.briefcase},
+    {'name': 'Artist', 'icon': LucideIcons.sparkles},
+    {'name': 'Personal', 'icon': LucideIcons.user},
   ];
 
   @override
@@ -36,14 +39,16 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
   }
 
   Future<void> _submitInfo() async {
-    final name = _nameController.text.trim();
+    final rawName = _nameController.text.trim();
     final phone = _phoneController.text.trim();
     final address = _addressController.text.trim();
 
-    if (name.isEmpty) {
+    if (rawName.isEmpty) {
       setState(() => _error = 'Please enter your full name');
       return;
     }
+
+    final formattedName = OrbitFormat.capitalizeName(rawName, fallback: 'Guest');
 
     setState(() {
       _isLoading = true;
@@ -52,18 +57,14 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
 
     try {
       await apiClient.put('/users/me', data: {
-        'name': name,
+        'name': formattedName,
         'phone': phone,
         'address': address,
         'persona': _personas[_selectedPersonaIndex]['name'],
       });
-      if (mounted) {
-        context.go('/home');
-      }
+      if (mounted) context.go('/home');
     } catch (_) {
-      if (mounted) {
-        context.go('/home');
-      }
+      if (mounted) context.go('/home');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -71,372 +72,176 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedPersona = _personas[_selectedPersonaIndex];
+    final palette = OrbitPalette.of(context);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF000000),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text('Complete Your Profile', style: TextStyle(color: Color(0xFFFCF5E3), fontSize: 16)),
-        centerTitle: true,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 12),
-
-              // Title Section
-              const Text(
-                'Tell us about yourself',
-                style: TextStyle(
-                  color: Color(0xFFFCF5E3),
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: OrbitTheme.systemUiFor(context),
+      child: Scaffold(
+        backgroundColor: palette.background,
+        appBar: AppBar(
+          backgroundColor: palette.background,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Text(
+            'Complete profile',
+            style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+          ),
+        ),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(
+              horizontal: OrbitSpacing.sidePadding,
+              vertical: OrbitSpacing.space12,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Tell us about you',
+                  style: OrbitTypography.headline.copyWith(color: palette.textPrimary),
                 ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Customize your Orbit experience for faster matchmaking',
-                style: TextStyle(
-                  color: Color(0xFFC9C2B2),
-                  fontSize: 13,
+                const SizedBox(height: OrbitSpacing.space8),
+                Text(
+                  'Helps us match you with the right creators nearby.',
+                  style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
                 ),
-              ),
 
-              const SizedBox(height: 24),
+                const SizedBox(height: OrbitSpacing.space20),
 
-              // Avatar / Photo Selection
-              Center(
-                child: Column(
-                  children: [
-                    Stack(
-                      children: [
-                        Container(
-                          width: 88,
-                          height: 88,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFFF7100).withValues(alpha: 0.35),
-                                blurRadius: 16,
-                                spreadRadius: 2,
-                              ),
-                            ],
-                          ),
-                          child: Center(
-                            child: Icon(
-                              _isAvatarMode ? selectedPersona['icon'] as IconData : Icons.camera_alt,
-                              size: 40,
-                              color: const Color(0xFFFCF5E3),
-                            ),
-                          ),
-                        ),
-                        Positioned(
-                          bottom: 0,
-                          right: 0,
+                // Style Preset Chips
+                SizedBox(
+                  height: OrbitSpacing.minTouchTarget,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _personas.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: OrbitSpacing.space8),
+                    itemBuilder: (context, index) {
+                      final p = _personas[index];
+                      final isSelected = index == _selectedPersonaIndex;
+                      final fg = isSelected ? palette.onAccent : palette.textPrimary;
+                      return Material(
+                        color: isSelected ? palette.accent : palette.surface,
+                        shape: const StadiumBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          customBorder: const StadiumBorder(),
+                          onTap: () {
+                            OrbitMotion.selectionChanged();
+                            setState(() => _selectedPersonaIndex = index);
+                          },
                           child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFFF7100),
-                              shape: BoxShape.circle,
+                            padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.space16),
+                            decoration: BoxDecoration(
+                              borderRadius: OrbitRadius.pill,
+                              border: !isSelected && palette.cardBorder != null
+                                  ? Border.all(color: palette.cardBorder!, width: 1)
+                                  : null,
                             ),
-                            child: const Icon(Icons.edit, size: 14, color: Color(0xFF04061B)),
+                            child: Row(
+                              children: [
+                                Icon(p['icon'] as IconData, size: 16, color: fg),
+                                const SizedBox(width: OrbitSpacing.space8),
+                                Text(
+                                  p['name'] as String,
+                                  style: (isSelected ? OrbitTypography.bodyBold : OrbitTypography.bodySemiBold).copyWith(
+                                    color: fg,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF04061B),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: const Color(0xFF023341)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          GestureDetector(
-                            onTap: () => setState(() => _isAvatarMode = true),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: _isAvatarMode ? const Color(0xFF023341) : Colors.transparent,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(Icons.face, size: 14, color: Color(0xFFFCF5E3)),
-                                  SizedBox(width: 4),
-                                  Text('Avatar', style: TextStyle(color: Color(0xFFFCF5E3), fontSize: 11, fontWeight: FontWeight.w600)),
-                                ],
-                              ),
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () => setState(() => _isAvatarMode = false),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: !_isAvatarMode ? const Color(0xFF023341) : Colors.transparent,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(Icons.photo_camera_outlined, size: 14, color: Color(0xFFC9C2B2)),
-                                  SizedBox(width: 4),
-                                  Text('Photo', style: TextStyle(color: Color(0xFFC9C2B2), fontSize: 11, fontWeight: FontWeight.w600)),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(_personas.length, (index) {
-                          final p = _personas[index];
-                          final isSelected = index == _selectedPersonaIndex;
-                          return GestureDetector(
-                            onTap: () => setState(() => _selectedPersonaIndex = index),
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 4),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: isSelected ? const Color(0xFF023341) : const Color(0xFF04061B),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: isSelected ? const Color(0xFFFF7100) : const Color(0xFF0B2A38),
-                                  width: isSelected ? 1.5 : 1,
-                                ),
-                              ),
-                              child: Column(
-                                children: [
-                                  Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: isSelected ? const Color(0xFFFF7100).withValues(alpha: 0.18) : const Color(0xFF023341),
-                                    ),
-                                    child: Icon(
-                                      p['icon'] as IconData,
-                                      size: 18,
-                                      color: isSelected ? const Color(0xFFFF7100) : const Color(0xFFC9C2B2),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    p['name'] as String,
-                                    style: TextStyle(
-                                      color: isSelected ? const Color(0xFFFCF5E3) : const Color(0xFF8C877B),
-                                      fontSize: 10,
-                                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 18),
-
-              // ── Form Fields Card ───────────────────────────────────────────
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF04061B),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: const Color(0xFF023341)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Full Name
-                    const Text(
-                      'FULL NAME *',
-                      style: TextStyle(color: Color(0xFFFF7100), fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: _nameController,
-                      style: const TextStyle(color: Color(0xFFFCF5E3), fontSize: 14),
-                      decoration: InputDecoration(
-                        hintText: 'Enter your name',
-                        hintStyle: const TextStyle(color: Color(0xFF8C877B), fontSize: 14),
-                        filled: true,
-                        fillColor: const Color(0xFF023341),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0B2A38))),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0B2A38))),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFFF7100))),
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Phone
-                    const Text(
-                      'PHONE',
-                      style: TextStyle(color: Color(0xFFFF7100), fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF023341),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF0B2A38)),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        children: [
-                          const Text('+91', style: TextStyle(color: Color(0xFFC9C2B2), fontWeight: FontWeight.w600, fontSize: 14)),
-                          Container(margin: const EdgeInsets.symmetric(horizontal: 10), height: 20, width: 1, color: const Color(0xFF0E4B5E)),
-                          Expanded(
-                            child: TextField(
-                              controller: _phoneController,
-                              keyboardType: TextInputType.phone,
-                              style: const TextStyle(color: Color(0xFFFCF5E3), fontSize: 14),
-                              decoration: const InputDecoration(
-                                hintText: '10-digit mobile number',
-                                hintStyle: TextStyle(color: Color(0xFF8C877B), fontSize: 14),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('India mobile numbers only', style: TextStyle(color: Color(0xFF8C877B), fontSize: 10)),
-                        Text('0/10', style: TextStyle(color: Color(0xFF8C877B), fontSize: 10)),
-                      ],
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Address
-                    const Text(
-                      'ADDRESS',
-                      style: TextStyle(color: Color(0xFFFF7100), fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.5),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: _addressController,
-                      style: const TextStyle(color: Color(0xFFFCF5E3), fontSize: 14),
-                      maxLines: 2,
-                      decoration: InputDecoration(
-                        hintText: 'Enter your address',
-                        hintStyle: const TextStyle(color: Color(0xFF8C877B), fontSize: 14),
-                        filled: true,
-                        fillColor: const Color(0xFF023341),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0B2A38))),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF0B2A38))),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFFF7100))),
-                      ),
-                    ),
-
-                  ],
-                ),
-              ),
-
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF93000A).withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFFFB4AB)),
+                      );
+                    },
                   ),
-                  child: Row(
+                ),
+
+                const SizedBox(height: OrbitSpacing.space20),
+
+                OrbitCard(
+                  padding: const EdgeInsets.all(OrbitSpacing.space20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.error_outline, color: Color(0xFFFFB4AB), size: 16),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _error!,
-                          style: const TextStyle(color: Color(0xFFFFB4AB), fontSize: 12),
+                      Text(
+                        'Full name',
+                        style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                      ),
+                      const SizedBox(height: OrbitSpacing.space8),
+                      TextField(
+                        controller: _nameController,
+                        textCapitalization: TextCapitalization.words,
+                        style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: palette.surfaceContainerLowest,
+                          hintText: 'Utkarsh Sharma',
+                          prefixIcon: Icon(LucideIcons.user, size: 18, color: palette.textSecondary),
+                        ),
+                      ),
+                      const SizedBox(height: OrbitSpacing.space16),
+                      Text(
+                        'Phone number',
+                        style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                      ),
+                      const SizedBox(height: OrbitSpacing.space8),
+                      TextField(
+                        controller: _phoneController,
+                        keyboardType: TextInputType.phone,
+                        style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: palette.surfaceContainerLowest,
+                          hintText: '+91 9876543210',
+                          prefixIcon: Icon(LucideIcons.phone, size: 18, color: palette.textSecondary),
+                        ),
+                      ),
+                      const SizedBox(height: OrbitSpacing.space16),
+                      Text(
+                        'Default shoot address',
+                        style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                      ),
+                      const SizedBox(height: OrbitSpacing.space8),
+                      TextField(
+                        controller: _addressController,
+                        maxLines: 2,
+                        style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: palette.surfaceContainerLowest,
+                          hintText: 'Area or landmark',
+                          prefixIcon: Icon(LucideIcons.mapPin, size: 18, color: palette.textSecondary),
                         ),
                       ),
                     ],
                   ),
+                ),
+
+                if (_error != null) ...[
+                  const SizedBox(height: OrbitSpacing.space12),
+                  Container(
+                    padding: const EdgeInsets.all(OrbitSpacing.space12),
+                    decoration: BoxDecoration(
+                      color: palette.dangerSurface,
+                      borderRadius: OrbitRadius.input,
+                    ),
+                    child: Text(
+                      _error!,
+                      style: OrbitTypography.captionSemiBold.copyWith(color: palette.danger),
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: OrbitSpacing.space24),
+
+                OrbitPrimaryButton(
+                  label: 'Save & continue',
+                  icon: LucideIcons.arrowRight,
+                  isLoading: _isLoading,
+                  onPressed: _isLoading ? null : _submitInfo,
                 ),
               ],
-
-              const SizedBox(height: 20),
-
-              // ── Save Action Button ─────────────────────────────────────
-              GestureDetector(
-                onTap: _isLoading ? null : _submitInfo,
-                child: Container(
-                  width: double.infinity,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFFF7100), Color(0xFFFF9238)],
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFFF7100).withValues(alpha: 0.3),
-                        blurRadius: 20,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(color: Color(0xFFFCF5E3), strokeWidth: 2),
-                          )
-                        : const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                'Save & Continue',
-                                style: TextStyle(color: Color(0xFFFCF5E3), fontWeight: FontWeight.w700, fontSize: 14),
-                              ),
-                              SizedBox(width: 6),
-                              Icon(Icons.arrow_forward, color: Colors.white, size: 16),
-                            ],
-                          ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-            ],
+            ),
           ),
         ),
       ),

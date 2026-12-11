@@ -28,9 +28,13 @@ class ApiClient {
     // JWT Interceptor + Offline Fallback
     _dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) async {
-        final token = await _storage.read(key: 'orbit_access_token');
-        if (token != null) {
-          options.headers['Authorization'] = 'Bearer $token';
+        try {
+          final token = await _storage.read(key: 'orbit_access_token');
+          if (token != null) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+        } catch (_) {
+          // Proceed unauthenticated when secure storage is unavailable (e.g. keystore error or widget tests).
         }
         handler.next(options);
       },

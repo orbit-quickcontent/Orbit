@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/orbit_theme.dart';
 
-/// Semantic Status Pill Component for Partner App
+/// Adaptive Status Pill for Partner App
 class OrbitStatusPill extends StatelessWidget {
   final String label;
   final Color color;
+  final Color? backgroundColor;
   final IconData? icon;
 
   const OrbitStatusPill({
     super.key,
     required this.label,
     required this.color,
+    this.backgroundColor,
     this.icon,
   });
 
@@ -24,7 +26,8 @@ class OrbitStatusPill extends StatelessWidget {
         return OrbitStatusPill(
           label: status.replaceAll('_', ' '),
           color: OrbitColors.success,
-          icon: Icons.check_circle_outline,
+          backgroundColor: OrbitColors.successContainer,
+          icon: Icons.check_circle_outline_rounded,
         );
       case 'DISPATCHING':
       case 'PARTNER_OFFERED':
@@ -32,38 +35,46 @@ class OrbitStatusPill extends StatelessWidget {
       case 'EN_ROUTE':
       case 'SHOOTING':
       case 'UPLOADING':
+      case 'UPCOMING':
         return OrbitStatusPill(
           label: status.replaceAll('_', ' '),
-          color: OrbitColors.secondary,
-          icon: Icons.sync,
+          color: OrbitColors.accessibleOrangeLight,
+          backgroundColor: OrbitColors.orangeTint,
+          icon: Icons.schedule_rounded,
         );
       case 'PENDING':
       case 'OFFLINE':
         return OrbitStatusPill(
           label: status.replaceAll('_', ' '),
           color: OrbitColors.warning,
-          icon: Icons.access_time,
+          backgroundColor: OrbitColors.warningContainer,
+          icon: Icons.access_time_rounded,
         );
       case 'CANCELLED':
+      case 'CANCELED':
       case 'DECLINED':
       case 'REJECTED':
       default:
         return OrbitStatusPill(
           label: status.replaceAll('_', ' '),
           color: OrbitColors.danger,
-          icon: Icons.error_outline,
+          backgroundColor: OrbitColors.dangerContainer,
+          icon: Icons.cancel_outlined,
         );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final bg = backgroundColor ?? color.withValues(alpha: 0.12);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.space12, vertical: OrbitSpacing.space4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: OrbitSpacing.space12,
+        vertical: OrbitSpacing.space4,
+      ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: bg,
         borderRadius: OrbitRadius.roundedFull,
-        border: Border.all(color: color.withValues(alpha: 0.3), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -77,6 +88,7 @@ class OrbitStatusPill extends StatelessWidget {
             style: OrbitTypography.labelSmall.copyWith(
               color: color,
               fontWeight: FontWeight.w700,
+              letterSpacing: 0.2,
             ),
           ),
         ],

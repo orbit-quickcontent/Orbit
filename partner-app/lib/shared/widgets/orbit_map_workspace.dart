@@ -1,16 +1,17 @@
 import 'dart:async';
-import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:latlong2/latlong.dart' as ll;
+import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 import '../../core/config/map_config.dart';
+import '../../core/theme/orbit_theme.dart';
 import '../../features/map/data/routing_service.dart';
 import '../../services/location_service.dart';
 
 class DemandZone {
   final String name;
-  final LatLng center;
+  final ll.LatLng center;
   final double multiplier;
   final double radiusMeters;
   final Color color;
@@ -25,9 +26,16 @@ class DemandZone {
 }
 
 class OrbitMapWorkspace extends StatefulWidget {
+  @visibleForTesting
+  static Widget Function(BuildContext context, bool isDark, bool showRoute)?
+      previewBackdropBuilder;
+
   final bool isOnline;
   final bool isNavigating;
-  final LatLng? destination;
+  final bool? isDark;
+  final bool showVenuePill;
+  final String? activeBookingId;
+  final ll.LatLng? destination;
   final String? destinationAddress;
   final VoidCallback? onMenuPressed;
   final VoidCallback? onSearchPressed;
@@ -37,11 +45,16 @@ class OrbitMapWorkspace extends StatefulWidget {
   final List<DemandZone>? demandZones;
   final List<Map<String, dynamic>>? clientPins;
   final void Function(Map<String, dynamic>)? onClientPinTap;
+  final ValueChanged<RouteResult>? onRouteUpdated;
+  final double controlsBottomOffset;
 
   const OrbitMapWorkspace({
     super.key,
     required this.isOnline,
     this.isNavigating = false,
+    this.isDark,
+    this.showVenuePill = false,
+    this.activeBookingId,
     this.destination,
     this.destinationAddress,
     this.onMenuPressed,
@@ -52,6 +65,8 @@ class OrbitMapWorkspace extends StatefulWidget {
     this.demandZones,
     this.clientPins,
     this.onClientPinTap,
+    this.onRouteUpdated,
+    this.controlsBottomOffset = 240.0,
   });
 
   @override
@@ -59,51 +74,72 @@ class OrbitMapWorkspace extends StatefulWidget {
 }
 
 class _OrbitMapWorkspaceState extends State<OrbitMapWorkspace>
-    with TickerProviderStateMixin {
-  final MapController _mapController = MapController();
+    with SingleTickerProviderStateMixin {
+  static const String _partnerPinId = 'orbit_partner_pin';
+  static const String _clientPinId = 'orbit_client_pin';
+  static const String _clientLivePinId = 'orbit_client_pin_live';
+  static const String _destPinId = 'orbit_dest_pin';
+
+  ml.MapLibreMapController? _mapController;
   final RoutingService _routingService = RoutingService();
 
+  bool _styleLoaded = false;
+  bool _hasLocationPermission = false;
+  bool _imagesRegistered = false;
+  bool _syncInFlight = false;
+  bool _pendingSync = false;
+
   // Partner position & heading
-  LatLng _currentPosition = const LatLng(MapConfig.defaultLat, MapConfig.defaultLng);
-  LatLng _targetPosition = const LatLng(MapConfig.defaultLat, MapConfig.defaultLng);
+  ll.LatLng _currentPosition =
+      const ll.LatLng(MapConfig.defaultLat, MapConfig.defaultLng);
+  ll.LatLng _targetPosition =
+      const ll.LatLng(MapConfig.defaultLat, MapConfig.defaultLng);
+  ll.LatLng _animStartPos =
+      const ll.LatLng(MapConfig.defaultLat, MapConfig.defaultLng);
   double _currentHeading = 0.0;
+  double _animStartHeading = 0.0;
   double _targetHeading = 0.0;
 
-  // Active Route
+  // Active OSRM route
   RouteResult? _activeRoute;
 
-  // Position interpolation animation
-  late AnimationController _moveAnimController;
-  LatLng _animStartPos = const LatLng(MapConfig.defaultLat, MapConfig.defaultLng);
+  // Native MapLibre annotation handles
+  ml.Symbol? _partnerSymbol;
+  ml.Circle? _partnerPulseCircle;
+  ml.Symbol? _destinationSymbol;
+  final List<ml.Line> _routeLines = [];
+  final List<ml.Circle> _demandCircles = [];
+  final Map<String, Map<String, dynamic>> _pinDataBySymbolId = {};
 
-  // Radar Pulse animation
-  late AnimationController _pulseController;
-
+  late final AnimationController _moveAnimController;
   StreamSubscription<PartnerLocation>? _locSub;
 
-  final List<DemandZone> _defaultDemandZones = [
-    const DemandZone(
+  final List<DemandZone> _defaultDemandZones = const [
+    DemandZone(
       name: 'High Street Hub',
-      center: LatLng(18.5620, 73.7880),
+      center: ll.LatLng(18.5620, 73.7880),
       multiplier: 1.8,
       radiusMeters: 450,
       color: Color(0xFFEF4444),
     ),
-    const DemandZone(
+    DemandZone(
       name: 'Tech Park South',
-      center: LatLng(18.5530, 73.7820),
+      center: ll.LatLng(18.5530, 73.7820),
       multiplier: 1.4,
       radiusMeters: 380,
       color: Color(0xFFF59E0B),
     ),
-    const DemandZone(
+    DemandZone(
       name: 'Brewery Lane',
-      center: LatLng(18.5680, 73.7920),
+      center: ll.LatLng(18.5680, 73.7920),
       multiplier: 1.6,
       radiusMeters: 400,
       color: Color(0xFFFF9238),
     ),
   ];
+
+  bool get _effectiveIsDark =>
+      widget.isDark ?? OrbitPartnerPalette.of(context).isDark;
 
   @override
   void initState() {
@@ -111,14 +147,10 @@ class _OrbitMapWorkspaceState extends State<OrbitMapWorkspace>
 
     _moveAnimController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1000),
-    );
+      duration: const Duration(milliseconds: 900),
+    )..addListener(_onAnimationTick);
 
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2200),
-    )..repeat();
-
+    partnerLocationService.setActiveBookingId(widget.activeBookingId);
     _initLocation();
   }
 
@@ -126,522 +158,760 @@ class _OrbitMapWorkspaceState extends State<OrbitMapWorkspace>
   void didUpdateWidget(covariant OrbitMapWorkspace oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (widget.destination != oldWidget.destination && widget.destination != null) {
-      _calculateRoute(widget.destination!);
-    } else if (widget.destination == null && oldWidget.destination != null) {
-      setState(() => _activeRoute = null);
+    if (widget.activeBookingId != oldWidget.activeBookingId) {
+      partnerLocationService.setActiveBookingId(widget.activeBookingId);
+    }
+
+    if (widget.isOnline != oldWidget.isOnline) {
+      if (widget.isOnline || widget.isNavigating) {
+        partnerLocationService.startTracking(
+          sendToBackend: true,
+          bookingId: widget.activeBookingId,
+        );
+      } else {
+        partnerLocationService.stopTracking();
+      }
+      _updatePartnerMarker();
+    }
+
+    if (widget.destination != oldWidget.destination) {
+      if (widget.destination != null) {
+        _calculateRoute(widget.destination!);
+      } else {
+        setState(() => _activeRoute = null);
+        _scheduleAnnotationSync();
+      }
+    } else if (widget.clientPins != oldWidget.clientPins ||
+        widget.demandZones != oldWidget.demandZones ||
+        widget.destinationAddress != oldWidget.destinationAddress ||
+        widget.isDark != oldWidget.isDark) {
+      if (widget.isDark != oldWidget.isDark) {
+        _imagesRegistered = false;
+      }
+      _scheduleAnnotationSync();
     }
   }
 
   @override
   void dispose() {
     _locSub?.cancel();
+    _moveAnimController.removeListener(_onAnimationTick);
     _moveAnimController.dispose();
-    _pulseController.dispose();
+    _mapController?.onSymbolTapped.remove(_handleSymbolTap);
     super.dispose();
   }
 
+  void _onAnimationTick() {
+    if (!mounted) return;
+    final t = Curves.easeOutCubic.transform(_moveAnimController.value);
+    final lat = _animStartPos.latitude +
+        (_targetPosition.latitude - _animStartPos.latitude) * t;
+    final lng = _animStartPos.longitude +
+        (_targetPosition.longitude - _animStartPos.longitude) * t;
+    final heading =
+        _animStartHeading + (_targetHeading - _animStartHeading) * t;
+
+    _currentPosition = ll.LatLng(lat, lng);
+    _currentHeading = heading;
+    _updatePartnerMarker();
+  }
+
   Future<void> _initLocation() async {
+    final granted = await partnerLocationService.hasGrantedPermission();
     final loc = await partnerLocationService.getCurrentLocation();
+    final grantedNow =
+        granted || await partnerLocationService.hasGrantedPermission();
     if (!mounted) return;
 
     setState(() {
+      _hasLocationPermission = grantedNow;
       _currentPosition = loc.position;
       _targetPosition = loc.position;
       _currentHeading = loc.heading;
       _targetHeading = loc.heading;
     });
 
-    try {
-      _mapController.move(_currentPosition, MapConfig.defaultZoom);
-    } catch (_) {}
-
-    if (widget.isOnline) {
-      await partnerLocationService.startTracking();
+    if (_mapController != null && widget.destination == null) {
+      try {
+        await _mapController!.animateCamera(
+          ml.CameraUpdate.newLatLngZoom(
+              _toMl(_currentPosition), MapConfig.defaultZoom),
+        );
+      } catch (_) {}
     }
 
-    _locSub = partnerLocationService.onLocationChanged.listen((loc) {
+    if (widget.isOnline || widget.isNavigating) {
+      await partnerLocationService.startTracking(
+        sendToBackend: true,
+        bookingId: widget.activeBookingId,
+      );
+    }
+
+    _locSub = partnerLocationService.onLocationChanged.listen((updated) {
       if (!mounted) return;
-      _onNewLocation(loc);
+      _onNewLocation(updated);
     });
 
     if (widget.destination != null) {
-      _calculateRoute(widget.destination!);
+      await _calculateRoute(widget.destination!);
+    } else {
+      _scheduleAnnotationSync();
     }
   }
 
   void _onNewLocation(PartnerLocation loc) {
     _animStartPos = _currentPosition;
+    _animStartHeading = _currentHeading;
     _targetPosition = loc.position;
     _targetHeading = loc.heading;
 
-    _moveAnimController.reset();
-    _moveAnimController.forward();
-
-    _moveAnimController.addListener(() {
-      if (!mounted) return;
-      final t = CurvedAnimation(parent: _moveAnimController, curve: Curves.easeOutCubic).value;
-      final lat = _animStartPos.latitude + (_targetPosition.latitude - _animStartPos.latitude) * t;
-      final lng = _animStartPos.longitude + (_targetPosition.longitude - _animStartPos.longitude) * t;
-      final head = _currentHeading + (_targetHeading - _currentHeading) * t;
-
-      setState(() {
-        _currentPosition = LatLng(lat, lng);
-        _currentHeading = head;
-      });
-    });
+    _moveAnimController
+      ..reset()
+      ..forward();
   }
 
-  Future<void> _calculateRoute(LatLng dest) async {
+  Future<void> _calculateRoute(ll.LatLng dest) async {
     final route = await _routingService.getRoute(
       origin: _currentPosition,
       destination: dest,
     );
 
-    if (mounted) {
-      setState(() {
-        _activeRoute = route;
-      });
+    if (!mounted) return;
+    setState(() {
+      _activeRoute = route;
+    });
+    widget.onRouteUpdated?.call(route);
+    _scheduleAnnotationSync();
 
-      // Fit route bounds
-      if (route.points.length > 1) {
-        final bounds = LatLngBounds.fromPoints(route.points);
-        try {
-          _mapController.fitCamera(
-            CameraFit.bounds(
-              bounds: bounds,
-              padding: const EdgeInsets.only(top: 100, bottom: 260, left: 50, right: 50),
-            ),
-          );
-        } catch (_) {}
+    if (_mapController != null && route.points.length > 1) {
+      await _fitRouteBounds(route.points);
+    }
+  }
+
+  Future<void> _fitRouteBounds(List<ll.LatLng> points) async {
+    final controller = _mapController;
+    if (controller == null || points.isEmpty) return;
+
+    double south = points.first.latitude;
+    double north = points.first.latitude;
+    double west = points.first.longitude;
+    double east = points.first.longitude;
+
+    for (final pt in points) {
+      if (pt.latitude < south) south = pt.latitude;
+      if (pt.latitude > north) north = pt.latitude;
+      if (pt.longitude < west) west = pt.longitude;
+      if (pt.longitude > east) east = pt.longitude;
+    }
+
+    try {
+      await controller.animateCamera(
+        ml.CameraUpdate.newLatLngBounds(
+          ml.LatLngBounds(
+            southwest: ml.LatLng(south, west),
+            northeast: ml.LatLng(north, east),
+          ),
+          left: 48,
+          top: 120,
+          right: 48,
+          bottom: widget.controlsBottomOffset + 24,
+        ),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _onMapCreated(ml.MapLibreMapController controller) async {
+    _mapController = controller;
+    controller.onSymbolTapped.add(_handleSymbolTap);
+  }
+
+  Future<void> _onStyleLoaded() async {
+    if (!mounted || _mapController == null) return;
+    _styleLoaded = true;
+    await _registerOrbitImages();
+    _scheduleAnnotationSync();
+
+    if (_activeRoute != null && _activeRoute!.points.length > 1) {
+      await _fitRouteBounds(_activeRoute!.points);
+    } else if (widget.destination == null) {
+      try {
+        await _mapController!.animateCamera(
+          ml.CameraUpdate.newLatLngZoom(
+            _toMl(_currentPosition),
+            widget.isNavigating ? 15.8 : MapConfig.defaultZoom,
+          ),
+        );
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _registerOrbitImages() async {
+    final controller = _mapController;
+    if (controller == null || _imagesRegistered) return;
+
+    final dark = mounted ? _effectiveIsDark : false;
+    try {
+      final partnerBytes = await _renderPinBitmap(
+        fillColor: dark ? const Color(0xFF04061B) : const Color(0xFFFFFFFF),
+        ringColor: const Color(0xFFFF7100),
+        coreColor: const Color(0xFFFF7100),
+        hasDirectionTip: true,
+      );
+      final clientBytes = await _renderPinBitmap(
+        fillColor: dark ? const Color(0xFF04061B) : const Color(0xFFFFFFFF),
+        ringColor: dark ? const Color(0xFFFCF5E3) : const Color(0xFF04061B),
+        coreColor: const Color(0xFFFF7100),
+      );
+      final liveClientBytes = await _renderPinBitmap(
+        fillColor: dark ? const Color(0xFF04061B) : const Color(0xFFFFFFFF),
+        ringColor: const Color(0xFF15803D),
+        coreColor: const Color(0xFF15803D),
+      );
+      final destBytes = await _renderPinBitmap(
+        fillColor: const Color(0xFF04061B),
+        ringColor: const Color(0xFFFCF5E3),
+        coreColor: const Color(0xFFFF7100),
+        isDiamond: true,
+      );
+
+      await Future.wait([
+        controller.addImage(_partnerPinId, partnerBytes),
+        controller.addImage(_clientPinId, clientBytes),
+        controller.addImage(_clientLivePinId, liveClientBytes),
+        controller.addImage(_destPinId, destBytes),
+      ]);
+      _imagesRegistered = true;
+    } catch (_) {}
+  }
+
+  Future<Uint8List> _renderPinBitmap({
+    required Color fillColor,
+    required Color ringColor,
+    required Color coreColor,
+    bool isDiamond = false,
+    bool hasDirectionTip = false,
+  }) async {
+    const double size = 64.0;
+    const double center = size / 2;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+
+    if (hasDirectionTip) {
+      final tipPaint = Paint()..color = ringColor;
+      final tipPath = Path()
+        ..moveTo(center, 4)
+        ..lineTo(center - 10, 19)
+        ..lineTo(center + 10, 19)
+        ..close();
+      canvas.drawPath(tipPath, tipPaint);
+    }
+
+    if (isDiamond) {
+      canvas.save();
+      canvas.translate(center, center);
+      canvas.rotate(0.785398); // 45 deg
+      final rect = Rect.fromCenter(center: Offset.zero, width: 32, height: 32);
+      final rRect = RRect.fromRectAndRadius(rect, const Radius.circular(6));
+      canvas.drawRRect(rRect, Paint()..color = fillColor);
+      canvas.drawRRect(
+        rRect,
+        Paint()
+          ..color = ringColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5,
+      );
+      canvas.restore();
+      canvas.drawCircle(
+        const Offset(center, center),
+        6,
+        Paint()..color = coreColor,
+      );
+    } else {
+      canvas.drawCircle(
+        const Offset(center, center),
+        22,
+        Paint()..color = fillColor,
+      );
+      canvas.drawCircle(
+        const Offset(center, center),
+        20,
+        Paint()
+          ..color = ringColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5,
+      );
+      canvas.drawCircle(
+        const Offset(center, center),
+        7,
+        Paint()..color = coreColor,
+      );
+    }
+
+    final picture = recorder.endRecording();
+    final img = await picture.toImage(size.toInt(), size.toInt());
+    final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
+    return byteData!.buffer.asUint8List();
+  }
+
+  void _scheduleAnnotationSync() {
+    if (!_styleLoaded || _mapController == null) return;
+    if (_syncInFlight) {
+      _pendingSync = true;
+      return;
+    }
+    _syncAllAnnotations();
+  }
+
+  Future<void> _syncAllAnnotations() async {
+    final controller = _mapController;
+    if (controller == null || !_styleLoaded || !mounted) return;
+
+    _syncInFlight = true;
+    try {
+      await _syncDemandZones(controller);
+      await _syncRouteLines(controller);
+      await _syncClientAndDestinationSymbols(controller);
+      await _updatePartnerMarker();
+    } catch (_) {
+    } finally {
+      _syncInFlight = false;
+      if (_pendingSync && mounted) {
+        _pendingSync = false;
+        _syncAllAnnotations();
       }
     }
   }
 
-  void _recenterOnPartner() {
+  Future<void> _syncDemandZones(ml.MapLibreMapController controller) async {
+    if (_demandCircles.isNotEmpty) {
+      await controller.removeCircles(List<ml.Circle>.from(_demandCircles));
+      _demandCircles.clear();
+    }
+
+    final zones = widget.demandZones ?? _defaultDemandZones;
+    final options = zones
+        .map(
+          (z) => ml.CircleOptions(
+            geometry: _toMl(z.center),
+            circleRadius: (z.radiusMeters / 12.0).clamp(18.0, 48.0),
+            circleColor: _toHex(z.color),
+            circleOpacity: 0.16,
+            circleStrokeWidth: 1.5,
+            circleStrokeColor: _toHex(z.color),
+            circleStrokeOpacity: 0.55,
+          ),
+        )
+        .toList();
+
+    if (options.isNotEmpty) {
+      final created = await controller.addCircles(options);
+      _demandCircles.addAll(created);
+    }
+  }
+
+  Future<void> _syncRouteLines(ml.MapLibreMapController controller) async {
+    if (_routeLines.isNotEmpty) {
+      await controller.removeLines(List<ml.Line>.from(_routeLines));
+      _routeLines.clear();
+    }
+
+    final route = _activeRoute;
+    if (route == null || route.points.length < 2) return;
+
+    final geometry = route.points.map(_toMl).toList();
+    final created = await controller.addLines([
+      ml.LineOptions(
+        geometry: geometry,
+        lineColor: '#FF7100',
+        lineWidth: 10.0,
+        lineOpacity: 0.24,
+      ),
+      ml.LineOptions(
+        geometry: geometry,
+        lineColor: '#FF7100',
+        lineWidth: 4.5,
+        lineOpacity: 0.96,
+      ),
+    ]);
+    _routeLines.addAll(created);
+  }
+
+  Future<void> _syncClientAndDestinationSymbols(
+    ml.MapLibreMapController controller,
+  ) async {
+    // Clear existing client & destination symbols (preserve partner symbol)
+    for (final symbol in List<ml.Symbol>.from(controller.symbols)) {
+      if (symbol.id != _partnerSymbol?.id) {
+        await controller.removeSymbol(symbol);
+      }
+    }
+    _destinationSymbol = null;
+    _pinDataBySymbolId.clear();
+
+    final dark = mounted ? _effectiveIsDark : false;
+    final labelColor = dark ? '#FCF5E3' : '#04061B';
+    final haloColor = dark ? '#04061B' : '#FFFFFF';
+
+    final pins = widget.clientPins ?? [];
+    for (final cl in pins) {
+      final lat = (cl['lat'] as num?)?.toDouble() ??
+          (cl['latitude'] as num?)?.toDouble() ??
+          (_currentPosition.latitude +
+              (((cl['xRatio'] as num?)?.toDouble() ?? 0.5) - 0.5) * 0.035);
+      final lng = (cl['lng'] as num?)?.toDouble() ??
+          (cl['longitude'] as num?)?.toDouble() ??
+          (_currentPosition.longitude +
+              (((cl['yRatio'] as num?)?.toDouble() ?? 0.5) - 0.5) * 0.035);
+
+      final name = cl['clientName']?.toString() ??
+          cl['name']?.toString() ??
+          'Client Shoot';
+      final pkg = cl['price'] != null
+          ? '₹${cl['price']}'
+          : (cl['pkg']?.toString() ?? '₹1,999');
+      final isLive =
+          cl['isLiveClient'] == true || (cl['job']?['isLiveClient'] == true);
+
+      final symbol = await controller.addSymbol(
+        ml.SymbolOptions(
+          geometry: ml.LatLng(lat, lng),
+          iconImage: isLive ? _clientLivePinId : _clientPinId,
+          iconSize: 0.72,
+          textField: '$name • $pkg',
+          textSize: 11.0,
+          textColor: labelColor,
+          textHaloColor: haloColor,
+          textHaloWidth: 1.8,
+          textOffset: const Offset(0, 1.5),
+          textAnchor: 'top',
+        ),
+        {'pin': cl},
+      );
+      _pinDataBySymbolId[symbol.id] = cl;
+    }
+
+    if (widget.destination != null) {
+      final destTitle = widget.destinationAddress ?? 'Shoot Location';
+      final eta = _activeRoute?.formattedArrivalTime ?? 'ETA';
+      _destinationSymbol = await controller.addSymbol(
+        ml.SymbolOptions(
+          geometry: _toMl(widget.destination!),
+          iconImage: _destPinId,
+          iconSize: 0.85,
+          textField: '$destTitle ($eta)',
+          textSize: 12.0,
+          textColor: labelColor,
+          textHaloColor: haloColor,
+          textHaloWidth: 2.0,
+          textOffset: const Offset(0, 1.6),
+          textAnchor: 'top',
+        ),
+      );
+    }
+  }
+
+  Future<void> _updatePartnerMarker() async {
+    final controller = _mapController;
+    if (controller == null || !_styleLoaded || !mounted) return;
+
+    final mlPos = _toMl(_currentPosition);
+    final pulseColor = widget.isOnline ? '#FF7100' : '#9C9892';
+
+    try {
+      if (_partnerPulseCircle == null) {
+        _partnerPulseCircle = await controller.addCircle(
+          ml.CircleOptions(
+            geometry: mlPos,
+            circleRadius: widget.isOnline ? 16.0 : 11.0,
+            circleColor: pulseColor,
+            circleOpacity: widget.isOnline ? 0.22 : 0.14,
+            circleStrokeWidth: 1.5,
+            circleStrokeColor: pulseColor,
+            circleStrokeOpacity: 0.55,
+          ),
+        );
+      } else {
+        await controller.updateCircle(
+          _partnerPulseCircle!,
+          ml.CircleOptions(
+            geometry: mlPos,
+            circleRadius: widget.isOnline ? 16.0 : 11.0,
+            circleColor: pulseColor,
+            circleOpacity: widget.isOnline ? 0.22 : 0.14,
+            circleStrokeColor: pulseColor,
+          ),
+        );
+      }
+
+      if (_partnerSymbol == null) {
+        _partnerSymbol = await controller.addSymbol(
+          ml.SymbolOptions(
+            geometry: mlPos,
+            iconImage: _partnerPinId,
+            iconSize: 0.80,
+            iconRotate: _currentHeading,
+          ),
+        );
+      } else {
+        await controller.updateSymbol(
+          _partnerSymbol!,
+          ml.SymbolOptions(
+            geometry: mlPos,
+            iconRotate: _currentHeading,
+          ),
+        );
+      }
+    } catch (_) {}
+  }
+
+  void _handleSymbolTap(ml.Symbol symbol) {
+    if (symbol.id == _partnerSymbol?.id ||
+        symbol.id == _destinationSymbol?.id) {
+      return;
+    }
+
+    final raw = _pinDataBySymbolId[symbol.id] ??
+        symbol.data?['pin'] as Map<String, dynamic>?;
+    if (raw == null) return;
+
+    HapticFeedback.selectionClick();
+    final job = raw['job'];
+    if (job is Map<String, dynamic>) {
+      widget.onClientPinTap?.call(raw);
+    } else {
+      widget.onClientPinTap?.call(raw);
+    }
+  }
+
+  Future<void> _recenterOnPartner() async {
     HapticFeedback.lightImpact();
     try {
-      _mapController.move(_currentPosition, MapConfig.defaultZoom);
+      await _mapController?.animateCamera(
+        ml.CameraUpdate.newLatLngZoom(
+          _toMl(_currentPosition),
+          widget.isNavigating ? 16.0 : MapConfig.defaultZoom,
+        ),
+      );
     } catch (_) {}
     widget.onRecenterPressed?.call();
   }
 
+  ml.LatLng _toMl(ll.LatLng pt) => ml.LatLng(pt.latitude, pt.longitude);
+
+  String _toHex(Color c) {
+    final argb = c.toARGB32() & 0x00FFFFFF;
+    return '#${argb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final zones = widget.demandZones ?? _defaultDemandZones;
-
-    // Convert raw client pins into LatLng markers
-    final clientMarkers = _buildClientMarkers();
+    final palette = OrbitPartnerPalette.of(context);
+    final dark = _effectiveIsDark;
 
     return Stack(
       children: [
-        // ── 1. MapLibre / OpenStreetMap Vector Tile Layer ──────────────────
-        FlutterMap(
-          mapController: _mapController,
-          options: MapOptions(
-            initialCenter: _currentPosition,
-            initialZoom: MapConfig.defaultZoom,
-            minZoom: 4,
-            maxZoom: 19,
-            interactionOptions: const InteractionOptions(
-              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+        // ── 1. MapLibre GL Vector Map ───────────────────────────────────────
+        if (OrbitMapWorkspace.previewBackdropBuilder != null)
+          Positioned.fill(
+            child: OrbitMapWorkspace.previewBackdropBuilder!(
+              context,
+              dark,
+              widget.destination != null,
             ),
+          )
+        else
+          ml.MapLibreMap(
+          key: ValueKey('partner_map_$dark'),
+          styleString: MapConfig.activeStyleUrl(isDark: dark),
+          initialCameraPosition: ml.CameraPosition(
+            target: _toMl(_currentPosition),
+            zoom: widget.isNavigating ? 15.8 : MapConfig.defaultZoom,
           ),
-          children: [
-            // Dark Matter / Voyager Tile Provider
-            TileLayer(
-              urlTemplate: MapConfig.darkTileUrl,
-              subdomains: MapConfig.subdomains,
-              userAgentPackageName: 'app.orbit.partner',
-              maxZoom: 19,
-              tileBuilder: (context, tileWidget, tile) {
-                return ColorFiltered(
-                  colorFilter: const ColorFilter.matrix(<double>[
-                    0.9, 0, 0, 0, 0,
-                    0, 0.9, 0, 0, 0,
-                    0, 0, 0.9, 0, 0,
-                    0, 0, 0, 1, 0,
-                  ]),
-                  child: tileWidget,
-                );
-              },
-            ),
-
-            // Demand Hotspot Circles
-            CircleLayer(
-              circles: zones.map((z) {
-                return CircleMarker(
-                  point: z.center,
-                  radius: z.radiusMeters / 10.0,
-                  useRadiusInMeter: false,
-                  color: z.color.withValues(alpha: 0.15),
-                  borderColor: z.color.withValues(alpha: 0.45),
-                  borderStrokeWidth: 1.5,
-                );
-              }).toList(),
-            ),
-
-            // Active OSRM Route Polyline
-            if (_activeRoute != null && _activeRoute!.points.isNotEmpty) ...[
-              // Outer glow line
-              PolylineLayer(
-                polylines: [
-                  Polyline(
-                    points: _activeRoute!.points,
-                    color: const Color(0xFFFF7100).withValues(alpha: 0.35),
-                    strokeWidth: 9.0,
-                    strokeCap: StrokeCap.round,
-                    strokeJoin: StrokeJoin.round,
-                  ),
-                  // Core crisp line
-                  Polyline(
-                    points: _activeRoute!.points,
-                    color: const Color(0xFFFF7100),
-                    strokeWidth: 4.5,
-                    strokeCap: StrokeCap.round,
-                    strokeJoin: StrokeJoin.round,
-                  ),
-                ],
-              ),
-            ],
-
-            // Dynamic Client Shoot Pins Layer
-            MarkerLayer(
-              markers: clientMarkers,
-            ),
-
-            // Destination Marker & Floating Arrival ETA Badge
-            if (widget.destination != null)
-              MarkerLayer(
-                markers: [
-                  Marker(
-                    point: widget.destination!,
-                    width: 140,
-                    height: 80,
-                    child: _DestinationMarker(
-                      arrivalText: _activeRoute?.formattedArrivalTime ?? 'Arrival',
-                      etaText: _activeRoute?.formattedDuration ?? 'Calculating...',
-                      address: widget.destinationAddress ?? 'Shoot Location',
-                    ),
-                  ),
-                ],
-              ),
-
-            // Smooth Live Partner Vehicle Marker
-            MarkerLayer(
-              markers: [
-                Marker(
-                  point: _currentPosition,
-                  width: 70,
-                  height: 70,
-                  child: _PartnerVehicleMarker(
-                    heading: _currentHeading,
-                    isOnline: widget.isOnline,
-                    pulseValue: _pulseController.value,
-                  ),
-                ),
-              ],
-            ),
+          onMapCreated: _onMapCreated,
+          onStyleLoadedCallback: _onStyleLoaded,
+          compassEnabled: true,
+          compassViewPosition: ml.CompassViewPosition.topLeft,
+          attributionButtonPosition: ml.AttributionButtonPosition.bottomRight,
+          rotateGesturesEnabled: true,
+          tiltGesturesEnabled: true,
+          myLocationEnabled: _hasLocationPermission,
+          myLocationTrackingMode: _hasLocationPermission
+              ? (widget.isNavigating
+                  ? ml.MyLocationTrackingMode.trackingCompass
+                  : ml.MyLocationTrackingMode.tracking)
+              : ml.MyLocationTrackingMode.none,
+          myLocationRenderMode: _hasLocationPermission
+              ? ml.MyLocationRenderMode.compass
+              : ml.MyLocationRenderMode.normal,
+          annotationOrder: const [
+            ml.AnnotationType.circle,
+            ml.AnnotationType.line,
+            ml.AnnotationType.symbol,
+            ml.AnnotationType.fill,
+          ],
+          annotationConsumeTapEvents: const [
+            ml.AnnotationType.symbol,
           ],
         ),
 
-        // ── 2. Floating Map Action Controls ────────────────────────────────
-        // Recenter / Locate Me Button (Right side)
-        Positioned(
-          right: 16,
-          bottom: 240,
-          child: GestureDetector(
-            onTap: _recenterOnPartner,
-            child: Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: const Color(0xFF04061B),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFF0B2A38), width: 1.2),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.4),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
+        // ── 2. Optional Top Venue Pill (matching screenshot style) ─────────
+        if (widget.showVenuePill &&
+            widget.destination != null &&
+            widget.destinationAddress != null)
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 68,
+            left: 56,
+            right: 56,
+            child: Center(
+              child: GestureDetector(
+                onTap: () {
+                  final route = _activeRoute;
+                  if (route != null && route.points.length > 1) {
+                    _fitRouteBounds(route.points);
+                  } else {
+                    _recenterOnPartner();
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 9,
                   ),
-                ],
-              ),
-              child: const Icon(
-                Icons.my_location_rounded,
-                color: Color(0xFFFF7100),
-                size: 22,
-              ),
-            ),
-          ),
-        ),
-
-        // Safety Shield Button (Bottom-Left above sheet)
-        Positioned(
-          left: 16,
-          bottom: 240,
-          child: GestureDetector(
-            onTap: widget.onSafetyPressed,
-            child: Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: const Color(0xFF04061B),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.4), width: 1.2),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.15),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.shield_rounded,
-                color: Color(0xFFEF4444),
-                size: 22,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  List<Marker> _buildClientMarkers() {
-    final markers = <Marker>[];
-    final pins = widget.clientPins ?? [];
-
-    for (final cl in pins) {
-      final lat = cl['lat'] as double? ?? cl['latitude'] as double? ?? (18.5596 + ((cl['xRatio'] as double? ?? 0.5) - 0.5) * 0.04);
-      final lng = cl['lng'] as double? ?? cl['longitude'] as double? ?? (73.7857 + ((cl['yRatio'] as double? ?? 0.5) - 0.5) * 0.04);
-      final name = cl['clientName'] ?? cl['name'] ?? 'Client Shoot';
-      final pkg = cl['price'] != null ? '₹${cl['price']}' : (cl['pkg'] ?? '₹1,999');
-
-      markers.add(
-        Marker(
-          point: LatLng(lat, lng),
-          width: 140,
-          height: 50,
-          child: GestureDetector(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              if (cl['job'] != null) {
-                widget.onClientPinTap?.call(cl['job']);
-              } else {
-                widget.onClientPinTap?.call(cl);
-              }
-            },
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF04061B).withValues(alpha: 0.94),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFFF7100).withValues(alpha: 0.6), width: 1.2),
-                    boxShadow: [
-                      BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 8),
-                    ],
+                    color: palette.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: palette.borderSubtle),
+                    boxShadow: palette.cardShadow,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF22C55E)),
-                      ),
-                      const SizedBox(width: 5),
                       Flexible(
                         child: Text(
-                          name,
-                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                          widget.destinationAddress!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          style: OrbitTypography.labelMedium.copyWith(
+                            color: palette.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Text(
-                        pkg,
-                        style: const TextStyle(color: Color(0xFFFF7100), fontSize: 10, fontWeight: FontWeight.w900),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: palette.textSecondary,
+                        size: 18,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 2),
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Color(0xFFFF7100),
-                    boxShadow: [BoxShadow(color: Color(0xFFFF7100), blurRadius: 4)],
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      );
-    }
 
-    return markers;
-  }
-}
-
-/// Sleek Mobility Vehicle / Rider Marker (Uber-style 3D Car / Creator Icon)
-class _PartnerVehicleMarker extends StatelessWidget {
-  final double heading;
-  final bool isOnline;
-  final double pulseValue;
-
-  const _PartnerVehicleMarker({
-    required this.heading,
-    required this.isOnline,
-    required this.pulseValue,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: AlwaysStoppedAnimation(pulseValue),
-      builder: (context, child) {
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            // Radar pulse waves when online
-            if (isOnline) ...[
-              Container(
-                width: 32 + (pulseValue * 36),
-                height: 32 + (pulseValue * 36),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: const Color(0xFFFF7100).withValues(alpha: (1.0 - pulseValue).clamp(0.0, 1.0) * 0.4),
-                    width: 1.5,
-                  ),
-                ),
-              ),
-              Container(
-                width: 22 + (((pulseValue + 0.5) % 1.0) * 28),
-                height: 22 + (((pulseValue + 0.5) % 1.0) * 28),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: const Color(0xFFFF7100).withValues(alpha: (1.0 - ((pulseValue + 0.5) % 1.0)).clamp(0.0, 1.0) * 0.3),
-                    width: 1.2,
-                  ),
-                ),
-              ),
-            ],
-
-            // Directional Vehicle Marker
-            Transform.rotate(
-              angle: (heading * math.pi) / 180.0,
+        // ── 3. Active Navigation ETA Pill (when routing to shoot) ──────────
+        if (widget.destination != null && _activeRoute != null)
+          Positioned(
+            left: 72,
+            right: 72,
+            bottom: widget.controlsBottomOffset + 4,
+            child: Center(
               child: Container(
-                width: 40,
-                height: 40,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFF04061B),
-                  border: Border.all(color: const Color(0xFFFF7100), width: 2.2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFF7100).withValues(alpha: 0.4),
-                      blurRadius: 12,
-                      spreadRadius: 2,
+                  color: palette.surface.withValues(alpha: 0.96),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: palette.primary.withValues(alpha: 0.25),
+                    width: 1.0,
+                  ),
+                  boxShadow: palette.cardShadow,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.navigation_rounded,
+                      color: palette.accentText,
+                      size: 14,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        '${_activeRoute!.formattedDistance} · ${_activeRoute!.formattedDuration} · ETA ${_activeRoute!.formattedArrivalTime}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: OrbitTypography.caption.copyWith(
+                          color: palette.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                child: const Center(
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Forward orientation arrow
-                      Positioned(
-                        top: 2,
-                        child: Icon(Icons.arrow_drop_up_rounded, color: Color(0xFFFF7100), size: 18),
-                      ),
-                      Icon(
-                        Icons.videocam_rounded,
-                        color: Colors.white,
-                        size: 16,
-                      ),
-                    ],
-                  ),
+              ),
+            ),
+          ),
+
+        // ── 4. Floating Map Action Controls ────────────────────────────────
+        Positioned(
+          right: 16,
+          bottom: widget.controlsBottomOffset,
+          child: Material(
+            color: palette.surface,
+            shape: const CircleBorder(),
+            elevation: 0,
+            child: InkWell(
+              onTap: _recenterOnPartner,
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: palette.borderSubtle, width: 1),
+                  boxShadow: palette.cardShadow,
+                ),
+                child: Icon(
+                  Icons.my_location_rounded,
+                  color: palette.accentText,
+                  size: 21,
                 ),
               ),
             ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// Uber-style Destination Pin & Floating Arrival ETA Badge
-class _DestinationMarker extends StatelessWidget {
-  final String arrivalText;
-  final String etaText;
-  final String address;
-
-  const _DestinationMarker({
-    required this.arrivalText,
-    required this.etaText,
-    required this.address,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Floating Arrival Card (Reference image 2)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.25),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Arrival',
-                style: TextStyle(color: Color(0xFF8C877B), fontSize: 9.5, fontWeight: FontWeight.w600),
-              ),
-              Text(
-                arrivalText,
-                style: const TextStyle(color: Colors.black, fontSize: 13, fontWeight: FontWeight.w900),
-              ),
-            ],
           ),
         ),
-        const SizedBox(height: 4),
-        // Destination Black Diamond Pin
-        Container(
-          width: 14,
-          height: 14,
-          decoration: BoxDecoration(
-            color: Colors.black,
-            borderRadius: BorderRadius.circular(2),
-            border: Border.all(color: Colors.white, width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.5),
-                blurRadius: 4,
+
+        Positioned(
+          left: 16,
+          bottom: widget.controlsBottomOffset,
+          child: Material(
+            color: palette.surface,
+            shape: const CircleBorder(),
+            elevation: 0,
+            child: InkWell(
+              onTap: widget.onSafetyPressed,
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: palette.danger.withValues(alpha: 0.24),
+                    width: 1,
+                  ),
+                  boxShadow: palette.cardShadow,
+                ),
+                child: Icon(
+                  Icons.shield_outlined,
+                  color: palette.danger,
+                  size: 21,
+                ),
               ),
-            ],
+            ),
           ),
         ),
       ],
