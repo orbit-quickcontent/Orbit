@@ -103,7 +103,9 @@ app.get(['/health', '/api/health'], async (_req, res) => {
 
 // ── API Routes ────────────────────────────────────────────────────────────────
 import { setupSwagger } from './lib/swagger';
-setupSwagger(app);
+if (process.env.VERCEL !== '1') {
+  setupSwagger(app);
+}
 const localUploadDir = process.env.LOCAL_UPLOAD_DIR || path.join(os.tmpdir(), 'orbit-uploads');
 app.use('/upload', express.static(localUploadDir));
 app.use('/api', apiRouter);

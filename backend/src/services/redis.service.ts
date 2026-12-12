@@ -1,13 +1,33 @@
 import Redis from 'ioredis';
 import { logger } from '../lib/logger';
 
-const redisUrl = process.env.VALKEY_URL || process.env.REDIS_URL;
-const isRedisConfigured = !!redisUrl && redisUrl !== '';
+const rawRedisUrl = (process.env.VALKEY_URL || process.env.REDIS_URL || '').trim();
 const engineName = process.env.VALKEY_URL ? 'Valkey' : 'Redis/Valkey';
+
+function parseValidRedisUrl(urlStr: string): URL | null {
+  if (!urlStr || /\s/.test(urlStr) || /\*{4,}/.test(urlStr)) return null;
+  try {
+    const parsed = new URL(urlStr);
+    if (parsed.protocol !== 'redis:' && parsed.protocol !== 'rediss:') return null;
+    if (
+      process.env.VERCEL === '1' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+const parsedRedisUrl = parseValidRedisUrl(rawRedisUrl);
+const redisUrl = parsedRedisUrl ? rawRedisUrl : '';
+const isRedisConfigured = Boolean(parsedRedisUrl);
 
 export let redis: Redis | null = null;
 
-// Only initialize Redis/Valkey if explicitly configured (for serverless compatibility)
+// Only initialize Redis/Valkey if explicitly configured with a valid URL
 if (isRedisConfigured) {
   try {
     const isTls = redisUrl!.startsWith('rediss://');
