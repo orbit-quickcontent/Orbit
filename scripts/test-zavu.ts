@@ -1,9 +1,14 @@
+import 'dotenv/config';
 import axios from 'axios';
 
-const ZAVU_API_KEY = 'zv_live_1da4f5eac5606af680e85a1c72eb0e6e7d77dd61a19e4f4d';
-const ZAVU_API_URL = 'https://api.zavu.dev/v1/messages';
+const ZAVU_API_KEY = process.env.ZAVU_API_KEY || '';
+const ZAVU_API_URL = process.env.ZAVU_API_URL || 'https://api.zavu.dev/v1/messages';
 
 async function testZavu() {
+  if (!ZAVU_API_KEY) {
+    console.error('Missing ZAVU_API_KEY in environment');
+    process.exit(1);
+  }
   const recipient = process.argv[2] || '+919999999999';
   const otp = Math.floor(100000 + Math.random() * 900000).toString();
 

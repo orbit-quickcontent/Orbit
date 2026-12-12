@@ -2,7 +2,7 @@ import axios from 'axios';
 import { logger } from '../lib/logger';
 
 const ZAVU_API_URL = process.env.ZAVU_API_URL || 'https://api.zavu.dev/v1/messages';
-const ZAVU_API_KEY = process.env.ZAVU_API_KEY || 'zv_live_1da4f5eac5606af680e85a1c72eb0e6e7d77dd61a19e4f4d';
+const ZAVU_API_KEY = process.env.ZAVU_API_KEY || '';
 
 export interface SendZavuMessageOptions {
   to: string;
