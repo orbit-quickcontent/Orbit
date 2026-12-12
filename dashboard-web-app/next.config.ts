@@ -18,10 +18,11 @@ const nextConfig: NextConfig = {
   },
   allowedDevOrigins: ["10.0.2.2"],
   async rewrites() {
+    const apiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000").replace(/\/$/, "");
     return [
       {
         source: "/api/:path*",
-        destination: "http://localhost:5000/api/:path*",
+        destination: `${apiBase}/api/:path*`,
       },
     ];
   },
