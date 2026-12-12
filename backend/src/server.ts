@@ -6,6 +6,7 @@ import cors from 'cors';
 import { logger } from './lib/logger';
 import { initSocketService } from './services/socket.service';
 import { initWorkers } from './services/queue.service';
+import prisma from './lib/prisma';
 import apiRouter from './routes/api.router';
 
 const app = express();
@@ -22,14 +23,15 @@ const PORT = process.env.PORT || 5000;
 
 // ── CORS ────────────────────────────────────────────────────────────────────
 const isProduction = process.env.NODE_ENV === 'production';
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://localhost:3001')
+const rawAllowedOrigins = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://localhost:3001')
   .split(',')
   .map(o => o.trim())
-  .filter(o => !isProduction || o !== '*');
+  .filter(Boolean);
+const allowWildcardOrigin = rawAllowedOrigins.includes('*');
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin) || (!isProduction && allowedOrigins.includes('*'))) {
+    if (!origin || allowWildcardOrigin || rawAllowedOrigins.includes(origin) || !isProduction) {
       callback(null, true);
     } else {
       callback(new Error(`CORS blocked: ${origin}`));
@@ -67,14 +69,23 @@ app.get('/metrics', async (_req, res) => {
 import { validateEnvironment } from './config/env';
 validateEnvironment();
 
-// ── Health Check Endpoint ──────────────────────────────────────────────────────
+// ── Root & Health Check Endpoints ─────────────────────────────────────────────
+app.get('/', (_req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'orbit-backend',
+    health: '/api/health',
+    docs: '/api/docs',
+    timestamp: new Date().toISOString(),
+  });
+});
+
 app.get(['/health', '/api/health'], async (_req, res) => {
   const envCheck = validateEnvironment();
   let dbConnected = false;
 
   try {
-    const { db } = await import('./lib/db');
-    await db.$queryRaw`SELECT 1`;
+    await prisma.$queryRaw`SELECT 1`;
     dbConnected = true;
   } catch (err: any) {
     logger.warn({ err: err.message }, 'Database ping check failed');
