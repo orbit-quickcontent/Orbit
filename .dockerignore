@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+.git
+.env
+.env.*
+client-app
+partner-app
+**/*.apk
+**/*.aab
+**/*.keystore
+coverage
+*.log

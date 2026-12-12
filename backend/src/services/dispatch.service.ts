@@ -1,6 +1,7 @@
 import prisma from '../lib/prisma';
 import {
   findNearbyPartners,
+  isPartnerBusy,
   setPartnerBusy,
   REDIS_KEYS,
   redis,
@@ -17,6 +18,18 @@ const ROUND_RADII_KM = [
 ];
 const OFFER_TIMEOUT = parseInt(process.env.DISPATCH_OFFER_TIMEOUT_SECONDS || '45', 10);
 const PARTNER_EARNING = parseInt(process.env.PARTNER_EARNING_AMOUNT || '500', 10);
+const inProcessAcceptLocks = new Set<string>();
+
+function haversineDistanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const earthRadiusKm = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
 // ── Dispatch Booking to Partners ──────────────────────────────────────────────
 export async function dispatchBooking(bookingId: string): Promise<boolean> {
@@ -42,11 +55,36 @@ export async function dispatchBooking(bookingId: string): Promise<boolean> {
       data: { dispatchRound: round + 1, status: 'DISPATCHING' },
     });
 
-    const nearbyPartners = await findNearbyPartners(
+    let nearbyPartners = await findNearbyPartners(
       booking.latitude,
       booking.longitude,
       radiusKm
     );
+
+    // Fallback to DB partners when Redis GEO index is unavailable or empty
+    if (nearbyPartners.length === 0) {
+      const dbPartners = await prisma.partner.findMany({
+        where: {
+          status: 'ACTIVE',
+          verificationStatus: 'VERIFIED',
+          isOnline: true,
+          isAvailable: true,
+          canAcceptBookings: true,
+        },
+        select: { id: true, latitude: true, longitude: true },
+        take: 50,
+      });
+      nearbyPartners = dbPartners
+        .map((p) => ({
+          id: p.id,
+          distanceKm:
+            p.latitude !== null && p.longitude !== null
+              ? haversineDistanceKm(booking.latitude!, booking.longitude!, p.latitude, p.longitude)
+              : 1.5,
+        }))
+        .filter((p) => p.distanceKm <= radiusKm)
+        .sort((a, b) => a.distanceKm - b.distanceKm);
+    }
 
     // Filter eligible partners
     const declinedBy: string[] = (booking.declinedBy as string[]) || [];
@@ -79,8 +117,7 @@ export async function dispatchBooking(bookingId: string): Promise<boolean> {
       ) continue;
 
       // Check not busy
-      const busy = await redis.get(REDIS_KEYS.partnerBusy(partnerId));
-      if (busy) continue;
+      if (await isPartnerBusy(partnerId)) continue;
 
       eligiblePartners.push({ partnerId, distanceKm, partner });
     }
@@ -116,14 +153,19 @@ export async function dispatchBooking(bookingId: string): Promise<boolean> {
     await recordStatusChange(bookingId, 'DISPATCHING', 'PARTNER_OFFERED', 'system');
 
     // Emit to all eligible partners
+    const payoutAmount = booking.package?.partnerPayout || PARTNER_EARNING;
     for (const { partnerId, distanceKm, partner } of eligiblePartners) {
       const offer = {
         bookingId,
         packageName: booking.package.name,
         clientArea: booking.address,
+        address: booking.address,
+        latitude: booking.latitude,
+        longitude: booking.longitude,
+        clientName: booking.user?.name || 'ORBIT Client',
         distanceKm: Math.round(distanceKm * 10) / 10,
-        etaMinutes: Math.ceil((distanceKm / 30) * 60),
-        earning: PARTNER_EARNING,
+        etaMinutes: Math.max(2, Math.ceil((distanceKm / 28) * 60)),
+        earning: payoutAmount,
         expiresIn: OFFER_TIMEOUT,
         expiresAt: offerExpiresAt.toISOString(),
         bookingDate: booking.bookingDate,
@@ -135,7 +177,7 @@ export async function dispatchBooking(bookingId: string): Promise<boolean> {
       if (partner.fcmToken) {
         await sendBookingNotification(partner.fcmToken, {
           title: '🎬 New Booking Request!',
-          body: `${booking.package.name} — ₹${PARTNER_EARNING} — ${Math.round(distanceKm * 10) / 10}km away`,
+          body: `${booking.package.name} — ₹${payoutAmount} — ${Math.round(distanceKm * 10) / 10}km away`,
           data: { type: 'NEW_BOOKING_REQUEST', bookingId },
         });
       }
@@ -184,10 +226,17 @@ export async function acceptBooking(bookingId: string, partnerId: string): Promi
 }> {
   const lockKey = REDIS_KEYS.bookingDispatchLock(bookingId);
 
-  // Atomic Redis lock (NX = only if not exists)
-  const locked = await redis.set(lockKey, partnerId, 'EX', 30, 'NX');
-  if (!locked) {
-    return { success: false, message: 'Booking already being assigned to another partner' };
+  // Atomic Redis lock when Redis is available, else in-process Set lock
+  if (redis) {
+    const locked = await redis.set(lockKey, partnerId, 'EX', 30, 'NX');
+    if (!locked) {
+      return { success: false, message: 'Booking already being assigned to another partner' };
+    }
+  } else {
+    if (inProcessAcceptLocks.has(lockKey)) {
+      return { success: false, message: 'Booking already being assigned to another partner' };
+    }
+    inProcessAcceptLocks.add(lockKey);
   }
 
   try {
@@ -289,7 +338,10 @@ export async function acceptBooking(bookingId: string, partnerId: string): Promi
     return { success: true, message: 'Booking accepted successfully' };
   } finally {
     // Always release the lock
-    await redis.del(lockKey);
+    inProcessAcceptLocks.delete(lockKey);
+    if (redis) {
+      await redis.del(lockKey).catch(() => {});
+    }
   }
 }
 

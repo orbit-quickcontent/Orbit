@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:dio/dio.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../services/google_auth_helper.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../core/api_client.dart';
 import '../../../shared/widgets/orbit_button.dart';
@@ -185,33 +185,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
 
     try {
-      final GoogleSignIn googleSignIn = GoogleSignIn(
-        serverClientId:
-            '753333113627-4lbfu2006cghbdrc21rla0b78cj37a4d.apps.googleusercontent.com',
-        scopes: ['email', 'profile'],
-      );
-
-      try {
-        if (await googleSignIn.isSignedIn()) {
-          await googleSignIn.signOut();
+      final account = await signInWithOrbitGoogle(fallbackNamePrefix: 'User');
+      if (account == null) {
+        if (mounted) {
+          setState(() {
+            _error =
+                'Google Sign-In was cancelled. Please select a Google account or use email login below.';
+          });
         }
-      } catch (_) {}
-
-      final GoogleSignInAccount? account = await googleSignIn.signIn();
-      if (account != null) {
-        final email = account.email;
-        final rawName = account.displayName ??
-            (email.contains('@') ? email.split('@')[0] : 'User');
-        final name = OrbitFormat.capitalizeName(rawName, fallback: 'User');
-        await _executeSocialLogin(provider: 'google', email: email, name: name);
         return;
       }
+
+      final name =
+          OrbitFormat.capitalizeName(account.displayName, fallback: 'User');
+      await _executeSocialLogin(
+        provider: 'google',
+        email: account.email,
+        name: name,
+        avatar: account.photoUrl,
+        idToken: account.idToken,
+      );
     } catch (e) {
       debugPrint('GoogleSignIn SDK error: $e');
       if (mounted) {
         setState(() {
-          _error =
-              'Google Sign-In is unavailable on this device right now. Use email or guest login below.';
+          _error = e is OrbitGoogleSignInException
+              ? e.message
+              : formatGoogleSignInError(e);
         });
       }
     } finally {
@@ -239,6 +239,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     required String provider,
     required String email,
     required String name,
+    String? avatar,
+    String? idToken,
   }) async {
     setState(() {
       _isLoading = true;
@@ -252,6 +254,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         'provider': provider,
         'email': email,
         'name': formattedName,
+        if (avatar != null && avatar.isNotEmpty) 'avatar': avatar,
+        if (idToken != null && idToken.isNotEmpty) 'idToken': idToken,
         'role': 'CLIENT',
       });
 
@@ -354,14 +358,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               children: [
                 Text(
                   _isSignUp ? 'Create your account' : 'Welcome back',
-                  style: OrbitTypography.headline.copyWith(color: palette.textPrimary),
+                  style: OrbitTypography.headline
+                      .copyWith(color: palette.textPrimary),
                 ),
                 const SizedBox(height: OrbitSpacing.space8),
                 Text(
                   _isSignUp
                       ? 'Book vetted creators for same-day reels'
                       : 'Sign in to book creators and track your shoots',
-                  style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                  style: OrbitTypography.bodySecondary
+                      .copyWith(color: palette.textSecondary),
                 ),
 
                 const SizedBox(height: OrbitSpacing.space24),
@@ -375,11 +381,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.g_mobiledata_rounded, color: palette.textPrimary, size: 24),
+                            Icon(Icons.g_mobiledata_rounded,
+                                color: palette.textPrimary, size: 24),
                             const SizedBox(width: OrbitSpacing.space4),
                             Text(
                               'Google',
-                              style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
+                              style: OrbitTypography.bodySemiBold
+                                  .copyWith(color: palette.textPrimary),
                             ),
                           ],
                         ),
@@ -392,11 +400,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.apple, color: palette.textPrimary, size: 20),
+                            Icon(Icons.apple,
+                                color: palette.textPrimary, size: 20),
                             const SizedBox(width: OrbitSpacing.space8),
                             Text(
                               'Apple',
-                              style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
+                              style: OrbitTypography.bodySemiBold
+                                  .copyWith(color: palette.textPrimary),
                             ),
                           ],
                         ),
@@ -457,53 +467,62 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       if (_isSignUp) ...[
                         Text(
                           'Full name',
-                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                          style: OrbitTypography.captionSemiBold
+                              .copyWith(color: palette.textSecondary),
                         ),
                         const SizedBox(height: OrbitSpacing.space8),
                         TextField(
                           controller: _nameController,
                           textCapitalization: TextCapitalization.words,
-                          style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                          style: OrbitTypography.body
+                              .copyWith(color: palette.textPrimary),
                           decoration: InputDecoration(
                             filled: true,
                             fillColor: palette.surfaceContainerLowest,
                             hintText: 'Utkarsh Sharma',
-                            prefixIcon: Icon(LucideIcons.user, size: 18, color: palette.textSecondary),
+                            prefixIcon: Icon(LucideIcons.user,
+                                size: 18, color: palette.textSecondary),
                           ),
                         ),
                         const SizedBox(height: OrbitSpacing.space16),
                       ],
                       Text(
                         _isSignUp ? 'Email address' : 'Email or username',
-                        style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                        style: OrbitTypography.captionSemiBold
+                            .copyWith(color: palette.textSecondary),
                       ),
                       const SizedBox(height: OrbitSpacing.space8),
                       TextField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
-                        style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                        style: OrbitTypography.body
+                            .copyWith(color: palette.textPrimary),
                         decoration: InputDecoration(
                           filled: true,
                           fillColor: palette.surfaceContainerLowest,
                           hintText: 'name@example.com',
-                          prefixIcon: Icon(LucideIcons.mail, size: 18, color: palette.textSecondary),
+                          prefixIcon: Icon(LucideIcons.mail,
+                              size: 18, color: palette.textSecondary),
                         ),
                       ),
                       const SizedBox(height: OrbitSpacing.space16),
                       Text(
                         'Password',
-                        style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                        style: OrbitTypography.captionSemiBold
+                            .copyWith(color: palette.textSecondary),
                       ),
                       const SizedBox(height: OrbitSpacing.space8),
                       TextField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
-                        style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                        style: OrbitTypography.body
+                            .copyWith(color: palette.textPrimary),
                         decoration: InputDecoration(
                           filled: true,
                           fillColor: palette.surfaceContainerLowest,
                           hintText: 'Enter password',
-                          prefixIcon: Icon(LucideIcons.lock, size: 18, color: palette.textSecondary),
+                          prefixIcon: Icon(LucideIcons.lock,
+                              size: 18, color: palette.textSecondary),
                           suffixIcon: IconButton(
                             onPressed: () => setState(
                                 () => _obscurePassword = !_obscurePassword),
@@ -531,12 +550,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     child: Row(
                       children: [
-                        Icon(LucideIcons.circleAlert, color: palette.danger, size: 18),
+                        Icon(LucideIcons.circleAlert,
+                            color: palette.danger, size: 18),
                         const SizedBox(width: OrbitSpacing.space8),
                         Expanded(
                           child: Text(
                             _error!,
-                            style: OrbitTypography.captionSemiBold.copyWith(color: palette.danger),
+                            style: OrbitTypography.captionSemiBold
+                                .copyWith(color: palette.danger),
                           ),
                         ),
                       ],
@@ -567,7 +588,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     onPressed: _isLoading ? null : _sendOtp,
                     child: Text(
                       'Sign in with email OTP',
-                      style: OrbitTypography.bodySemiBold.copyWith(color: palette.textSecondary),
+                      style: OrbitTypography.bodySemiBold
+                          .copyWith(color: palette.textSecondary),
                     ),
                   ),
                 ),
@@ -594,7 +616,9 @@ class _SocialButton extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.surface,
         borderRadius: OrbitRadius.pill,
-        border: palette.cardBorder != null ? Border.all(color: palette.cardBorder!, width: 1) : null,
+        border: palette.cardBorder != null
+            ? Border.all(color: palette.cardBorder!, width: 1)
+            : null,
       ),
       child: Material(
         color: Colors.transparent,

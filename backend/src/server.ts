@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import os from 'os';
+import path from 'path';
 import express from 'express';
 import cors from 'cors';
 import { logger } from './lib/logger';
@@ -66,7 +68,7 @@ import { validateEnvironment } from './config/env';
 validateEnvironment();
 
 // ── Health Check Endpoint ──────────────────────────────────────────────────────
-app.get('/health', async (_req, res) => {
+app.get(['/health', '/api/health'], async (_req, res) => {
   const envCheck = validateEnvironment();
   let dbConnected = false;
 
@@ -91,6 +93,8 @@ app.get('/health', async (_req, res) => {
 // ── API Routes ────────────────────────────────────────────────────────────────
 import { setupSwagger } from './lib/swagger';
 setupSwagger(app);
+const localUploadDir = process.env.LOCAL_UPLOAD_DIR || path.join(os.tmpdir(), 'orbit-uploads');
+app.use('/upload', express.static(localUploadDir));
 app.use('/api', apiRouter);
 
 // ── Webhook Routes (raw body for signature verification) ──────────────────────
@@ -137,7 +141,7 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 // ── Start HTTP Server ────────────────────────────────────────────────────────
-if (process.env.JEST_WORKER_ID === undefined) {
+if (process.env.JEST_WORKER_ID === undefined && process.env.VERCEL !== '1') {
   app.listen(PORT, () => {
     logger.info(`🚀 ORBIT Backend running on port ${PORT} [env: ${process.env.NODE_ENV || 'development'}]`);
   });

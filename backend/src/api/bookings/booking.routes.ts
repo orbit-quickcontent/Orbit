@@ -3,11 +3,12 @@ import { z } from 'zod';
 import prisma from '../../lib/prisma';
 import { authenticate, authorize, rateLimits } from '../../middleware/auth.middleware';
 import { acceptBooking, recordStatusChange } from '../../services/dispatch.service';
-import { emitToBooking, emitToClient, emitToPartner, SOCKET_EVENTS } from '../../services/socket.service';
+import { emitToBooking, emitToClient, emitToPartner, emitToAdmin, SOCKET_EVENTS } from '../../services/socket.service';
 import { setPartnerAvailable } from '../../services/redis.service';
 import { sendBookingNotification } from '../../services/fcm.service';
 import { reverseGeocode } from '../../services/maps.service';
 import { dispatchQueue } from '../../services/queue.service';
+import { resolveSignedReadUrl } from '../../services/storage.service';
 import { logger } from '../../lib/logger';
 
 const router = Router();
@@ -48,7 +49,18 @@ router.get('/:id', authenticate, async (req, res) => {
     },
   });
   if (!booking) { res.status(404).json({ error: 'Booking not found' }); return; }
-  res.json(booking);
+  const signedMasterReel = await resolveSignedReadUrl(booking.masterReelUrl);
+  const signedAssets = await Promise.all(
+    (booking.mediaAssets || []).map(async (asset) => ({
+      ...asset,
+      url: (await resolveSignedReadUrl(asset.url, asset.key)) || asset.url,
+    }))
+  );
+  res.json({
+    ...booking,
+    masterReelUrl: signedMasterReel || booking.masterReelUrl,
+    mediaAssets: signedAssets,
+  });
 });
 
 // ── POST /api/bookings — Create booking (Instant Booking Mode without Razorpay) ─
@@ -379,6 +391,83 @@ router.post('/:id/cancel', authenticate, async (req, res) => {
   emitToClient(booking.userId, SOCKET_EVENTS.BOOKING_STATUS_UPDATE, { bookingId: booking.id, status: 'CANCELLED', cancellationFee });
 
   res.json({ success: true, canCancel: true, cancellationFee });
+});
+
+// ── POST /api/bookings/:id/complete — Complete shoot + mark ready for editor ──
+router.post('/:id/complete', authenticate, authorize('PARTNER'), async (req, res) => {
+  const partnerId = req.user!.partnerId!;
+  const booking = await prisma.booking.findUnique({
+    where: { id: req.params.id, partnerId },
+  });
+  if (!booking || !['ARRIVED', 'SHOOTING', 'UPLOADING'].includes(booking.status)) {
+    res.status(400).json({ error: 'Booking must be active before completion' });
+    return;
+  }
+
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.booking.update({
+      where: { id: booking.id },
+      data: {
+        status: 'EDITOR_AVAILABLE',
+        shootingEndedAt: booking.shootingEndedAt ?? now,
+        uploadCompletedAt: now,
+        syncPercentage: 100,
+      },
+    }),
+    prisma.partner.update({
+      where: { id: partnerId },
+      data: { isAvailable: true, completedProjects: { increment: 1 } },
+    }),
+  ]);
+
+  await setPartnerAvailable(partnerId);
+  await recordStatusChange(booking.id, booking.status, 'EDITOR_AVAILABLE', partnerId);
+
+  emitToBooking(booking.id, SOCKET_EVENTS.SHOOTING_COMPLETED, { bookingId: booking.id, status: 'EDITOR_AVAILABLE' });
+  emitToClient(booking.userId, SOCKET_EVENTS.BOOKING_STATUS_UPDATE, { bookingId: booking.id, status: 'EDITOR_AVAILABLE' });
+  emitToAdmin(SOCKET_EVENTS.EDITOR_JOB_AVAILABLE, { bookingId: booking.id });
+
+  res.json({ success: true, status: 'EDITOR_AVAILABLE' });
+});
+
+// ── PATCH /api/bookings/:id — Editor/Admin status progression ───────────────────
+router.patch('/:id', authenticate, authorize('EDITOR', 'ADMIN', 'SUPER_ADMIN'), async (req, res) => {
+  const schema = z.object({
+    status: z.enum(['EDITOR_AVAILABLE', 'EDITOR_ASSIGNED', 'EDITING', 'QUALITY_CHECK', 'DELIVERED']),
+    masterReelUrl: z.string().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid booking update payload' });
+    return;
+  }
+
+  const existing = await prisma.booking.findUnique({ where: { id: req.params.id } });
+  if (!existing) {
+    res.status(404).json({ error: 'Booking not found' });
+    return;
+  }
+
+  const updated = await prisma.booking.update({
+    where: { id: existing.id },
+    data: {
+      status: parsed.data.status,
+      ...(req.user!.editorId && !existing.editorId ? { editorId: req.user!.editorId, editorAssignedAt: new Date() } : {}),
+      ...(parsed.data.status === 'EDITING' ? { editingStartedAt: new Date() } : {}),
+      ...(parsed.data.masterReelUrl ? { masterReelUrl: parsed.data.masterReelUrl } : {}),
+    },
+    include: {
+      package: true,
+      user: { select: { id: true, name: true, email: true, phone: true, avatar: true } },
+    },
+  });
+
+  await recordStatusChange(existing.id, existing.status, parsed.data.status, req.user!.id);
+  emitToBooking(existing.id, SOCKET_EVENTS.BOOKING_STATUS_UPDATE, { bookingId: existing.id, status: parsed.data.status });
+  emitToClient(existing.userId, SOCKET_EVENTS.BOOKING_STATUS_UPDATE, { bookingId: existing.id, status: parsed.data.status });
+
+  res.json({ success: true, booking: updated });
 });
 
 export default router;

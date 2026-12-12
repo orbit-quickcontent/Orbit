@@ -58,7 +58,10 @@ export default function OTPVerification({ email, role, onVerified, onBack }: OTP
 
 
   const sendOtpViaApi = useCallback(async (emailAddr: string) => {
-    const res = await fetch("/api/auth/send-otp", {
+    const apiBase = (
+      process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
+    ).replace(/\/$/, "");
+    const res = await fetch(`${apiBase}/api/auth/send-otp`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: emailAddr }),
@@ -140,7 +143,10 @@ export default function OTPVerification({ email, role, onVerified, onBack }: OTP
       } else {
         // Try API verification
         try {
-          const res = await fetch("/api/auth/verify-otp", {
+          const apiBase = (
+            process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
+          ).replace(/\/$/, "");
+          const res = await fetch(`${apiBase}/api/auth/verify-otp`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email, otp }),

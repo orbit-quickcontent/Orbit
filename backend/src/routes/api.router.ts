@@ -1,4 +1,7 @@
-import { Router } from 'express';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import express, { Router } from 'express';
 import authRouter from '../api/auth/auth.routes';
 import partnerRouter from '../api/partners/partner.routes';
 import bookingRouter from '../api/bookings/booking.routes';
@@ -7,8 +10,11 @@ import mapsRouter from '../api/maps/maps.routes';
 import mediaRouter from '../api/media/media.routes';
 import editorRouter from '../api/editor/editor.routes';
 import adminRouter from '../api/admin/admin.routes';
-import { authenticate } from '../middleware/auth.middleware';
+import { authenticate, authorize } from '../middleware/auth.middleware';
+import { pollChannelEvents } from '../services/socket.service';
 import prisma from '../lib/prisma';
+
+const LOCAL_UPLOAD_DIR = process.env.LOCAL_UPLOAD_DIR || path.join(os.tmpdir(), 'orbit-uploads');
 
 const router = Router();
 
@@ -148,6 +154,72 @@ router.get('/packages', async (_req, res) => {
     ]);
   }
 });
+
+// ── Users Profile (Client App Personal Info) ─────────────────────────────────
+router.get('/users/me', authenticate, async (req, res) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.user!.id },
+    select: { id: true, email: true, name: true, phone: true, role: true, avatar: true, createdAt: true },
+  });
+  if (!user) { res.status(404).json({ error: 'User not found' }); return; }
+  res.json(user);
+});
+
+router.put('/users/me', authenticate, async (req, res) => {
+  const { name, phone, avatar } = req.body || {};
+  const updated = await prisma.user.update({
+    where: { id: req.user!.id },
+    data: {
+      ...(typeof name === 'string' && name.trim() ? { name: name.trim() } : {}),
+      ...(typeof phone === 'string' ? { phone: phone.trim() } : {}),
+      ...(typeof avatar === 'string' ? { avatar } : {}),
+    },
+    select: { id: true, email: true, name: true, phone: true, role: true, avatar: true },
+  });
+  res.json({ success: true, user: updated });
+});
+
+// ── Realtime Polling Compatibility Routes (Client App + Partner App) ──────────
+router.get('/events/poll', async (req, res) => {
+  const channel = String(req.query.channel || '').trim();
+  const since = typeof req.query.since === 'string' ? req.query.since : undefined;
+  if (!channel) { res.status(400).json({ error: 'channel required' }); return; }
+  res.json(await pollChannelEvents(channel, since));
+});
+
+router.get('/events/poll/booking/:id', async (req, res) => {
+  const since = typeof req.query.since === 'string' ? req.query.since : undefined;
+  res.json(await pollChannelEvents(`booking:${req.params.id}`, since));
+});
+
+router.get('/events/poll/partner/:id', async (req, res) => {
+  const since = typeof req.query.since === 'string' ? req.query.since : undefined;
+  res.json(await pollChannelEvents(`partner:${req.params.id}`, since));
+});
+
+// ── Local Media Upload Fallback (when R2/Firebase Storage is unconfigured) ────
+router.put(
+  '/upload/mock-s3',
+  authenticate,
+  authorize('EDITOR', 'PARTNER', 'ADMIN', 'SUPER_ADMIN'),
+  express.raw({ type: '*/*', limit: '250mb' }),
+  (req, res) => {
+    const rawKey = String(req.query.key || '').replace(/\\/g, '/').replace(/^\/+/, '');
+    if (!rawKey || rawKey.includes('..')) {
+      res.status(400).json({ error: 'Invalid upload key' });
+      return;
+    }
+    const targetPath = path.resolve(LOCAL_UPLOAD_DIR, rawKey);
+    const baseResolved = path.resolve(LOCAL_UPLOAD_DIR);
+    if (!targetPath.startsWith(baseResolved + path.sep)) {
+      res.status(400).json({ error: 'Invalid upload path' });
+      return;
+    }
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    fs.writeFileSync(targetPath, Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body || ''));
+    res.json({ success: true, key: rawKey, url: `/upload/${rawKey}` });
+  }
+);
 
 // ── Notifications ─────────────────────────────────────────────────────────────
 router.get('/notifications', authenticate, async (req, res) => {

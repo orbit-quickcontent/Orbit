@@ -4,12 +4,229 @@ import prisma from '../../lib/prisma';
 import { authenticate, authorize } from '../../middleware/auth.middleware';
 import { emitToBooking, emitToClient, SOCKET_EVENTS } from '../../services/socket.service';
 import { creditPartnerEarning } from '../../services/wallet.service';
+import { resolveSignedReadUrl } from '../../services/storage.service';
 import { logger } from '../../lib/logger';
 
 const router = Router();
+const EDITOR_ROLES = ['EDITOR', 'ADMIN', 'SUPER_ADMIN'] as const;
+
+function formatEditorBooking(bk: any) {
+  const rawAssets = Array.isArray(bk.mediaAssets)
+    ? bk.mediaAssets.filter((m: any) => m.type === 'RAW_FOOTAGE').map((m: any) => m.url)
+    : [];
+  const footageUrls = Array.isArray(bk.footageUrls) && bk.footageUrls.length > 0 ? bk.footageUrls : rawAssets;
+  return {
+    ...bk,
+    footageUrls,
+    reelUrl: bk.masterReelUrl || null,
+    client: bk.user
+      ? {
+          id: bk.user.id,
+          name: bk.user.name || 'Client',
+          email: bk.user.email,
+          phone: bk.user.phone || 'N/A',
+        }
+      : null,
+  };
+}
+
+async function resolveEditorId(userId: string, providedEditorId?: string): Promise<string> {
+  if (providedEditorId) return providedEditorId;
+  const existing = await prisma.editor.findUnique({ where: { userId } });
+  if (existing) return existing.id;
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const created = await prisma.editor.create({
+    data: { userId, displayName: user?.name || 'ORBIT Editor', isActive: true },
+  });
+  return created.id;
+}
+
+async function claimBookingForEditor(bookingId: string, editorId: string) {
+  await prisma.$transaction(async (tx) => {
+    const booking = await tx.booking.findUnique({
+      where: { id: bookingId },
+      select: { status: true, editorId: true },
+    });
+    if (!booking || !['EDITOR_AVAILABLE', 'SYNCED', 'UPLOADING'].includes(booking.status)) {
+      throw new Error('Job no longer available');
+    }
+    if (booking.editorId && booking.editorId !== editorId) {
+      throw new Error('Job already claimed');
+    }
+
+    const busyEditor = await tx.booking.findFirst({
+      where: {
+        editorId,
+        id: { not: bookingId },
+        status: { in: ['EDITOR_ASSIGNED', 'EDITING', 'QUALITY_CHECK'] },
+      },
+    });
+    if (busyEditor) throw new Error('You already have an active job');
+
+    await tx.booking.update({
+      where: { id: bookingId },
+      data: { editorId, status: 'EDITOR_ASSIGNED', editorAssignedAt: new Date() },
+    });
+
+    await tx.editorAssignment.upsert({
+      where: { bookingId_editorId: { bookingId, editorId } },
+      update: {},
+      create: { bookingId, editorId, deadline: new Date(Date.now() + 60 * 60 * 1000) },
+    });
+  });
+
+  emitToBooking(bookingId, SOCKET_EVENTS.EDITOR_JOB_CLAIMED, { bookingId, editorId });
+  logger.info({ bookingId, editorId }, 'Editor claimed job atomically');
+}
+
+async function deliverBookingReel(
+  bookingId: string,
+  editorId: string,
+  reelUrl: string,
+  reelKey?: string
+) {
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+  if (!booking) {
+    throw new Error('Booking not found');
+  }
+  if (!['EDITING', 'EDITOR_ASSIGNED', 'EDITOR_AVAILABLE', 'SYNCED', 'QUALITY_CHECK'].includes(booking.status)) {
+    throw new Error('Booking is not ready for delivery');
+  }
+
+  const key = reelKey || `reels/${bookingId}/${Date.now()}.mp4`;
+  await prisma.$transaction([
+    prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        status: 'DELIVERED',
+        editorId: booking.editorId || editorId,
+        masterReelUrl: reelUrl,
+        deliveredAt: new Date(),
+      },
+    }),
+    prisma.mediaAsset.create({
+      data: {
+        bookingId,
+        type: 'FINAL_REEL',
+        url: reelUrl,
+        key,
+        isVerified: true,
+        verifiedAt: new Date(),
+        uploadedBy: editorId,
+      },
+    }),
+  ]);
+
+  emitToBooking(bookingId, SOCKET_EVENTS.BOOKING_DELIVERED, { bookingId, status: 'DELIVERED', reelUrl });
+  emitToClient(booking.userId, SOCKET_EVENTS.BOOKING_STATUS_UPDATE, {
+    bookingId,
+    status: 'DELIVERED',
+    reelUrl,
+  });
+  emitToClient(booking.userId, SOCKET_EVENTS.BOOKING_DELIVERED, {
+    bookingId,
+    message: 'Your ORBIT reel is ready!',
+    reelUrl,
+  });
+
+  if (booking.partnerId) {
+    await creditPartnerEarning(bookingId, booking.partnerId);
+  }
+
+  logger.info({ bookingId }, '🎬 Booking delivered and partner credited');
+}
+
+// ── Web Editor Portal Compatibility Routes (/api/editor/bookings*) ───────────
+
+// GET /api/editor/bookings
+router.get('/bookings', authenticate, authorize(...EDITOR_ROLES), async (req, res) => {
+  const editorId = await resolveEditorId(req.user!.id, req.user!.editorId);
+  const all = await prisma.booking.findMany({
+    where: {
+      OR: [
+        { editorId },
+        { status: { in: ['EDITOR_AVAILABLE', 'SYNCED'] } },
+      ],
+    },
+    include: {
+      package: true,
+      mediaAssets: true,
+      user: { select: { id: true, name: true, email: true, phone: true, avatar: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+  });
+
+  const formatted = all.map(formatEditorBooking);
+  res.json({
+    success: true,
+    bookings: formatted.filter((b) => b.editorId === editorId || b.status === 'DELIVERED'),
+    available: formatted.filter((b) => !b.editorId && ['EDITOR_AVAILABLE', 'SYNCED'].includes(b.status)),
+  });
+});
+
+// GET /api/editor/bookings/:id
+router.get('/bookings/:id', authenticate, authorize(...EDITOR_ROLES), async (req, res) => {
+  const booking = await prisma.booking.findUnique({
+    where: { id: req.params.id },
+    include: {
+      package: true,
+      mediaAssets: true,
+      user: { select: { id: true, name: true, email: true, phone: true, avatar: true } },
+    },
+  });
+  if (!booking) { res.status(404).json({ error: 'Booking not found' }); return; }
+  const formatted = formatEditorBooking(booking);
+  const signedFootage = await Promise.all(
+    (formatted.footageUrls || []).map((u: string, i: number) =>
+      resolveSignedReadUrl(u, booking.mediaAssets?.[i]?.key)
+    )
+  );
+  const signedReel = await resolveSignedReadUrl(formatted.reelUrl);
+  res.json({
+    success: true,
+    booking: {
+      ...formatted,
+      footageUrls: signedFootage.filter(Boolean),
+      reelUrl: signedReel || formatted.reelUrl,
+    },
+  });
+});
+
+// POST /api/editor/bookings/:id — Claim booking from Editor Portal
+router.post('/bookings/:id', authenticate, authorize(...EDITOR_ROLES), async (req, res) => {
+  const editorId = await resolveEditorId(req.user!.id, req.user!.editorId);
+  try {
+    await claimBookingForEditor(req.params.id, editorId);
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(409).json({ error: err.message });
+  }
+});
+
+// POST /api/editor/deliver — Deliver final reel from Editor Portal
+router.post('/deliver', authenticate, authorize(...EDITOR_ROLES), async (req, res) => {
+  const schema = z.object({
+    bookingId: z.string(),
+    reelUrl: z.string().min(1),
+    reelKey: z.string().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: 'bookingId and reelUrl are required' }); return; }
+
+  const editorId = await resolveEditorId(req.user!.id, req.user!.editorId);
+  try {
+    await deliverBookingReel(parsed.data.bookingId, editorId, parsed.data.reelUrl, parsed.data.reelKey);
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// ── Original /api/editor/jobs* Routes ─────────────────────────────────────────
 
 // GET /api/editor/jobs — Available jobs pool
-router.get('/jobs', authenticate, authorize('EDITOR'), async (req, res) => {
+router.get('/jobs', authenticate, authorize(...EDITOR_ROLES), async (req, res) => {
   const jobs = await prisma.booking.findMany({
     where: { status: 'EDITOR_AVAILABLE' },
     include: { package: true, mediaAssets: { where: { type: 'RAW_FOOTAGE', isVerified: true } } },
@@ -20,7 +237,7 @@ router.get('/jobs', authenticate, authorize('EDITOR'), async (req, res) => {
 });
 
 // GET /api/editor/jobs/:id
-router.get('/jobs/:id', authenticate, authorize('EDITOR'), async (req, res) => {
+router.get('/jobs/:id', authenticate, authorize(...EDITOR_ROLES), async (req, res) => {
   const booking = await prisma.booking.findUnique({
     where: { id: req.params.id },
     include: {
@@ -34,7 +251,7 @@ router.get('/jobs/:id', authenticate, authorize('EDITOR'), async (req, res) => {
 });
 
 // GET /api/editor/jobs/:id/download-urls — Get download URLs for raw footage clips
-router.get('/jobs/:id/download-urls', authenticate, authorize('EDITOR'), async (req, res) => {
+router.get('/jobs/:id/download-urls', authenticate, authorize(...EDITOR_ROLES), async (req, res) => {
   const booking = await prisma.booking.findUnique({
     where: { id: req.params.id },
     include: {
@@ -44,52 +261,23 @@ router.get('/jobs/:id/download-urls', authenticate, authorize('EDITOR'), async (
 
   if (!booking) { res.status(404).json({ error: 'Job not found' }); return; }
 
-  const downloadUrls = booking.mediaAssets.map((asset) => ({
-    id: asset.id,
-    fileName: asset.key ? asset.key.split('/').pop() : `clip_${asset.id}.mp4`,
-    url: asset.url,
-    uploadedAt: asset.createdAt
-  }));
+  const downloadUrls = await Promise.all(
+    booking.mediaAssets.map(async (asset) => ({
+      id: asset.id,
+      fileName: asset.key ? asset.key.split('/').pop() : `clip_${asset.id}.mp4`,
+      url: (await resolveSignedReadUrl(asset.url, asset.key)) || asset.url,
+      uploadedAt: asset.createdAt,
+    }))
+  );
 
   res.json({ bookingId: booking.id, clipsCount: downloadUrls.length, assets: downloadUrls });
 });
 
 // POST /api/editor/jobs/:id/claim — Atomic editor claim
-router.post('/jobs/:id/claim', authenticate, authorize('EDITOR'), async (req, res) => {
-  const editorId = req.user!.editorId!;
-  const bookingId = req.params.id;
-
+router.post('/jobs/:id/claim', authenticate, authorize(...EDITOR_ROLES), async (req, res) => {
+  const editorId = await resolveEditorId(req.user!.id, req.user!.editorId);
   try {
-    await prisma.$transaction(async (tx) => {
-      const booking = await tx.booking.findUnique({
-        where: { id: bookingId },
-        select: { status: true, editorId: true, userId: true },
-      });
-      if (!booking || booking.status !== 'EDITOR_AVAILABLE') {
-        throw new Error('Job no longer available');
-      }
-      if (booking.editorId) throw new Error('Job already claimed');
-
-      // Check editor not already on a job
-      const busyEditor = await tx.booking.findFirst({
-        where: { editorId, status: { in: ['EDITOR_ASSIGNED', 'EDITING', 'QUALITY_CHECK'] } },
-      });
-      if (busyEditor) throw new Error('You already have an active job');
-
-      await tx.booking.update({
-        where: { id: bookingId },
-        data: { editorId, status: 'EDITOR_ASSIGNED', editorAssignedAt: new Date() },
-      });
-
-      await tx.editorAssignment.create({
-        data: { bookingId, editorId, deadline: new Date(Date.now() + 60 * 60 * 1000) }, // 1hr
-      });
-
-      return booking;
-    });
-
-    emitToBooking(bookingId, SOCKET_EVENTS.EDITOR_JOB_CLAIMED, { bookingId, editorId });
-    logger.info({ bookingId, editorId }, 'Editor claimed job atomically');
+    await claimBookingForEditor(req.params.id, editorId);
     res.json({ success: true });
   } catch (err: any) {
     res.status(409).json({ error: err.message });
@@ -97,9 +285,10 @@ router.post('/jobs/:id/claim', authenticate, authorize('EDITOR'), async (req, re
 });
 
 // POST /api/editor/jobs/:id/start — Start editing
-router.post('/jobs/:id/start', authenticate, authorize('EDITOR'), async (req, res) => {
+router.post('/jobs/:id/start', authenticate, authorize(...EDITOR_ROLES), async (req, res) => {
+  const editorId = await resolveEditorId(req.user!.id, req.user!.editorId);
   const booking = await prisma.booking.findUnique({
-    where: { id: req.params.id, editorId: req.user!.editorId },
+    where: { id: req.params.id, editorId },
   });
   if (!booking || booking.status !== 'EDITOR_ASSIGNED') {
     res.status(400).json({ error: 'Invalid state' }); return;
@@ -113,59 +302,19 @@ router.post('/jobs/:id/start', authenticate, authorize('EDITOR'), async (req, re
   res.json({ success: true });
 });
 
-// POST /api/editor/jobs/:id/deliver — Submit final reel → QC
-router.post('/jobs/:id/deliver', authenticate, authorize('EDITOR'), async (req, res) => {
-  const schema = z.object({ reelUrl: z.string().url(), reelKey: z.string() });
+// POST /api/editor/jobs/:id/deliver — Submit final reel → DELIVERED
+router.post('/jobs/:id/deliver', authenticate, authorize(...EDITOR_ROLES), async (req, res) => {
+  const schema = z.object({ reelUrl: z.string().min(1), reelKey: z.string().optional() });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: 'Reel URL required' }); return; }
 
-  const booking = await prisma.booking.findUnique({
-    where: { id: req.params.id, editorId: req.user!.editorId },
-  });
-  if (!booking || booking.status !== 'EDITING') {
-    res.status(400).json({ error: 'Booking not in editing state' }); return;
+  const editorId = await resolveEditorId(req.user!.id, req.user!.editorId);
+  try {
+    await deliverBookingReel(req.params.id, editorId, parsed.data.reelUrl, parsed.data.reelKey);
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
   }
-
-  await prisma.$transaction([
-    prisma.booking.update({
-      where: { id: req.params.id },
-      data: { status: 'QUALITY_CHECK', masterReelUrl: parsed.data.reelUrl },
-    }),
-    prisma.mediaAsset.create({
-      data: {
-        bookingId: req.params.id,
-        type: 'FINAL_REEL',
-        url: parsed.data.reelUrl,
-        key: parsed.data.reelKey,
-        isVerified: false,
-        uploadedBy: req.user!.editorId,
-      },
-    }),
-  ]);
-
-  // Auto-approve QC for now (admin can review in dashboard)
-  await prisma.booking.update({
-    where: { id: req.params.id },
-    data: { status: 'DELIVERED', deliveredAt: new Date() },
-  });
-
-  emitToBooking(req.params.id, SOCKET_EVENTS.BOOKING_DELIVERED, {
-    bookingId: req.params.id,
-    reelUrl: parsed.data.reelUrl,
-  });
-  emitToClient(booking.userId, SOCKET_EVENTS.BOOKING_DELIVERED, {
-    bookingId: req.params.id,
-    message: 'Your ORBIT reel is ready!',
-    reelUrl: parsed.data.reelUrl,
-  });
-
-  // Credit ₹500 to partner
-  if (booking.partnerId) {
-    await creditPartnerEarning(req.params.id, booking.partnerId);
-  }
-
-  logger.info({ bookingId: req.params.id }, '🎬 Booking delivered and partner credited');
-  res.json({ success: true });
 });
 
 export default router;

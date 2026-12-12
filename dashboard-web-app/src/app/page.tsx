@@ -39,6 +39,11 @@ export default function AdminDashboard() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
   const [togglingVerify, setTogglingVerify] = useState<string | null>(null);
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState<boolean>(false);
+  const [loginEmail, setLoginEmail] = useState<string>("");
+  const [loginPassword, setLoginPassword] = useState<string>("");
+  const [loginLoading, setLoginLoading] = useState<boolean>(false);
 
   const [seeding] = useState<boolean>(false);
 
@@ -67,11 +72,18 @@ export default function AdminDashboard() {
     verificationRate: 0.0
   });
 
-  const fetchLogsAndData = async () => {
+  const fetchLogsAndData = async (tokenOverride?: string) => {
+    const token =
+      tokenOverride ??
+      (typeof window !== "undefined"
+        ? localStorage.getItem("admin_token")
+        : null);
+    if (!token) return;
+
     setLoading(true);
     try {
       const authHeaders = {
-        Authorization: `Bearer ${localStorage.getItem("admin_token") || ""}`
+        Authorization: `Bearer ${token}`
       };
 
       const [overviewRes, partnersRes, bookingsRes, logsRes, codesRes] = await Promise.all([
@@ -81,6 +93,13 @@ export default function AdminDashboard() {
         fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/admin/audit-logs`, { headers: authHeaders }),
         fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/admin/partner-codes`, { headers: authHeaders })
       ]);
+
+      if (overviewRes.status === 401 || overviewRes.status === 403) {
+        localStorage.removeItem("admin_token");
+        setAdminToken(null);
+        toast.error("Admin session expired or unauthorized. Please sign in.");
+        return;
+      }
 
       if (overviewRes.ok) {
         const overview = await overviewRes.json();
@@ -180,8 +199,59 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    fetchLogsAndData();
+    const saved =
+      typeof window !== "undefined" ? localStorage.getItem("admin_token") : null;
+    if (saved) {
+      setAdminToken(saved);
+      fetchLogsAndData(saved);
+    }
+    setAuthChecked(true);
   }, []);
+
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loginEmail.trim() || !loginPassword) {
+      toast.error("Please enter admin email and password.");
+      return;
+    }
+    setLoginLoading(true);
+    try {
+      const apiBase = (
+        process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
+      ).replace(/\/$/, "");
+      const res = await fetch(`${apiBase}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: loginEmail.trim(),
+          password: loginPassword,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.accessToken) {
+        toast.error(data?.error || "Admin login failed.");
+        return;
+      }
+      if (!["ADMIN", "SUPER_ADMIN"].includes(data?.user?.role)) {
+        toast.error("This account does not have Administrator access.");
+        return;
+      }
+      localStorage.setItem("admin_token", data.accessToken);
+      setAdminToken(data.accessToken);
+      toast.success("Signed in to ORBIT Command Center");
+      fetchLogsAndData(data.accessToken);
+    } catch {
+      toast.error("Unable to reach ORBIT backend API.");
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleAdminLogout = () => {
+    localStorage.removeItem("admin_token");
+    setAdminToken(null);
+    toast.success("Signed out");
+  };
 
   const handleToggleVerification = async (partnerId: string, currentStatus: boolean) => {
     setTogglingVerify(partnerId);
@@ -240,6 +310,60 @@ export default function AdminDashboard() {
   const revChart = getRevenueChartPoints();
   const userChart = getUserChartPoints();
 
+  if (authChecked && !adminToken) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#000000] text-[#FCF5E3] p-6">
+        <Card className="w-full max-w-md bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-2xl">
+          <CardHeader className="space-y-1">
+            <CardTitle className="text-2xl font-bold text-[#FCF5E3]">
+              ORBIT Admin Sign In
+            </CardTitle>
+            <CardDescription className="text-gray-400">
+              Sign in with an administrator account to connect to the live ORBIT backend.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleAdminLogin} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-gray-300">
+                  Admin Email
+                </label>
+                <Input
+                  type="email"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="admin@orbit-platform.com"
+                  required
+                  className="bg-[#000000] border-[#0B2A38] text-[#FCF5E3]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-gray-300">
+                  Password
+                </label>
+                <Input
+                  type="password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  placeholder="Enter admin password"
+                  required
+                  className="bg-[#000000] border-[#0B2A38] text-[#FCF5E3]"
+                />
+              </div>
+              <Button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full bg-[#FF7100] hover:bg-[#FF7100]/90 text-[#04061B] font-bold"
+              >
+                {loginLoading ? "Authenticating..." : "Sign In"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className={`min-h-screen flex ${darkMode ? "bg-[#000000] text-[#FCF5E3]" : "bg-gray-50 text-gray-800"}`}>
       {/* ─── SIDEBAR ──────────────────────────────────────────────────────── */}
@@ -290,7 +414,10 @@ export default function AdminDashboard() {
 
         {/* Sidebar Footer */}
         <div className="p-4 border-t border-inherit">
-          <button className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-red-400 hover:bg-red-500/5 transition-colors">
+          <button
+            onClick={handleAdminLogout}
+            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-red-400 hover:bg-red-500/5 transition-colors"
+          >
             <LogOut className="w-4 h-4" />
             Sign Out
           </button>
@@ -419,7 +546,7 @@ export default function AdminDashboard() {
                         Monitoring multi-tenant SaaS activity metrics, revenue, and resources allocation
                       </p>
                     </div>
-                    <Button onClick={fetchLogsAndData} disabled={loading} variant="outline" className="border-[#0B2A38] text-gray-300 hover:bg-gray-900">
+                    <Button onClick={() => fetchLogsAndData()} disabled={loading} variant="outline" className="border-[#0B2A38] text-gray-300 hover:bg-gray-900">
                       <RefreshCw className={`w-4 h-4 mr-2 ${loading ? "animate-spin" : ""}`} />
                       Sync
                     </Button>

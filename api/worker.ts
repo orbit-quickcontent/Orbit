@@ -6,6 +6,7 @@
 export interface Env {
   NODE_ENV?: string;
   ALLOWED_ORIGINS?: string;
+  BACKEND_ORIGIN?: string;
 }
 
 // ── In-Memory State Stores ───────────────────────────────────────────────────
@@ -320,8 +321,6 @@ function autoDispatchBooking(bookingId: string) {
 // ── Route Handler ────────────────────────────────────────────────────────────
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    ensureSeeded();
-
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method.toUpperCase();
@@ -331,12 +330,41 @@ export default {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
+    const backendOrigin = env.BACKEND_ORIGIN?.trim().replace(/\/$/, '');
+
+    // Proxy /api/* and /upload/* to unified backend when BACKEND_ORIGIN is configured
+    if (backendOrigin && (path.startsWith('/api') || path.startsWith('/upload'))) {
+      const targetUrl = `${backendOrigin}${path}${url.search}`;
+      const proxyHeaders = new Headers(request.headers);
+      proxyHeaders.delete('host');
+      const hasBody = !['GET', 'HEAD'].includes(method);
+      const proxyRes = await fetch(targetUrl, {
+        method,
+        headers: proxyHeaders,
+        body: hasBody ? request.body : undefined,
+      });
+      const resHeaders = new Headers(proxyRes.headers);
+      for (const [k, v] of Object.entries(CORS_HEADERS)) {
+        if (!resHeaders.has(k)) resHeaders.set(k, v);
+      }
+      return new Response(proxyRes.body, {
+        status: proxyRes.status,
+        statusText: proxyRes.statusText,
+        headers: resHeaders,
+      });
+    }
+
+    ensureSeeded();
+
     // Health
     if (path === '/' || path === '/health' || path === '/api' || path === '/api/health') {
       return json({
         status: 'ok',
         service: 'orbit-stateful-edge',
-        message: 'ORBIT Platform API is online (stateful mode)',
+        mode: backendOrigin ? 'proxy' : 'edge-memory',
+        message: backendOrigin
+          ? 'ORBIT Edge Worker is configured to proxy /api/* and /upload/* to BACKEND_ORIGIN'
+          : 'ORBIT Platform API is online (stateful edge fallback mode)',
         version: '2.0.0',
         environment: env.NODE_ENV || 'production',
         timestamp: new Date().toISOString(),
@@ -432,6 +460,7 @@ export default {
     // POST /auth/login
     if (p === '/auth/login' && method === 'POST') {
       const email = (body.email || '').trim().toLowerCase();
+      const role = body.role || 'CLIENT';
       const normalizedEmail = email.includes('@') ? email : `${email.replace(/\s+/g, '')}@orbit-user.com`;
 
       let user: UserRecord | undefined;
@@ -445,10 +474,32 @@ export default {
           id: genId('user'),
           email: normalizedEmail,
           name: email.split('@')[0] || 'Orbit User',
-          role: 'CLIENT',
+          role: role as any,
           createdAt: new Date().toISOString(),
         };
         users.set(user.id, user);
+      }
+
+      if (role === 'PARTNER' && !user.partnerId) {
+        const pid = genId('partner');
+        user.partnerId = pid;
+        partners.set(pid, {
+          id: pid,
+          userId: user.id,
+          displayName: user.name || 'Orbit Creator',
+          status: 'ACTIVE',
+          verificationStatus: 'VERIFIED',
+          isOnline: false,
+          isAvailable: true,
+          canAcceptBookings: true,
+          rating: 5.0,
+          completedProjects: 0,
+          activeProjects: 0,
+          walletBalance: 0,
+          totalEarned: 0,
+          monthEarned: 0,
+          weekEarned: 0,
+        });
       }
 
       const accessToken = issueToken(user.id);
@@ -491,28 +542,29 @@ export default {
           avatar: body.avatar,
           createdAt: new Date().toISOString(),
         };
-        if (role === 'PARTNER') {
-          const pid = genId('partner');
-          user.partnerId = pid;
-          partners.set(pid, {
-            id: pid,
-            userId: user.id,
-            displayName: name,
-            status: 'ACTIVE',
-            verificationStatus: 'VERIFIED',
-            isOnline: false,
-            isAvailable: true,
-            canAcceptBookings: true,
-            rating: 5.0,
-            completedProjects: 0,
-            activeProjects: 0,
-            walletBalance: 0,
-            totalEarned: 0,
-            monthEarned: 0,
-            weekEarned: 0,
-          });
-        }
         users.set(user.id, user);
+      }
+
+      if (role === 'PARTNER' && !user.partnerId) {
+        const pid = genId('partner');
+        user.partnerId = pid;
+        partners.set(pid, {
+          id: pid,
+          userId: user.id,
+          displayName: name,
+          status: 'ACTIVE',
+          verificationStatus: 'VERIFIED',
+          isOnline: false,
+          isAvailable: true,
+          canAcceptBookings: true,
+          rating: 5.0,
+          completedProjects: 0,
+          activeProjects: 0,
+          walletBalance: 0,
+          totalEarned: 0,
+          monthEarned: 0,
+          weekEarned: 0,
+        });
       }
 
       const accessToken = issueToken(user.id);

@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import prisma from '../../lib/prisma';
 import { authenticate, authorize } from '../../middleware/auth.middleware';
 import { emitToBooking, emitToAdmin, SOCKET_EVENTS } from '../../services/socket.service';
-import { firebaseStorage } from '../../services/firebase-admin';
+import { createPresignedUploadTarget } from '../../services/storage.service';
 import { logger } from '../../lib/logger';
 
 const router = Router();
@@ -31,23 +31,19 @@ router.post('/upload-url', authenticate, authorize('PARTNER'), async (req, res) 
   const key = `raw/${parsed.data.bookingId}/${uuidv4()}-${parsed.data.fileName}`;
 
   try {
-    const bucket = firebaseStorage.bucket();
-    const file = bucket.file(key);
-    const [signedUrl] = await file.getSignedUrl({
-      version: 'v4',
-      action: 'write',
-      expires: Date.now() + 15 * 60 * 1000,
-      contentType: parsed.data.mimeType,
+    const baseUrl = `${req.protocol}://${req.get('host')}`;
+    const target = await createPresignedUploadTarget({
+      key,
+      mimeType: parsed.data.mimeType,
+      baseUrl,
     });
-
-    const publicUrl = `https://storage.googleapis.com/${bucket.name}/${key}`;
 
     // Pre-create media asset record
     const asset = await prisma.mediaAsset.create({
       data: {
         bookingId: parsed.data.bookingId,
         type: 'RAW_FOOTAGE',
-        url: publicUrl,
+        url: target.publicUrl,
         key,
         mimeType: parsed.data.mimeType,
         sizeBytes: BigInt(parsed.data.sizeBytes),
@@ -56,9 +52,15 @@ router.post('/upload-url', authenticate, authorize('PARTNER'), async (req, res) 
       },
     });
 
-    res.json({ uploadUrl: signedUrl, key, assetId: asset.id, publicUrl });
+    res.json({
+      uploadUrl: target.uploadUrl,
+      key,
+      assetId: asset.id,
+      publicUrl: target.publicUrl,
+      provider: target.provider,
+    });
   } catch (err: any) {
-    logger.error({ err: err.message }, 'Failed to create Firebase Storage signed upload URL');
+    logger.error({ err: err.message }, 'Failed to create signed upload URL');
     res.status(500).json({ error: 'Failed to generate upload URL' });
   }
 });
@@ -129,20 +131,21 @@ router.post('/editor-upload-url', authenticate, authorize('EDITOR'), async (req,
   const key = `reels/${parsed.data.bookingId}/${uuidv4()}-${parsed.data.fileName}`;
 
   try {
-    const bucket = firebaseStorage.bucket();
-    const file = bucket.file(key);
-    const [signedUrl] = await file.getSignedUrl({
-      version: 'v4',
-      action: 'write',
-      expires: Date.now() + 15 * 60 * 1000,
-      contentType: parsed.data.mimeType,
+    const baseUrl = `${req.protocol}://${req.get('host')}`;
+    const target = await createPresignedUploadTarget({
+      key,
+      mimeType: parsed.data.mimeType,
+      baseUrl,
     });
 
-    const publicUrl = `https://storage.googleapis.com/${bucket.name}/${key}`;
-
-    res.json({ uploadUrl: signedUrl, key, publicUrl });
+    res.json({
+      uploadUrl: target.uploadUrl,
+      key,
+      publicUrl: target.publicUrl,
+      provider: target.provider,
+    });
   } catch (err: any) {
-    logger.error({ err: err.message }, 'Failed to create Firebase Storage signed upload URL for editor');
+    logger.error({ err: err.message }, 'Failed to create signed upload URL for editor');
     res.status(500).json({ error: 'Failed to generate upload URL' });
   }
 });

@@ -1,61 +1,101 @@
-import rateLimit from 'express-rate-limit';
+import rateLimit, {
+  IncrementResponse,
+  MemoryStore,
+  Options,
+  Store,
+} from 'express-rate-limit';
 import RedisStore from 'rate-limit-redis';
 import { getRedisClient, isRedisAvailable } from '../services/redis.service';
 import { logger } from '../lib/logger';
 
-// Fallback in-memory store for serverless environments (no persistent Redis)
-class MemoryStore {
-  private store: Map<string, { count: number; resetTime: number }> = new Map();
+/**
+ * Rate-limit store that prefers Redis when connected and falls back cleanly
+ * to express-rate-limit's in-memory store when Redis is unavailable.
+ */
+class ResilientRateLimitStore implements Store {
+  private memory = new MemoryStore();
+  private redisStore: RedisStore | null = null;
+  private options?: Options;
+  readonly prefix: string;
 
-  async incr(key: string) {
-    const now = Date.now();
-    const entry = this.store.get(key);
+  constructor(prefix: string) {
+    this.prefix = prefix;
+  }
 
-    if (!entry || entry.resetTime < now) {
-      // Create new entry or reset expired one
-      this.store.set(key, { count: 1, resetTime: now + 15 * 60 * 1000 }); // 15 min window
-      return 1;
+  init(options: Options): void {
+    this.options = options;
+    this.memory.init(options);
+  }
+
+  private getActiveRedisStore(): RedisStore | null {
+    const client = getRedisClient();
+    if (!client || !isRedisAvailable()) {
+      this.redisStore = null;
+      return null;
     }
 
-    entry.count++;
-    return entry.count;
+    if (!this.redisStore) {
+      this.redisStore = new RedisStore({
+        prefix: this.prefix,
+        sendCommand: (...args: string[]) =>
+          client.call(args[0], ...args.slice(1)) as any,
+      });
+      if (this.options) {
+        this.redisStore.init(this.options);
+      }
+      logger.info({ prefix: this.prefix }, 'Using Redis store for rate limiting');
+    }
+
+    return this.redisStore;
   }
 
-  async resetKey(key: string) {
-    this.store.delete(key);
+  async increment(key: string): Promise<IncrementResponse> {
+    const store = this.getActiveRedisStore();
+    if (store) {
+      try {
+        return await store.increment(key);
+      } catch (err: any) {
+        logger.debug({ err: err?.message }, 'Redis rate limit failed, falling back to memory store');
+      }
+    }
+    return this.memory.increment(key);
   }
 
-  async reset() {
-    this.store.clear();
+  async decrement(key: string): Promise<void> {
+    const store = this.getActiveRedisStore();
+    if (store) {
+      try {
+        await store.decrement(key);
+        return;
+      } catch {}
+    }
+    this.memory.decrement(key);
+  }
+
+  async resetKey(key: string): Promise<void> {
+    const store = this.getActiveRedisStore();
+    if (store) {
+      try {
+        await store.resetKey(key);
+        return;
+      } catch {}
+    }
+    this.memory.resetKey(key);
+  }
+
+  async resetAll(): Promise<void> {
+    this.memory.resetAll();
   }
 }
-
-const memoryStore = new MemoryStore();
-
-// Dynamically choose store based on Redis availability
-const createRateLimitStore = () => {
-  const redis = getRedisClient();
-
-  if (redis && isRedisAvailable()) {
-    logger.info('Using Redis store for rate limiting');
-    return new RedisStore({
-      sendCommand: (...args: string[]) => redis.call(args[0], ...args.slice(1)) as any,
-    });
-  }
-
-  // Fallback to memory store (for serverless environments without Redis)
-  logger.info('Using in-memory store for rate limiting (serverless mode)');
-  return memoryStore as any;
-};
 
 // Generic API Rate Limiter
 export const apiRateLimiter = rateLimit({
   validate: false,
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // Limit each IP to 100 requests per `window` (here, per 15 minutes)
-  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
-  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
-  store: createRateLimitStore(),
+  max: 100,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new ResilientRateLimitStore('rl:api:'),
   message: {
     error: 'Too many requests from this IP, please try again after 15 minutes',
   },
@@ -65,10 +105,10 @@ export const apiRateLimiter = rateLimit({
 export const authRateLimiter = rateLimit({
   validate: false,
   windowMs: 60 * 60 * 1000, // 1 hour
-  max: 10, // Limit each IP to 10 requests per `window`
+  max: 10,
   standardHeaders: true,
   legacyHeaders: false,
-  store: createRateLimitStore(),
+  store: new ResilientRateLimitStore('rl:auth:'),
   message: {
     error: 'Too many authentication attempts from this IP, please try again after an hour',
   },

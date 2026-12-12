@@ -11,25 +11,31 @@ export let redis: Redis | null = null;
 if (isRedisConfigured) {
   try {
     const isTls = redisUrl!.startsWith('rediss://');
-    redis = new Redis(redisUrl!, {
-      maxRetriesPerRequest: 3,
-      retryStrategy: (times: number) => Math.min(times * 100, 3000),
-      reconnectOnError: (err) => {
-        logger.warn({ err: err.message }, `${engineName} reconnect on error`);
-        return true;
-      },
+    const client = new Redis(redisUrl!, {
+      maxRetriesPerRequest: 2,
+      enableOfflineQueue: false,
+      retryStrategy: (times: number) => (times > 3 ? null : Math.min(times * 200, 1000)),
       lazyConnect: true,
       tls: isTls ? { rejectUnauthorized: false } : undefined,
     });
 
-    redis.on('connect', () => logger.info(`✅ ${engineName} connected`));
-    redis.on('error', (err) => logger.error({ err: err.message }, `❌ ${engineName} error`));
-    redis.on('reconnecting', () => logger.warn(`♻️  ${engineName} reconnecting...`));
+    client.on('connect', () => logger.info(`✅ ${engineName} connected`));
+    client.on('error', (err) => logger.warn({ err: err?.message }, `⚠️ ${engineName} error`));
+    client.on('end', () => {
+      if (redis === client) {
+        redis = null;
+      }
+    });
 
-    // Try to connect immediately
-    redis.connect().catch(err => {
-      logger.warn({ err: err.message }, `⚠️ ${engineName} connection failed, operating in serverless mode`);
-      redis = null;
+    redis = client;
+
+    // Try to connect; detach cleanly on failure so requests never hang or spam reconnects
+    client.connect().catch((err) => {
+      logger.warn({ err: err?.message }, `⚠️ ${engineName} connection failed, operating in serverless mode`);
+      if (redis === client) {
+        redis = null;
+      }
+      client.disconnect(false);
     });
   } catch (err: any) {
     logger.warn({ err: err.message }, `⚠️ Failed to initialize ${engineName} client`);
@@ -40,7 +46,7 @@ if (isRedisConfigured) {
 }
 
 export function isRedisAvailable(): boolean {
-  return redis !== null;
+  return redis !== null && redis.status === 'ready';
 }
 
 export function getRedisClient(): Redis | null {

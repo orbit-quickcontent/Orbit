@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import '../../../core/api_client.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../shared/widgets/orbit_button.dart';
 import '../providers/partner_auth_provider.dart';
+import '../services/google_auth_helper.dart';
 
 const String _masterEmail = 'orbit.quickcontent@gmail.com';
 const String _masterPassword = '123456';
@@ -58,8 +59,72 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
     String email,
     String name, {
     bool skipOnboarding = false,
+    String? provider,
+    String? avatar,
+    String? idToken,
   }) async {
     final router = GoRouter.of(context);
+    final normalizedEmail = email.trim().toLowerCase();
+
+    try {
+      final res = provider != null
+          ? await partnerApiClient.post('/auth/oauth', data: {
+              'provider': provider,
+              'email': normalizedEmail,
+              'name': name,
+              if (avatar != null && avatar.isNotEmpty) 'avatar': avatar,
+              if (idToken != null && idToken.isNotEmpty) 'idToken': idToken,
+              'role': 'PARTNER',
+            })
+          : await partnerApiClient.post('/auth/login', data: {
+              'email': normalizedEmail,
+              'password': _existingPasswordCtrl.text.trim().isNotEmpty
+                  ? _existingPasswordCtrl.text.trim()
+                  : 'orbit_partner_pass',
+              'role': 'PARTNER',
+            });
+
+      final data = res.data;
+      if (data != null && data['accessToken'] != null) {
+        final rawPartner = data['partner'] as Map<String, dynamic>?;
+        final partnerData = rawPartner ??
+            (skipOnboarding
+                ? {
+                    'id': 'p_${DateTime.now().millisecondsSinceEpoch}',
+                    'status': 'ACTIVE',
+                    'isOnline': true,
+                  }
+                : null);
+
+        await ref.read(partnerAuthProvider.notifier).setAuthenticated(
+              accessToken: data['accessToken'].toString(),
+              refreshToken: data['refreshToken']?.toString() ?? '',
+              user: Map<String, dynamic>.from(
+                data['user'] ??
+                    {
+                      'id': 'partner_user',
+                      'email': normalizedEmail,
+                      'name': name,
+                      'role': 'PARTNER',
+                    },
+              ),
+              partner: partnerData != null
+                  ? Map<String, dynamic>.from(partnerData)
+                  : null,
+            );
+
+        if (skipOnboarding ||
+            (partnerData != null && partnerData['status'] == 'ACTIVE')) {
+          await ref.read(partnerAuthProvider.notifier).completedOnboarding();
+          router.go('/work');
+        } else {
+          router.go('/onboarding');
+        }
+        return;
+      }
+    } catch (_) {
+      // Offline / fallback path when backend is unreachable
+    }
 
     await ref.read(partnerAuthProvider.notifier).setAuthenticated(
           accessToken:
@@ -68,7 +133,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
               'refresh_token_${DateTime.now().millisecondsSinceEpoch}',
           user: {
             'id': 'partner_${DateTime.now().millisecondsSinceEpoch}',
-            'email': email,
+            'email': normalizedEmail,
             'name': name,
             'role': 'PARTNER',
           },
@@ -320,33 +385,42 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
     });
 
     try {
-      final GoogleSignIn googleSignIn = GoogleSignIn(
-        serverClientId:
-            '753333113627-4lbfu2006cghbdrc21rla0b78cj37a4d.apps.googleusercontent.com',
-        scopes: ['email', 'profile'],
-      );
-
-      try {
-        if (await googleSignIn.isSignedIn()) {
-          await googleSignIn.signOut();
+      final account =
+          await signInWithOrbitGoogle(fallbackNamePrefix: 'Creator');
+      if (account == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text(
+                'Google Sign-In was cancelled. Please select an account or use email login.',
+              ),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          );
         }
-      } catch (_) {}
-
-      final GoogleSignInAccount? account = await googleSignIn.signIn();
-      if (account != null) {
-        final email = account.email;
-        final name = account.displayName ?? email.split('@')[0];
-        await _executeLogin(email, name, skipOnboarding: false);
         return;
       }
+
+      await _executeLogin(
+        account.email,
+        account.displayName,
+        skipOnboarding: false,
+        provider: 'google',
+        avatar: account.photoUrl,
+        idToken: account.idToken,
+      );
     } catch (e) {
       debugPrint('Partner GoogleSignIn exception: $e');
       if (mounted) {
+        final msg = e is OrbitGoogleSignInException
+            ? e.message
+            : formatGoogleSignInError(e);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text(
-              'Google Sign-In requires a configured device. Use email/password login instead.',
-            ),
+            content: Text(msg),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),

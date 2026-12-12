@@ -4,6 +4,11 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Play, CheckCircle, Clock, LogOut, Video, Plus, Sparkles } from "lucide-react";
+import {
+  clearEditorSession,
+  getEditorApiBase,
+  getEditorAuthHeaders,
+} from "../../lib/api";
 
 export default function EditorDashboard() {
   const router = useRouter();
@@ -16,7 +21,9 @@ export default function EditorDashboard() {
 
   const fetchBookings = (eid: string) => {
     setIsLoading(true);
-    fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/editor/bookings?editorId=${eid}`)
+    fetch(`${getEditorApiBase()}/api/editor/bookings?editorId=${eid}`, {
+      headers: getEditorAuthHeaders(),
+    })
       .then((res) => res.json())
       .then((data) => {
         if (data.bookings) {
@@ -64,8 +71,7 @@ export default function EditorDashboard() {
   }, [router]);
 
   const handleLogout = () => {
-    localStorage.removeItem("orbit_editor_id");
-    localStorage.removeItem("orbit_editor_name");
+    clearEditorSession();
     router.push("/");
   };
 
@@ -73,11 +79,16 @@ export default function EditorDashboard() {
     if (!editorId) return;
     setIsAccepting(bookingId);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/editor/bookings/${bookingId}`, {
+      const res = await fetch(`${getEditorApiBase()}/api/editor/bookings/${bookingId}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getEditorAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ editorId }),
       });
+      if (res.status === 401) {
+        clearEditorSession();
+        router.push("/");
+        return;
+      }
       const data = await res.json();
       if (data.success) {
         fetchBookings(editorId);

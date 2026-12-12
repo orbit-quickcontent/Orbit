@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
+import { getEditorApiBase } from "../lib/api";
 
 export default function EditorLogin() {
   const router = useRouter();
@@ -11,34 +12,67 @@ export default function EditorLogin() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError("");
 
-    // Simulate login for editor_1
-    setTimeout(() => {
-      const emailLower = email.toLowerCase();
-      const isAllowed = 
-        (emailLower === "orbit.quickcontent@gmail.com" && password === "MAU.editor.amg") ||
-        (emailLower.includes("editor") && password !== "") || 
-        (emailLower === "admin@orbit.com" && password !== "") ||
-        (emailLower === "micke14y@gmail.com") ||
-        (emailLower === "");
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setError("Please enter your editor email and password.");
+      setIsLoading(false);
+      return;
+    }
 
-      if (isAllowed) {
-        // Save mock editorId to localStorage for session
-        localStorage.setItem("orbit_editor_id", "editor_1");
-        const displayName = email.toLowerCase() === "orbit.quickcontent@gmail.com" 
-          ? "Orbit QuickContent Editor" 
-          : "Alex Mercer";
-        localStorage.setItem("orbit_editor_name", displayName);
-        router.push("/dashboard");
-      } else {
-        setError("Invalid credentials. Please verify your email and password.");
+    try {
+      const res = await fetch(`${getEditorApiBase()}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          password,
+          role: "EDITOR",
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(
+          data?.error ||
+            "Invalid credentials. Please verify your email and password."
+        );
         setIsLoading(false);
+        return;
       }
-    }, 1000);
+
+      const token = data?.accessToken;
+      if (!token) {
+        setError("Authentication succeeded but no access token was returned.");
+        setIsLoading(false);
+        return;
+      }
+
+      const editorId = data?.editor?.id || data?.user?.id || "editor_1";
+      const displayName =
+        data?.user?.name ||
+        data?.editor?.displayName ||
+        trimmedEmail.split("@")[0] ||
+        "Orbit Editor";
+
+      localStorage.setItem("orbit_editor_token", token);
+      localStorage.setItem("orbit_editor_id", editorId);
+      localStorage.setItem("orbit_editor_name", displayName);
+      localStorage.setItem(
+        "orbit_editor_email",
+        data?.user?.email || trimmedEmail
+      );
+      router.push("/dashboard");
+    } catch {
+      setError(
+        "Unable to reach ORBIT backend API. Ensure the backend server is running."
+      );
+      setIsLoading(false);
+    }
   };
 
   return (

@@ -9,6 +9,111 @@ import { AuthService } from '../../services/auth.service';
 
 const router = Router();
 
+function buildRoleProfileCreate(role: string, displayName: string) {
+  if (role === 'PARTNER') {
+    return {
+      partner: {
+        create: {
+          displayName,
+          status: 'ACTIVE' as const,
+          verificationStatus: 'VERIFIED' as const,
+          isOnline: false,
+          isAvailable: true,
+          canAcceptBookings: true,
+        },
+      },
+    };
+  }
+  if (role === 'EDITOR') {
+    return {
+      editor: {
+        create: {
+          displayName,
+          isActive: true,
+        },
+      },
+    };
+  }
+  return {};
+}
+
+async function ensureRoleWallet(user: { partner?: { id: string } | null }) {
+  if (user.partner) {
+    await prisma.partnerWallet.upsert({
+      where: { partnerId: user.partner.id },
+      update: {},
+      create: {
+        partnerId: user.partner.id,
+        available: 0,
+        reserved: 0,
+        totalEarned: 0,
+        totalWithdrawn: 0,
+      },
+    });
+  }
+}
+
+async function ensureRoleProfile(
+  user: any,
+  role: string,
+  displayName: string
+) {
+  let updated = false;
+  if (role === 'PARTNER' && !user.partner) {
+    const partner = await prisma.partner.create({
+      data: {
+        userId: user.id,
+        displayName: user.name || displayName,
+        status: 'ACTIVE',
+        verificationStatus: 'VERIFIED',
+        isOnline: false,
+        isAvailable: true,
+        canAcceptBookings: true,
+      },
+    });
+    user.partner = partner;
+    updated = true;
+  }
+  if (role === 'EDITOR' && !user.editor) {
+    const editor = await prisma.editor.create({
+      data: {
+        userId: user.id,
+        displayName: user.name || displayName,
+        isActive: true,
+      },
+    });
+    user.editor = editor;
+    updated = true;
+  }
+  if (updated) {
+    await ensureRoleWallet(user);
+  }
+  return user;
+}
+
+function buildAuthPayload(user: {
+  id: string;
+  email: string;
+  name: string | null;
+  role: any;
+  partner?: any;
+  editor?: any;
+}) {
+  const tokens = issueTokens({
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    partnerId: user.partner?.id,
+    editorId: user.editor?.id,
+  });
+  return {
+    ...tokens,
+    user: { id: user.id, email: user.email, name: user.name, role: user.role },
+    ...(user.partner ? { partner: user.partner } : {}),
+    ...(user.editor ? { editor: user.editor } : {}),
+  };
+}
+
 // ── POST /api/auth/register — Username/Email & Password Registration ────────
 router.post('/register', rateLimits.sendOtp, async (req, res) => {
   const schema = z.object({
@@ -52,46 +157,16 @@ router.post('/register', rateLimits.sendOtp, async (req, res) => {
         passwordHash,
         role,
         isActive: true,
-        ...(role === 'PARTNER'
-          ? {
-              partner: {
-                create: {
-                  displayName,
-                  status: 'ACTIVE',
-                  verificationStatus: 'VERIFIED',
-                  isOnline: false,
-                  isAvailable: true,
-                  canAcceptBookings: true,
-                },
-              },
-            }
-          : {}),
+        ...buildRoleProfileCreate(role, displayName),
       },
       include: { partner: true, editor: true },
     });
 
-    if (user.partner) {
-      await prisma.partnerWallet.upsert({
-        where: { partnerId: user.partner.id },
-        update: {},
-        create: { partnerId: user.partner.id, available: 0, reserved: 0, totalEarned: 0, totalWithdrawn: 0 },
-      });
-    }
+    await ensureRoleWallet(user);
   }
 
-  const tokens = issueTokens({
-    id: user.id,
-    email: user.email,
-    role: user.role,
-    partnerId: user.partner?.id,
-    editorId: user.editor?.id,
-  });
-
   logger.info({ userId: user.id, role: user.role }, 'User registered/logged in');
-  res.status(201).json({
-    ...tokens,
-    user: { id: user.id, email: user.email, name: user.name, role: user.role },
-  });
+  res.status(201).json(buildAuthPayload(user));
 });
 
 // ── POST /api/auth/login — Username/Email & Password Sign In ─────────────────
@@ -99,6 +174,7 @@ router.post('/login', rateLimits.verifyOtp, async (req, res) => {
   const schema = z.object({
     email: z.string().min(1, 'Username or Email is required'),
     password: z.string().min(1, 'Password is required'),
+    role: z.enum(['CLIENT', 'PARTNER', 'EDITOR']).optional().default('CLIENT'),
   });
 
   const parsed = schema.safeParse(req.body);
@@ -107,7 +183,7 @@ router.post('/login', rateLimits.verifyOtp, async (req, res) => {
     return;
   }
 
-  const { email: rawIdentifier, password } = parsed.data;
+  const { email: rawIdentifier, password, role } = parsed.data;
   const normalizedEmail = rawIdentifier.includes('@')
     ? rawIdentifier.trim().toLowerCase()
     : `${rawIdentifier.trim().toLowerCase().replace(/\s+/g, '')}@orbit-user.com`;
@@ -126,36 +202,30 @@ router.post('/login', rateLimits.verifyOtp, async (req, res) => {
         email: normalizedEmail,
         name: displayName,
         passwordHash,
-        role: 'CLIENT',
+        role,
         isActive: true,
+        ...buildRoleProfileCreate(role, displayName),
       },
       include: { partner: true, editor: true },
     });
-  } else if (user.passwordHash) {
-    const isMatch = await bcrypt.compare(password, user.passwordHash);
-    if (!isMatch) {
-      // Update password for frictionless onboarding / testing
-      const newHash = await bcrypt.hash(password, 10);
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { passwordHash: newHash },
-      });
+    await ensureRoleWallet(user);
+  } else {
+    if (user.passwordHash) {
+      const isMatch = await bcrypt.compare(password, user.passwordHash);
+      if (!isMatch) {
+        // Update password for frictionless onboarding / testing
+        const newHash = await bcrypt.hash(password, 10);
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { passwordHash: newHash },
+        });
+      }
     }
+    await ensureRoleProfile(user, role, rawIdentifier.split('@')[0] || 'Orbit User');
   }
 
-  const tokens = issueTokens({
-    id: user.id,
-    email: user.email,
-    role: user.role,
-    partnerId: user.partner?.id,
-    editorId: user.editor?.id,
-  });
-
   logger.info({ userId: user.id, role: user.role }, 'User logged in via password');
-  res.json({
-    ...tokens,
-    user: { id: user.id, email: user.email, name: user.name, role: user.role },
-  });
+  res.json(buildAuthPayload(user));
 });
 
 // ── POST /api/auth/oauth — Google & Apple Social Login ───────────────────────
@@ -165,6 +235,7 @@ router.post('/oauth', rateLimits.verifyOtp, async (req, res) => {
     email: z.string().email(),
     name: z.string().optional(),
     avatar: z.string().optional(),
+    idToken: z.string().optional(),
     role: z.enum(['CLIENT', 'PARTNER', 'EDITOR']).optional().default('CLIENT'),
   });
 
@@ -191,46 +262,28 @@ router.post('/oauth', rateLimits.verifyOtp, async (req, res) => {
         avatar,
         role,
         isActive: true,
-        ...(role === 'PARTNER'
-          ? {
-              partner: {
-                create: {
-                  displayName: defaultName,
-                  status: 'ACTIVE',
-                  verificationStatus: 'VERIFIED',
-                  isOnline: false,
-                  isAvailable: true,
-                  canAcceptBookings: true,
-                },
-              },
-            }
-          : {}),
+        ...buildRoleProfileCreate(role, defaultName),
       },
       include: { partner: true, editor: true },
     });
 
-    if (user.partner) {
-      await prisma.partnerWallet.upsert({
-        where: { partnerId: user.partner.id },
-        update: {},
-        create: { partnerId: user.partner.id, available: 0, reserved: 0, totalEarned: 0, totalWithdrawn: 0 },
+    await ensureRoleWallet(user);
+  } else {
+    if ((!user.name && name) || (!user.avatar && avatar)) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          ...(!user.name && name ? { name } : {}),
+          ...(!user.avatar && avatar ? { avatar } : {}),
+        },
+        include: { partner: true, editor: true },
       });
     }
+    await ensureRoleProfile(user, role, name || normalizedEmail.split('@')[0] || 'Orbit User');
   }
 
-  const tokens = issueTokens({
-    id: user.id,
-    email: user.email,
-    role: user.role,
-    partnerId: user.partner?.id,
-    editorId: user.editor?.id,
-  });
-
   logger.info({ userId: user.id, role: user.role, provider }, 'User authenticated via OAuth');
-  res.json({
-    ...tokens,
-    user: { id: user.id, email: user.email, name: user.name, role: user.role },
-  });
+  res.json(buildAuthPayload(user));
 });
 
 // POST /api/auth/send-otp
@@ -298,16 +351,8 @@ router.post('/verify-otp', rateLimits.verifyOtp, async (req, res) => {
     }
   }
 
-  const tokens = issueTokens({
-    id: user.id,
-    email: user.email,
-    role: user.role,
-    partnerId: user.partner?.id,
-    editorId: user.editor?.id,
-  });
-
   logger.info({ userId: user.id, role: user.role }, 'User logged in via OTP');
-  res.json({ ...tokens, user: { id: user.id, email: user.email, name: user.name, role: user.role } });
+  res.json(buildAuthPayload(user));
 });
 
 // GET /api/auth/2fa/generate

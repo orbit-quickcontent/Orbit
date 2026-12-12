@@ -3,6 +3,11 @@
 import React, { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Download, FileVideo, CheckCircle, UploadCloud, Link as LinkIcon, Info } from "lucide-react";
+import {
+  getEditorApiBase,
+  getEditorAuthHeaders,
+  getEditorToken,
+} from "../../../lib/api";
 
 export default function BookingStudio({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
@@ -24,7 +29,9 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
     }
 
     // Fetch booking details
-    fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/editor/bookings/${bookingId}`)
+    fetch(`${getEditorApiBase()}/api/editor/bookings/${bookingId}`, {
+      headers: getEditorAuthHeaders(),
+    })
       .then((res) => res.json())
       .then((data) => {
         if (data.booking) {
@@ -105,11 +112,15 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
     setUploadProgress(0);
 
     const storageKey = `reels/${bookingId}_${Date.now()}_${file.name}`;
-    const uploadUrl = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/upload/mock-s3?key=${encodeURIComponent(storageKey)}`;
+    const uploadUrl = `${getEditorApiBase()}/api/upload/mock-s3?key=${encodeURIComponent(storageKey)}`;
 
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", uploadUrl);
     xhr.setRequestHeader("Content-Type", file.type || "video/mp4");
+    const token = getEditorToken();
+    if (token) {
+      xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    }
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {
@@ -122,7 +133,7 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
       if (xhr.status === 200 || xhr.status === 204) {
         setUploadProgress(100);
         setTimeout(() => {
-          const finalUrl = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/upload/${storageKey}`;
+          const finalUrl = `${getEditorApiBase()}/upload/${storageKey}`;
           setReelUrl(finalUrl);
           setIsUploading(false);
         }, 400);
@@ -144,11 +155,11 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
 
   const handleAcceptAssignment = () => {
     setIsLoading(true);
-    fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/bookings/${bookingId}`, {
+    fetch(`${getEditorApiBase()}/api/bookings/${bookingId}`, {
       method: "PATCH",
-      headers: {
+      headers: getEditorAuthHeaders({
         "Content-Type": "application/json",
-      },
+      }),
       body: JSON.stringify({
         status: "EDITING",
       }),
@@ -172,9 +183,9 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
     setIsDelivering(true);
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/editor/deliver`, {
+      const res = await fetch(`${getEditorApiBase()}/api/editor/deliver`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getEditorAuthHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           bookingId: booking.id,
           reelUrl: reelUrl,
@@ -360,7 +371,7 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
                             </div>
                           </div>
                           <a
-                            href={url.startsWith("http") ? url : `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}${url}`}
+                            href={url.startsWith("http") ? url : `${getEditorApiBase()}${url}`}
                             download
                             target="_blank"
                             rel="noopener noreferrer"
@@ -396,7 +407,7 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
                             </div>
                           </div>
                           <a
-                            href={url.startsWith("http") ? url : `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}${url}`}
+                            href={url.startsWith("http") ? url : `${getEditorApiBase()}${url}`}
                             download
                             target="_blank"
                             rel="noopener noreferrer"

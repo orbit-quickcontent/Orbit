@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import '../../../analytics/analytics_service.dart';
 import '../../../core/api_client.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../shared/widgets/orbit_button.dart';
 import '../../../shared/widgets/orbit_card.dart';
 import '../providers/partner_auth_provider.dart';
+import '../services/google_auth_helper.dart';
 
 const String _masterEmail = 'orbit.quickcontent@gmail.com';
 const String _masterPassword = '123456';
@@ -113,7 +113,7 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
               'name': name,
               'role': 'PARTNER'
             }
-          : {'email': email, 'password': password};
+          : {'email': email, 'password': password, 'role': 'PARTNER'};
 
       final res = await partnerApiClient.post(endpoint, data: payload);
 
@@ -174,37 +174,35 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
     });
 
     try {
-      final GoogleSignIn googleSignIn = GoogleSignIn(
-        serverClientId:
-            '753333113627-4lbfu2006cghbdrc21rla0b78cj37a4d.apps.googleusercontent.com',
-        scopes: ['email', 'profile'],
-      );
-
-      try {
-        if (await googleSignIn.isSignedIn()) {
-          await googleSignIn.signOut();
+      final account =
+          await signInWithOrbitGoogle(fallbackNamePrefix: 'Creator');
+      if (account == null) {
+        if (mounted) {
+          setState(() {
+            _error =
+                'Google Sign-In was cancelled. Select an account or use email login.';
+          });
         }
-      } catch (_) {}
-
-      final GoogleSignInAccount? account = await googleSignIn.signIn();
-      if (account != null) {
-        final email = account.email;
-        final name = account.displayName ?? email.split('@')[0];
-        await _executeSocialLogin(
-          provider: 'google',
-          email: email,
-          name: name,
-        );
         return;
       }
+
+      await _executeSocialLogin(
+        provider: 'google',
+        email: account.email,
+        name: account.displayName,
+        avatar: account.photoUrl,
+        idToken: account.idToken,
+      );
     } catch (e) {
       debugPrint('Partner GoogleSignIn exception: $e');
       if (mounted) {
+        final msg = e is OrbitGoogleSignInException
+            ? e.message
+            : formatGoogleSignInError(e);
+        setState(() => _error = msg);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text(
-              'Google Sign-In requires device setup. Use email/password instead.',
-            ),
+            content: Text(msg),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -234,6 +232,8 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
     required String provider,
     required String email,
     required String name,
+    String? avatar,
+    String? idToken,
   }) async {
     setState(() {
       _isLoading = true;
@@ -245,6 +245,8 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
         'provider': provider,
         'email': email,
         'name': name,
+        if (avatar != null && avatar.isNotEmpty) 'avatar': avatar,
+        if (idToken != null && idToken.isNotEmpty) 'idToken': idToken,
         'role': 'PARTNER',
       });
 

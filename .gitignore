@@ -66,10 +66,17 @@ dashboard-web-app/public/upload/
 editor-web-app/public/upload/
 scratch/
 
+# ── Generated PWA / Cloudflare / Test artifacts ───────────────
+.wrangler/
+**/public/sw.js
+**/public/workbox-*.js
+playwright-report/
+test-results/
+
 # ── Flutter / Android build ───────────────────────────────────
-partner-mobile-app/android/.gradle/
-partner-mobile-app/android/app/build/
-partner-mobile-app/build/
-partner-mobile-app/.dart_tool/
-partner-mobile-app/.flutter-plugins
-partner-mobile-app/.flutter-plugins-dependencies
+**/android/.gradle/
+**/android/app/build/
+**/build/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies

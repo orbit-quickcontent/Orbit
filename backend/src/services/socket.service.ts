@@ -1,46 +1,126 @@
+import { randomUUID } from 'crypto';
 import { logger } from '../lib/logger';
 import { firestore } from './firebase-admin';
+import { redis, REDIS_KEYS } from './redis.service';
+
+export interface RealtimeEvent {
+  id: string;
+  channel: string;
+  event: string;
+  payload: any;
+  createdAt: string;
+}
+
+const MAX_CHANNEL_EVENTS = 200;
+const CHANNEL_TTL_SECONDS = 3600;
+const memoryChannelEvents = new Map<string, RealtimeEvent[]>();
+const isFirebaseConfigured = Boolean(
+  process.env.FIREBASE_PROJECT_ID &&
+    process.env.FIREBASE_CLIENT_EMAIL &&
+    process.env.FIREBASE_PRIVATE_KEY
+);
 
 export function initSocketService() {
-  logger.info('✅ Firebase Realtime/Firestore event service initialized');
+  logger.info('✅ Realtime event bus initialized (Redis/Memory polling + optional Firestore)');
   return true;
 }
 
-// ── Emit Helpers (Mapped to Firestore Realtime Collections) ───────────────────
+// ── Emit & Persist Helpers ───────────────────────────────────────────────────
 
-async function broadcastToFirestore(channelName: string, event: string, payload: any) {
-  try {
-    const eventDoc = {
-      channel: channelName,
-      event,
-      payload,
-      createdAt: new Date().toISOString(),
-    };
-    await firestore.collection('realtime_events').add(eventDoc);
-    logger.debug({ channelName, event }, 'Broadcasted Firestore realtime event');
-  } catch (err: any) {
-    logger.error({ channelName, event, err: err.message }, 'Failed to record realtime event in Firestore');
+async function recordEvent(channelName: string, event: string, payload: any) {
+  const evt: RealtimeEvent = {
+    id: `evt_${randomUUID()}`,
+    channel: channelName,
+    event,
+    payload,
+    createdAt: new Date().toISOString(),
+  };
+
+  // Always retain a fast local ring buffer for instant polling
+  const list = memoryChannelEvents.get(channelName) || [];
+  list.push(evt);
+  if (list.length > MAX_CHANNEL_EVENTS) {
+    list.splice(0, list.length - MAX_CHANNEL_EVENTS);
+  }
+  memoryChannelEvents.set(channelName, list);
+
+  if (redis) {
+    try {
+      const key = `${REDIS_KEYS.bookingDispatch(channelName)}:events`;
+      await redis
+        .pipeline()
+        .rpush(key, JSON.stringify(evt))
+        .ltrim(key, -MAX_CHANNEL_EVENTS, -1)
+        .expire(key, CHANNEL_TTL_SECONDS)
+        .exec();
+    } catch (err: any) {
+      logger.debug({ channelName, err: err?.message }, 'Redis event cache skipped');
+    }
+  }
+
+  if (isFirebaseConfigured) {
+    try {
+      await firestore.collection('realtime_events').add({
+        channel: evt.channel,
+        event: evt.event,
+        payload: evt.payload,
+        createdAt: evt.createdAt,
+      });
+    } catch (err: any) {
+      logger.warn({ channelName, event, err: err?.message }, 'Failed to mirror event to Firestore');
+    }
   }
 }
 
+export async function pollChannelEvents(
+  channelName: string,
+  since?: string
+): Promise<{ serverTime: string; events: RealtimeEvent[] }> {
+  const serverTime = new Date().toISOString();
+  let sourceEvents: RealtimeEvent[] = [];
+
+  if (redis) {
+    try {
+      const key = `${REDIS_KEYS.bookingDispatch(channelName)}:events`;
+      const raw = await redis.lrange(key, 0, -1);
+      if (raw && raw.length > 0) {
+        sourceEvents = raw.map((item) => JSON.parse(item) as RealtimeEvent);
+      }
+    } catch (err: any) {
+      logger.debug({ channelName, err: err?.message }, 'Falling back to memory channel buffer');
+    }
+  }
+
+  if (sourceEvents.length === 0) {
+    sourceEvents = memoryChannelEvents.get(channelName) || [];
+  }
+
+  const sinceMs = since ? Date.parse(since) : NaN;
+  const filtered = Number.isNaN(sinceMs)
+    ? sourceEvents
+    : sourceEvents.filter((e) => Date.parse(e.createdAt) > sinceMs);
+
+  return { serverTime, events: filtered };
+}
+
 export function emitToBooking(bookingId: string, event: string, data: any) {
-  broadcastToFirestore(`booking:${bookingId}`, event, data);
+  void recordEvent(`booking:${bookingId}`, event, data);
 }
 
 export function emitToPartner(partnerId: string, event: string, data: any) {
-  broadcastToFirestore(`partner:${partnerId}`, event, data);
+  void recordEvent(`partner:${partnerId}`, event, data);
 }
 
 export function emitToClient(clientId: string, event: string, data: any) {
-  broadcastToFirestore(`client:${clientId}`, event, data);
+  void recordEvent(`client:${clientId}`, event, data);
 }
 
 export function emitToEditor(editorId: string, event: string, data: any) {
-  broadcastToFirestore(`editor:${editorId}`, event, data);
+  void recordEvent(`editor:${editorId}`, event, data);
 }
 
 export function emitToAdmin(event: string, data: any) {
-  broadcastToFirestore('admin:ops', event, data);
+  void recordEvent('admin:ops', event, data);
 }
 
 // ── Typed Event Names ─────────────────────────────────────────────────────────

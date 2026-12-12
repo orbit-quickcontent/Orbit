@@ -85,24 +85,35 @@ class PartnerAuthNotifier extends StateNotifier<PartnerAuthState> {
     required Map<String, dynamic> user,
     required Map<String, dynamic>? partner,
   }) async {
+    final userId = user['id']?.toString() ?? '';
+    final userName = user['name']?.toString() ?? '';
+    final userEmail = user['email']?.toString() ?? '';
+    final partnerId = partner?['id']?.toString();
+    final needsOnboard = partner == null || partner['status'] != 'ACTIVE';
+
     await Future.wait([
       _storage.write(key: 'orbit_partner_token', value: accessToken),
       _storage.write(key: 'orbit_partner_refresh', value: refreshToken),
-      _storage.write(key: 'orbit_partner_user_id', value: user['id']),
-      _storage.write(key: 'orbit_partner_name', value: user['name'] ?? ''),
-      _storage.write(key: 'orbit_partner_email', value: user['email']),
-      if (partner != null) _storage.write(key: 'orbit_partner_id', value: partner['id']),
+      _storage.write(key: 'orbit_partner_user_id', value: userId),
+      _storage.write(key: 'orbit_partner_name', value: userName),
+      _storage.write(key: 'orbit_partner_email', value: userEmail),
+      if (partnerId != null && partnerId.isNotEmpty)
+        _storage.write(key: 'orbit_partner_id', value: partnerId),
+      _storage.write(
+        key: 'orbit_partner_onboarded',
+        value: needsOnboard ? 'false' : 'true',
+      ),
     ]);
 
     state = PartnerAuthState(
       isLoggedIn: true,
       accessToken: accessToken,
-      userId: user['id'],
-      name: user['name'],
-      email: user['email'],
-      partnerId: partner?['id'],
-      needsOnboarding: partner == null || partner['status'] != 'ACTIVE',
-      isOnline: partner?['isOnline'] ?? false,
+      userId: userId,
+      name: userName,
+      email: userEmail,
+      partnerId: partnerId,
+      needsOnboarding: needsOnboard,
+      isOnline: partner?['isOnline'] == true,
     );
   }
 

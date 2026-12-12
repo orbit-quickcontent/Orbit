@@ -1,33 +1,34 @@
 # ── Stage 1: Builder ──────────────────────────────────────────────────────────
 FROM node:20-alpine AS builder
 
+RUN apk add --no-cache openssl libc6-compat
+
 WORKDIR /app
 
-# Install all deps (including devDeps for TypeScript build)
+# Install dependencies cleanly
 COPY package*.json ./
 COPY prisma ./prisma/
-RUN npm install --legacy-peer-deps
+RUN npm install --legacy-peer-deps --no-audit --no-fund
 
 # Copy source files
 COPY tsconfig.json ./
 COPY src ./src/
 
-# Generate Prisma client
-RUN npx prisma generate
-
-# Compile TypeScript
-RUN npm run build
+# Generate Prisma client & compile TypeScript
+RUN npx prisma generate && npm run build
 
 # ── Stage 2: Production Image ─────────────────────────────────────────────────
 FROM node:20-alpine AS production
 
+RUN apk add --no-cache openssl libc6-compat
+
 WORKDIR /app
 
-# Install only production deps
+# Install only production deps without running postinstall scripts
 COPY package*.json ./
-RUN npm install --omit=dev --ignore-scripts --legacy-peer-deps && npm cache clean --force
+RUN npm install --omit=dev --ignore-scripts --legacy-peer-deps --no-audit --no-fund && npm cache clean --force
 
-# Copy built artifacts
+# Copy built artifacts and generated Prisma engine/client
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
@@ -39,5 +40,4 @@ USER orbit
 
 EXPOSE 5000
 
-# Run DB migration then start server
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
+CMD ["node", "dist/server.js"]

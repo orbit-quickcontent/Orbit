@@ -7,6 +7,22 @@ async function seed() {
   // Create packages
   const packages = await Promise.all([
     prisma.package.upsert({
+      where: { tier: 'QUICK' },
+      update: {},
+      create: {
+        name: 'Quick Reel',
+        tier: 'QUICK',
+        price: 99900,
+        priceDisplay: 999,
+        partnerPayout: 400,
+        focus: '1 High-Impact 9:16 Reel',
+        deliveryTime: '60 min delivery',
+        features: ['1 Short-form Reel (30-60s)', 'Basic Color Grading', 'Trending Audio Sync', '1080p MP4 Export'],
+        popular: false,
+        isActive: true,
+      },
+    }),
+    prisma.package.upsert({
       where: { tier: 'PERSONALIZED' },
       update: {},
       create: {
@@ -69,6 +85,26 @@ async function seed() {
     },
   });
   logger.info(`Admin user: ${admin.email}`);
+
+  // Create default editor account
+  const editorUser = await prisma.user.upsert({
+    where: { email: 'editor@orbit-platform.com' },
+    update: {},
+    create: {
+      email: 'editor@orbit-platform.com',
+      name: 'Orbit Studio Editor',
+      role: 'EDITOR',
+      isActive: true,
+      editor: {
+        create: {
+          displayName: 'Orbit Studio Editor',
+          isActive: true,
+        },
+      },
+    },
+    include: { editor: true },
+  });
+  logger.info(`Editor user: ${editorUser.email}`);
 
   // Create master partner account (for testing)
   if (process.env.PARTNER_MASTER_EMAIL) {

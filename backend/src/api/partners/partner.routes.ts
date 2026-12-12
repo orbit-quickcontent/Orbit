@@ -206,4 +206,106 @@ router.get('/dispatches/pending', authenticate, authorize('PARTNER'), async (req
   res.json(dispatches);
 });
 
+// GET /api/partner/available-jobs — Open dispatches + nearby unassigned paid bookings
+router.get('/available-jobs', authenticate, authorize('PARTNER'), async (req, res) => {
+  const partner = await prisma.partner.findUnique({ where: { userId: req.user!.id } });
+  if (!partner) { res.status(404).json({ error: 'Partner not found' }); return; }
+
+  const openBookings = await prisma.booking.findMany({
+    where: {
+      status: { in: ['PAID', 'DISPATCHING', 'PARTNER_OFFERED'] },
+      partnerId: null,
+    },
+    include: {
+      package: true,
+      user: { select: { name: true, avatar: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 20,
+  });
+
+  res.json({
+    jobs: openBookings.map((bk) => ({
+      id: bk.id,
+      clientName: bk.user?.name || 'ORBIT Client',
+      category: bk.package.name,
+      shootType: bk.package.focus,
+      price: bk.package.priceDisplay,
+      payout: bk.package.partnerPayout,
+      address: bk.address || 'Confirmed Shoot Location',
+      latitude: bk.latitude,
+      longitude: bk.longitude,
+      bookingDate: bk.bookingDate,
+      timeSlot: bk.timeSlot,
+      status: bk.status,
+      isLiveClient: true,
+    })),
+  });
+});
+
+// GET /api/partner/history — Completed & active shoot history for My Shoots tab
+router.get('/history', authenticate, authorize('PARTNER'), async (req, res) => {
+  const partner = await prisma.partner.findUnique({ where: { userId: req.user!.id } });
+  if (!partner) { res.status(404).json({ error: 'Partner not found' }); return; }
+
+  const bookings = await prisma.booking.findMany({
+    where: { partnerId: partner.id },
+    include: {
+      package: true,
+      user: { select: { name: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+  });
+
+  const jobs = bookings.map((bk) => ({
+    id: bk.id,
+    clientName: bk.user?.name || 'ORBIT Client',
+    status: bk.status,
+    payout: bk.package.partnerPayout,
+    rating: partner.rating > 0 ? partner.rating : 5.0,
+    durationMin: 35,
+    origin: 'Creator Dispatch Zone',
+    originTime: bk.timeSlot,
+    venue: bk.address || 'Confirmed Venue',
+    venueTime: bk.deliveredAt ? bk.deliveredAt.toISOString() : bk.timeSlot,
+    packageName: bk.package.name,
+    period: Date.now() - bk.createdAt.getTime() < 86_400_000 ? 'Today' : 'This Week',
+    createdAt: bk.createdAt,
+  }));
+
+  res.json({ jobs });
+});
+
+// GET /api/partner/earnings/summary — Wallet + daily earnings summary for Partner App
+router.get('/earnings/summary', authenticate, authorize('PARTNER'), async (req, res) => {
+  const partner = await prisma.partner.findUnique({
+    where: { userId: req.user!.id },
+    include: { wallet: true },
+  });
+  if (!partner) { res.status(404).json({ error: 'Partner not found' }); return; }
+
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const todayBookings = await prisma.booking.findMany({
+    where: {
+      partnerId: partner.id,
+      status: { in: ['UPLOADING', 'SYNCED', 'EDITING', 'DELIVERED', 'PAYOUT_COMPLETED'] },
+      updatedAt: { gte: startOfDay },
+    },
+    include: { package: true },
+  });
+
+  const todayEarnings = todayBookings.reduce((sum, bk) => sum + (bk.package?.partnerPayout || 0), 0);
+
+  res.json({
+    todayEarnings,
+    completedToday: todayBookings.length,
+    availableBalance: Math.round((partner.wallet?.available || 0) / 100),
+    totalEarned: Math.round((partner.wallet?.totalEarned || 0) / 100),
+    totalWithdrawn: Math.round((partner.wallet?.totalWithdrawn || 0) / 100),
+  });
+});
+
 export default router;
