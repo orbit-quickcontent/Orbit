@@ -10,12 +10,13 @@ COPY package*.json ./
 COPY prisma ./prisma/
 RUN npm install --legacy-peer-deps --no-audit --no-fund
 
-# Copy source files
+# Copy source files & build scripts
 COPY tsconfig.json ./
 COPY src ./src/
+COPY scripts ./scripts/
 
 # Generate Prisma client & compile TypeScript
-RUN npx prisma generate && npm run build
+RUN npm run build
 
 # ── Stage 2: Production Image ─────────────────────────────────────────────────
 FROM node:20-alpine AS production
