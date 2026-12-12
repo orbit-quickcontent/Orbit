@@ -49,7 +49,7 @@
     "concurrently": "^8.2.2"
   },
   "engines": {
-    "node": "20.x",
+    "node": "26.x",
     "npm": ">=10.0.0"
   },
   "dependencies": {
