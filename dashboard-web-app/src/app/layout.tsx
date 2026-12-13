@@ -9,25 +9,30 @@
  */
 
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-plus-jakarta",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  display: "swap",
+});
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
   display: "swap",
-  fallback: ["Inter", "system-ui", "-apple-system", "sans-serif"],
-  adjustFontFallback: false,
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
   display: "swap",
-  fallback: ["ui-monospace", "monospace"],
-  adjustFontFallback: false,
 });
+
+const themeInitScript = `(function(){try{var t=localStorage.getItem('orbit_theme');var c=(t==='light'||t==='dark')?t:'dark';document.documentElement.classList.remove('light','dark');document.documentElement.classList.add(c);}catch(e){}})();`;
 
 export const metadata: Metadata = {
   title: "Orbit — Professional Cinema. Delivered in 60 Minutes.",
@@ -60,10 +65,11 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: "cover",
-  themeColor: "#000000",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0b0b0d" },
+    { media: "(prefers-color-scheme: light)", color: "#fcf5e3" },
+  ],
 };
 
 export default function RootLayout({
@@ -72,8 +78,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${plusJakarta.variable} ${geistSans.variable} ${geistMono.variable} dark`}
+      suppressHydrationWarning
+    >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <link rel="apple-touch-icon" href="/orbit-logo.png" />
         <link rel="apple-touch-icon" sizes="180x180" href="/orbit-logo.png" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -81,20 +92,16 @@ export default function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="application-name" content="Orbit" />
         <meta name="apple-mobile-web-app-title" content="Orbit" />
-        <meta name="msapplication-TileColor" content="#000000" />
-        <meta name="msapplication-navbutton-color" content="#000000" />
       </head>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
-      >
+      <body className="antialiased min-h-dvh">
         {children}
         <Toaster
           position="top-right"
           toastOptions={{
             style: {
-              background: "#04061B",
-              border: "1px solid #023341",
-              color: "#FCF5E3",
+              background: "var(--color-paper-2)",
+              border: "1px solid var(--color-rule)",
+              color: "var(--color-ink)",
             },
           }}
         />

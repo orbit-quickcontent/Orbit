@@ -1,0 +1,11 @@
+[
+  {
+    "date": "2026-12-14",
+    "scope": "app",
+    "macrostructure": "Workbench + Split Studio",
+    "theme": "custom",
+    "theme_axes": "dual (dark obsidian + light off-white) / rounded-sans (Plus Jakarta Sans + Geist) / warm (Orbit Orange 45deg)",
+    "enrichment": "none",
+    "brief": "ORBIT Admin Dashboard & Editor Studio multi-page Hallmark redesign with dual-theme OKLCH tokens"
+  }
+]

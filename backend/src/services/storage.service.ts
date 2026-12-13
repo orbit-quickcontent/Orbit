@@ -34,6 +34,41 @@ function isFirebaseStorageConfigured(): boolean {
   );
 }
 
+function buildPublicObjectUrl(key: string): string {
+  const bucket = process.env.S3_BUCKET!;
+  const publicBase = (
+    process.env.S3_PUBLIC_URL ||
+    `${process.env.S3_ENDPOINT!.replace(/\/$/, '')}/${bucket}`
+  ).replace(/\/$/, '');
+  return `${publicBase}/${key}`;
+}
+
+export async function uploadBufferToStorage(params: {
+  key: string;
+  body: Buffer;
+  contentType: string;
+}): Promise<{ key: string; publicUrl: string; provider: 'r2' } | null> {
+  if (!isS3Configured()) {
+    return null;
+  }
+
+  const bucket = process.env.S3_BUCKET!;
+  await getS3Client().send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: params.key,
+      Body: params.body,
+      ContentType: params.contentType || 'application/octet-stream',
+    })
+  );
+
+  return {
+    key: params.key,
+    publicUrl: buildPublicObjectUrl(params.key),
+    provider: 'r2',
+  };
+}
+
 export async function createPresignedUploadTarget(params: {
   key: string;
   mimeType: string;
@@ -51,14 +86,10 @@ export async function createPresignedUploadTarget(params: {
     const uploadUrl = await getSignedUrl(getS3Client(), command, {
       expiresIn: 900,
     });
-    const publicBase = (
-      process.env.S3_PUBLIC_URL ||
-      `${process.env.S3_ENDPOINT!.replace(/\/$/, '')}/${bucket}`
-    ).replace(/\/$/, '');
 
     return {
       uploadUrl,
-      publicUrl: `${publicBase}/${key}`,
+      publicUrl: buildPublicObjectUrl(key),
       provider: 'r2',
     };
   }

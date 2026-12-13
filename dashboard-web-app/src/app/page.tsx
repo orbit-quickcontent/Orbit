@@ -1,172 +1,268 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
-  LayoutDashboard,
-  Building2,
-  Users,
-  Film,
+  Bell,
   CheckSquare,
   CreditCard,
-  TrendingUp,
   FileText,
-  Activity,
-  Settings,
-  Search,
-  Bell,
-  Sun,
-  Moon,
-  ChevronDown,
+  Film,
+  KeyRound,
+  LayoutDashboard,
   LogOut,
-  HardDrive,
+  Menu,
+  Moon,
   RefreshCw,
-  Plus,
-  KeyRound
+  Search,
+  Settings,
+  Sun,
+  TrendingUp,
+  Users,
+  X,
 } from "lucide-react";
+import {
+  AdminAuditLog,
+  AdminBooking,
+  AdminNotification,
+  AdminOverview,
+  AdminPartner,
+  AdminPartnerCode,
+  AdminSession,
+  AdminUserRow,
+  AdminWithdrawal,
+  adminFetch,
+  applyOrbitTheme,
+  clearAdminSession,
+  getPartnerName,
+  getStoredTheme,
+  loadAdminSession,
+  OrbitTheme,
+  saveAdminSession,
+} from "@/lib/admin-api";
+import { AdminLoginView } from "@/components/admin/AdminLoginView";
+import {
+  AnalyticsPanel,
+  AuditLogsPanel,
+  BookingsPanel,
+  CreatorsPanel,
+  DispatchTasksPanel,
+  OverviewPanel,
+  PartnerCodesPanel,
+  PaymentsPanel,
+  SettingsPanel,
+  UsersDirectoryPanel,
+} from "@/components/admin/AdminModules";
+
+type ModuleId =
+  | "overview"
+  | "dispatch"
+  | "partners"
+  | "projects"
+  | "users"
+  | "payments"
+  | "analytics"
+  | "partner-codes"
+  | "logs"
+  | "settings";
+
+const NAV_ITEMS: Array<{ id: ModuleId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "dispatch", label: "Dispatch Queue", icon: CheckSquare },
+  { id: "projects", label: "Shoots", icon: Film },
+  { id: "partners", label: "Creators", icon: Users },
+  { id: "users", label: "All Accounts", icon: Users },
+  { id: "payments", label: "Payouts", icon: CreditCard },
+  { id: "analytics", label: "Analytics", icon: TrendingUp },
+  { id: "partner-codes", label: "Partner Codes", icon: KeyRound },
+  { id: "logs", label: "Audit Logs", icon: FileText },
+  { id: "settings", label: "Settings", icon: Settings },
+];
+
+const EMPTY_OVERVIEW: AdminOverview = {
+  totalBookings: 0,
+  activeBookings: 0,
+  totalPartners: 0,
+  onlinePartners: 0,
+  totalRevenueINR: 0,
+  pendingWithdrawals: 0,
+  totalClients: 0,
+  totalEditors: 0,
+  totalUsers: 0,
+};
 
 export default function AdminDashboard() {
-  const [activeModule, setActiveModule] = useState<string>("overview");
-  const [darkMode, setDarkMode] = useState<boolean>(true);
-  const [orgDropdownOpen, setOrgDropdownOpen] = useState<boolean>(false);
-  const [profileDropdownOpen, setProfileDropdownOpen] = useState<boolean>(false);
-  const [selectedOrg, setSelectedOrg] = useState<string>("Orbit India Corp");
-  const [searchQuery, setSearchQuery] = useState<string>("");
-  const [loading, setLoading] = useState<boolean>(false);
+  const [theme, setTheme] = useState<OrbitTheme>("dark");
+  const [session, setSession] = useState<AdminSession | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+
+  const [activeModule, setActiveModule] = useState<ModuleId>("overview");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [autoSyncSeconds, setAutoSyncSeconds] = useState<number>(0);
+
+  const [loading, setLoading] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [togglingVerify, setTogglingVerify] = useState<string | null>(null);
-  const [adminToken, setAdminToken] = useState<string | null>(null);
-  const [authChecked, setAuthChecked] = useState<boolean>(false);
-  const [loginEmail, setLoginEmail] = useState<string>("");
-  const [loginPassword, setLoginPassword] = useState<string>("");
-  const [loginLoading, setLoginLoading] = useState<boolean>(false);
+  const [processingWithdrawal, setProcessingWithdrawal] = useState<string | null>(null);
 
-  const [seeding] = useState<boolean>(false);
+  const [overview, setOverview] = useState<AdminOverview>(EMPTY_OVERVIEW);
+  const [partners, setPartners] = useState<AdminPartner[]>([]);
+  const [bookings, setBookings] = useState<AdminBooking[]>([]);
+  const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [withdrawals, setWithdrawals] = useState<AdminWithdrawal[]>([]);
+  const [logs, setLogs] = useState<AdminAuditLog[]>([]);
+  const [partnerCodes, setPartnerCodes] = useState<AdminPartnerCode[]>([]);
+  const [notifications, setNotifications] = useState<AdminNotification[]>([]);
 
-  // States for database entities
-  const [partners, setPartners] = useState<any[]>([]);
-  const [clients] = useState<any[]>([]);
-  const [bookings, setBookings] = useState<any[]>([]);
-  const [logs, setLogs] = useState<any[]>([]);
-  const [partnerCodes, setPartnerCodes] = useState<any[]>([]);
-  
-  // Modal states for Generate Code / Add Partner
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateForm, setGenerateForm] = useState({
     partnerEmail: "",
     trainerName: "",
-    trainingDate: new Date().toISOString().slice(0, 16) // default current local datetime
+    trainingDate: new Date().toISOString().slice(0, 16),
   });
 
-  const [metrics, setMetrics] = useState<any>({
-    totalBookings: 0,
-    totalPartners: 0,
-    onlinePartners: 0,
-    totalClients: 0,
-    verifiedPartners: 0,
-    verificationRate: 0.0
-  });
+  const handleToggleTheme = () => {
+    const next: OrbitTheme = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    applyOrbitTheme(next);
+  };
 
-  const fetchLogsAndData = async (tokenOverride?: string) => {
-    const token =
-      tokenOverride ??
-      (typeof window !== "undefined"
-        ? localStorage.getItem("admin_token")
-        : null);
-    if (!token) return;
+  const handleSelectTheme = (next: OrbitTheme) => {
+    setTheme(next);
+    applyOrbitTheme(next);
+  };
+
+  const handleAdminLogout = useCallback(() => {
+    clearAdminSession();
+    setSession(null);
+    setProfileMenuOpen(false);
+    setNotificationsOpen(false);
+    setMobileNavOpen(false);
+  }, []);
+
+  const syncAllData = useCallback(async () => {
+    const current = loadAdminSession();
+    if (!current?.accessToken) return;
 
     setLoading(true);
+    setFetchError(null);
     try {
-      const authHeaders = {
-        Authorization: `Bearer ${token}`
-      };
-
-      const [overviewRes, partnersRes, bookingsRes, logsRes, codesRes] = await Promise.all([
-        fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/admin/overview`, { headers: authHeaders }),
-        fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/admin/partners?status=ACTIVE`, { headers: authHeaders }),
-        fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/admin/bookings`, { headers: authHeaders }),
-        fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/admin/audit-logs`, { headers: authHeaders }),
-        fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/admin/partner-codes`, { headers: authHeaders })
+      const [
+        overviewRes,
+        partnersRes,
+        bookingsRes,
+        logsRes,
+        codesRes,
+        withdrawalsRes,
+        usersRes,
+        notifRes,
+      ] = await Promise.all([
+        adminFetch("/api/admin/overview"),
+        adminFetch("/api/admin/partners"),
+        adminFetch("/api/admin/bookings"),
+        adminFetch("/api/admin/audit-logs"),
+        adminFetch("/api/admin/partner-codes"),
+        adminFetch("/api/admin/withdrawals"),
+        adminFetch("/api/admin/users"),
+        adminFetch("/api/notifications"),
       ]);
 
       if (overviewRes.status === 401 || overviewRes.status === 403) {
-        localStorage.removeItem("admin_token");
-        setAdminToken(null);
-        toast.error("Admin session expired or unauthorized. Please sign in.");
+        toast.error("Admin session expired. Sign in again.");
+        handleAdminLogout();
         return;
       }
 
       if (overviewRes.ok) {
-        const overview = await overviewRes.json();
-        setMetrics((prev: any) => ({
-          ...prev,
-          totalBookings: overview.totalBookings || 0,
-          totalPartners: overview.totalPartners || 0,
-          onlinePartners: overview.onlinePartners || 0,
-          totalClients: overview.totalClients || 0,
-          verifiedPartners: overview.verifiedPartners || 0
-        }));
+        const data = await overviewRes.json();
+        setOverview({ ...EMPTY_OVERVIEW, ...data });
       }
-
       if (partnersRes.ok) {
-        const pData = await partnersRes.json();
-        setPartners(pData.partners || []);
+        const data = await partnersRes.json();
+        setPartners(data.partners || []);
       }
-
       if (bookingsRes.ok) {
-        const bData = await bookingsRes.json();
-        setBookings(bData.bookings || []);
+        const data = await bookingsRes.json();
+        setBookings(data.bookings || []);
       }
-
       if (logsRes.ok) {
-        const lData = await logsRes.json();
-        setLogs(lData || []);
+        const data = await logsRes.json();
+        setLogs(Array.isArray(data) ? data : []);
       }
-
       if (codesRes.ok) {
-        const cData = await codesRes.json();
-        setPartnerCodes(cData.codes || []);
+        const data = await codesRes.json();
+        setPartnerCodes(data.codes || []);
+      }
+      if (withdrawalsRes.ok) {
+        const data = await withdrawalsRes.json();
+        setWithdrawals(data.withdrawals || []);
+      }
+      if (usersRes.ok) {
+        const data = await usersRes.json();
+        setUsers(data.users || []);
+      }
+      if (notifRes.ok) {
+        const data = await notifRes.json();
+        setNotifications(Array.isArray(data) ? data : []);
       }
     } catch {
-      toast.error("Failed to load operations logs");
+      setFetchError("Unable to reach the ORBIT backend API.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [handleAdminLogout]);
+
+  useEffect(() => {
+    setTheme(getStoredTheme());
+    const saved = loadAdminSession();
+    setSession(saved);
+    setAuthChecked(true);
+    if (saved) {
+      syncAllData();
+    }
+  }, [syncAllData]);
+
+  useEffect(() => {
+    if (!session || autoSyncSeconds <= 0) return;
+    const id = setInterval(() => {
+      syncAllData();
+    }, autoSyncSeconds * 1000);
+    return () => clearInterval(id);
+  }, [session, autoSyncSeconds, syncAllData]);
 
   const handleGenerateCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsGenerating(true);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/admin/partner-codes`, {
+      const res = await adminFetch("/api/admin/partner-codes", {
         method: "POST",
-        headers: { 
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("admin_token") || ""}` 
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          partnerEmail: generateForm.partnerEmail,
-          trainerName: generateForm.trainerName,
-          trainingDate: new Date(generateForm.trainingDate).toISOString()
-        })
+          partnerEmail: generateForm.partnerEmail.trim(),
+          trainerName: generateForm.trainerName.trim(),
+          trainingDate: new Date(generateForm.trainingDate).toISOString(),
+        }),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        toast.success("Partner enrollment code generated successfully");
+        toast.success(`Enrollment code created for ${generateForm.partnerEmail.trim()}`);
         setIsGenerateModalOpen(false);
-        setGenerateForm({ partnerEmail: "", trainerName: "", trainingDate: new Date().toISOString().slice(0, 16) });
-        fetchLogsAndData();
+        setGenerateForm({
+          partnerEmail: "",
+          trainerName: "",
+          trainingDate: new Date().toISOString().slice(0, 16),
+        });
+        syncAllData();
       } else {
-        const err = await res.json();
-        toast.error(err.error || "Failed to generate code");
+        toast.error(data?.error || "Failed to generate code");
       }
     } catch {
-      toast.error("Network error");
+      toast.error("Network error while creating enrollment code");
     } finally {
       setIsGenerating(false);
     }
@@ -174,1015 +270,641 @@ export default function AdminDashboard() {
 
   const handleRevokeCode = async (id: string) => {
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/admin/partner-codes/${id}`, {
+      const res = await adminFetch(`/api/admin/partner-codes/${id}`, {
         method: "DELETE",
-        headers: { 
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("admin_token") || ""}` 
-        },
-        body: JSON.stringify({ reason: "Admin revocation via Dashboard" })
-      });
-
-      if (res.ok) {
-        toast.success("Code revoked");
-        fetchLogsAndData();
-      } else {
-        toast.error("Failed to revoke code");
-      }
-    } catch {
-      toast.error("Network error");
-    }
-  };
-
-  const handleSeedDatabase = async () => {
-    toast.info("Database seeding is handled via backend scripts directly.");
-  };
-
-  useEffect(() => {
-    const saved =
-      typeof window !== "undefined" ? localStorage.getItem("admin_token") : null;
-    if (saved) {
-      setAdminToken(saved);
-      fetchLogsAndData(saved);
-    }
-    setAuthChecked(true);
-  }, []);
-
-  const handleAdminLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!loginEmail.trim() || !loginPassword) {
-      toast.error("Please enter admin email and password.");
-      return;
-    }
-    setLoginLoading(true);
-    try {
-      const apiBase = (
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
-      ).replace(/\/$/, "");
-      const res = await fetch(`${apiBase}/api/auth/login`, {
-        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: loginEmail.trim(),
-          password: loginPassword,
-        }),
+        body: JSON.stringify({ reason: "Admin revocation via Dashboard" }),
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.accessToken) {
-        toast.error(data?.error || "Admin login failed.");
-        return;
+      if (res.ok) {
+        syncAllData();
+      } else {
+        toast.error("Failed to revoke enrollment code");
       }
-      if (!["ADMIN", "SUPER_ADMIN"].includes(data?.user?.role)) {
-        toast.error("This account does not have Administrator access.");
-        return;
-      }
-      localStorage.setItem("admin_token", data.accessToken);
-      setAdminToken(data.accessToken);
-      toast.success("Signed in to ORBIT Command Center");
-      fetchLogsAndData(data.accessToken);
     } catch {
-      toast.error("Unable to reach ORBIT backend API.");
-    } finally {
-      setLoginLoading(false);
+      toast.error("Network error revoking code");
     }
   };
 
-  const handleAdminLogout = () => {
-    localStorage.removeItem("admin_token");
-    setAdminToken(null);
-    toast.success("Signed out");
-  };
-
-  const handleToggleVerification = async (partnerId: string, currentStatus: boolean) => {
-    setTogglingVerify(partnerId);
+  const handleTogglePartnerStatus = async (partner: AdminPartner) => {
+    const nextStatus = partner.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
+    setTogglingVerify(partner.id);
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"}/api/admin/partners/${partnerId}/status`, {
+      const res = await adminFetch(`/api/admin/partners/${partner.id}/status`, {
         method: "PATCH",
-        headers: { 
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("admin_token") || ""}`
-        },
-        body: JSON.stringify({ status: currentStatus ? "SUSPENDED" : "ACTIVE" }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
       });
-
       if (res.ok) {
-        toast.success(currentStatus ? "Partner suspended" : "Partner activated successfully");
-        fetchLogsAndData();
+        syncAllData();
       } else {
-        toast.error("Failed to update status");
+        toast.error(`Failed to update ${getPartnerName(partner)}`);
       }
     } catch {
-      toast.error("An error occurred");
+      toast.error("Network error updating creator status");
     } finally {
       setTogglingVerify(null);
     }
   };
 
-  const totalRevenue = bookings.reduce((sum, b) => sum + (b.packagePrice || 0), 0);
-  const cloudStoragePercent = Math.min(100, Math.round((bookings.length * 12.5 / 5000) * 100)); // 5000 GB = 5 TB
-
-  const getRevenueChartPoints = () => {
-    if (bookings.length === 0) {
-      return {
-        points: "0,180 100,180 200,180 300,180 400,180 500,180 600,180",
-        yCoords: [180, 180, 180, 180, 180, 180, 180]
-      };
+  const handleSettleWithdrawal = async (
+    withdrawalId: string,
+    status: "COMPLETED" | "REJECTED"
+  ) => {
+    setProcessingWithdrawal(withdrawalId);
+    try {
+      const res = await adminFetch(`/api/admin/withdrawals/${withdrawalId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        syncAllData();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        toast.error(data?.error || "Failed to process withdrawal");
+      }
+    } catch {
+      toast.error("Network error settling withdrawal");
+    } finally {
+      setProcessingWithdrawal(null);
     }
-    return {
-      points: "0,180 100,170 200,150 300,110 400,80 500,50 600,20",
-      yCoords: [180, 170, 150, 110, 80, 50, 20]
-    };
   };
 
-  const getUserChartPoints = () => {
-    if (clients.length === 0) {
-      return {
-        points: "0,180 100,180 200,180 300,180 400,180 500,180 600,180",
-        yCoords: [180, 180, 180, 180, 180, 180, 180]
-      };
+  const handleMarkNotificationRead = async (id: string) => {
+    try {
+      await adminFetch(`/api/notifications/${id}/read`, { method: "PATCH" });
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+      );
+    } catch {
+      // Ignore silent read update failure
     }
-    return {
-      points: "0,180 100,165 200,140 300,120 400,90 500,60 600,30",
-      yCoords: [180, 165, 140, 120, 90, 60, 30]
-    };
   };
 
-  const revChart = getRevenueChartPoints();
-  const userChart = getUserChartPoints();
-
-  if (authChecked && !adminToken) {
+  if (!authChecked) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#000000] text-[#FCF5E3] p-6">
-        <Card className="w-full max-w-md bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-2xl">
-          <CardHeader className="space-y-1">
-            <CardTitle className="text-2xl font-bold text-[#FCF5E3]">
-              ORBIT Admin Sign In
-            </CardTitle>
-            <CardDescription className="text-gray-400">
-              Sign in with an administrator account to connect to the live ORBIT backend.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleAdminLogin} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-300">
-                  Admin Email
-                </label>
-                <Input
-                  type="email"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="admin@orbit-platform.com"
-                  required
-                  className="bg-[#000000] border-[#0B2A38] text-[#FCF5E3]"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-gray-300">
-                  Password
-                </label>
-                <Input
-                  type="password"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="Enter admin password"
-                  required
-                  className="bg-[#000000] border-[#0B2A38] text-[#FCF5E3]"
-                />
-              </div>
-              <Button
-                type="submit"
-                disabled={loginLoading}
-                className="w-full bg-[#FF7100] hover:bg-[#FF7100]/90 text-[#04061B] font-bold"
-              >
-                {loginLoading ? "Authenticating..." : "Sign In"}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+      <div
+        className="min-h-dvh flex items-center justify-center"
+        style={{ backgroundColor: "var(--color-paper)", color: "var(--color-muted)" }}
+      >
+        <div className="flex items-center gap-3 text-sm font-medium">
+          <span
+            className="w-4 h-4 border-2 rounded-full animate-spin"
+            style={{
+              borderColor: "var(--color-accent)",
+              borderTopColor: "transparent",
+            }}
+          />
+          <span>Loading ORBIT Console…</span>
+        </div>
       </div>
     );
   }
 
+  if (!session) {
+    return (
+      <AdminLoginView
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        onSuccess={(payload) => {
+          saveAdminSession(payload);
+          setSession(payload);
+          syncAllData();
+        }}
+      />
+    );
+  }
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  const renderSidebarNav = (onSelect?: () => void) => (
+    <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Primary Navigation">
+      {NAV_ITEMS.map((item) => {
+        const Icon = item.icon;
+        const active = activeModule === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              setActiveModule(item.id);
+              onSelect?.();
+            }}
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-colors"
+            style={{
+              minHeight: "42px",
+              backgroundColor: active ? "var(--color-accent-soft)" : "transparent",
+              color: active ? "var(--color-accent)" : "var(--color-ink-2)",
+            }}
+          >
+            <Icon className="w-4 h-4 shrink-0" />
+            <span>{item.label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+
   return (
-    <div className={`min-h-screen flex ${darkMode ? "bg-[#000000] text-[#FCF5E3]" : "bg-gray-50 text-gray-800"}`}>
-      {/* ─── SIDEBAR ──────────────────────────────────────────────────────── */}
-      <aside className={`w-64 border-r ${darkMode ? "bg-[#04061B] border-[#0B2A38]" : "bg-white border-gray-200"} flex flex-col hidden md:flex shrink-0`}>
-        {/* Sidebar Header */}
-        <div className="h-16 flex items-center gap-3 px-6 border-b border-inherit">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-orbit-cyan to-orbit-purple flex items-center justify-center text-[#FCF5E3] font-black text-sm">
-            O
-          </div>
-          <div>
-            <span className="font-extrabold text-sm uppercase tracking-wider text-[#FCF5E3]">Orbit Admin</span>
-            <p className="text-[9px] text-muted-foreground/60 leading-none">v1.0.4 - Premium</p>
+    <div
+      className="min-h-dvh flex"
+      style={{ backgroundColor: "var(--color-paper)", color: "var(--color-ink)" }}
+    >
+      {/* Desktop Rail */}
+      <aside
+        className="w-64 border-r hidden md:flex flex-col shrink-0"
+        style={{
+          backgroundColor: "var(--color-paper-2)",
+          borderColor: "var(--color-rule)",
+        }}
+      >
+        <div
+          className="h-16 px-5 border-b flex items-center gap-3"
+          style={{ borderColor: "var(--color-rule)" }}
+        >
+          <img
+            src="/orbit-logo.png"
+            alt="ORBIT logo"
+            className="w-8 h-8 rounded-lg object-contain shrink-0"
+          />
+          <div className="min-w-0">
+            <span className="font-bold text-sm tracking-tight block leading-none">
+              ORBIT
+            </span>
+            <span className="text-[11px] block mt-0.5" style={{ color: "var(--color-muted)" }}>
+              Admin Console
+            </span>
           </div>
         </div>
 
-        {/* Sidebar Navigation */}
-        <nav className="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
-          {[
-            { id: "overview", label: "Overview", icon: LayoutDashboard },
-            { id: "organizations", label: "Organizations", icon: Building2 },
-            { id: "users", label: "Users & Roles", icon: Users },
-            { id: "projects", label: "Projects", icon: Film },
-            { id: "tasks", label: "Tasks", icon: CheckSquare },
-            { id: "payments", label: "Payments", icon: CreditCard },
-            { id: "analytics", label: "Live Analytics", icon: TrendingUp },
-            { id: "settings", label: "Settings", icon: Settings },
-            { id: "logs", label: "Audit Logs", icon: FileText },
-            { id: "partner-codes", label: "Partner Codes", icon: KeyRound },
-          ].map((item) => {
-            const Icon = item.icon;
-            const isActive = activeModule === item.id;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setActiveModule(item.id)}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
-                  isActive
-                    ? "bg-gradient-to-r from-orbit-cyan/15 to-orbit-purple/10 text-orbit-cyan border-l-4 border-orbit-cyan"
-                    : "text-muted-foreground hover:bg-white/5 hover:text-[#FCF5E3]"
-                }`}
-              >
-                <Icon className={`w-4 h-4 ${isActive ? "text-orbit-cyan" : "text-gray-400"}`} />
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
+        {renderSidebarNav()}
 
-        {/* Sidebar Footer */}
-        <div className="p-4 border-t border-inherit">
+        <div className="p-3 border-t" style={{ borderColor: "var(--color-rule)" }}>
           <button
+            type="button"
             onClick={handleAdminLogout}
-            className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold text-red-400 hover:bg-red-500/5 transition-colors"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap"
+            style={{ minHeight: "42px", color: "var(--color-error)" }}
           >
-            <LogOut className="w-4 h-4" />
-            Sign Out
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span>Sign Out</span>
           </button>
         </div>
       </aside>
 
-      {/* ─── MAIN CONTENT AREA ────────────────────────────────────────────── */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
-        {/* TOPBAR */}
-        <header className={`h-16 border-b ${darkMode ? "bg-[#04061B] border-[#0B2A38]" : "bg-white border-gray-200"} flex items-center justify-between px-6 z-20`}>
-          {/* Left: Organization Switcher */}
-          <div className="relative">
-            <button
-              onClick={() => setOrgDropdownOpen(!orgDropdownOpen)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-white/5 text-sm font-bold text-[#FCF5E3] transition-colors"
+      {/* Mobile Navigation Drawer */}
+      {mobileNavOpen ? (
+        <div className="fixed inset-0 z-50 md:hidden flex">
+          <div
+            className="fixed inset-0 bg-black/50"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <aside
+            className="relative w-72 max-w-[85vw] h-full border-r flex flex-col z-10"
+            style={{
+              backgroundColor: "var(--color-paper-2)",
+              borderColor: "var(--color-rule)",
+            }}
+          >
+            <div
+              className="h-16 px-4 border-b flex items-center justify-between"
+              style={{ borderColor: "var(--color-rule)" }}
             >
-              <Building2 className="w-4 h-4 text-orbit-cyan" />
-              {selectedOrg}
-              <ChevronDown className="w-3.5 h-3.5 opacity-50" />
-            </button>
-
-            {orgDropdownOpen && (
-              <>
-                <div className="fixed inset-0 z-30" onClick={() => setOrgDropdownOpen(false)} />
-                <div className={`absolute left-0 mt-2 w-56 rounded-xl border p-2 shadow-2xl z-40 ${
-                  darkMode ? "bg-[#023341] border-[#0B2A38] text-[#FCF5E3]" : "bg-white border-gray-200 text-gray-800"
-                }`}>
-                  {["Orbit India Corp", "Orbit Global Inc", "Acme Production LLC"].map((org) => (
-                    <button
-                      key={org}
-                      onClick={() => {
-                        setSelectedOrg(org);
-                        setOrgDropdownOpen(false);
-                      }}
-                      className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold hover:bg-white/5"
-                    >
-                      {org}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* Right: Quick actions, Search, Bell, Dark mode, Profile */}
-          <div className="flex items-center gap-4">
-            {/* Search bar */}
-            <div className="relative hidden sm:block">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-              <input
-                placeholder="Global search..."
-                className={`pl-9 pr-4 py-1.5 w-60 rounded-full text-xs font-semibold border focus:outline-none ${
-                  darkMode ? "bg-[#023341] border-[#0B2A38] text-[#FCF5E3] placeholder:text-gray-600 focus:border-orbit-cyan" : "bg-gray-100 border-gray-200 placeholder:text-gray-400"
-                }`}
-              />
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/orbit-logo.png"
+                  alt="ORBIT logo"
+                  className="w-8 h-8 rounded-lg object-contain"
+                />
+                <span className="font-bold text-sm">ORBIT Admin</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                aria-label="Close navigation menu"
+                className="w-10 h-10 rounded-lg flex items-center justify-center"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            {/* Dark Mode toggle */}
+            {renderSidebarNav(() => setMobileNavOpen(false))}
+
+            <div className="p-3 border-t" style={{ borderColor: "var(--color-rule)" }}>
+              <button
+                type="button"
+                onClick={handleAdminLogout}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold"
+                style={{ minHeight: "42px", color: "var(--color-error)" }}
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      ) : null}
+
+      {/* Main Content Column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Bar */}
+        <header
+          className="h-16 border-b px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-30"
+          style={{
+            backgroundColor: "var(--color-paper-2)",
+            borderColor: "var(--color-rule)",
+          }}
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <button
-              onClick={() => setDarkMode(!darkMode)}
-              className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/5 transition-colors"
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation menu"
+              className="md:hidden w-11 h-11 rounded-lg flex items-center justify-center shrink-0"
             >
-              {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-500" />}
+              <Menu className="w-5 h-5" />
             </button>
 
-            {/* Bell notification */}
-            <button className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/5 relative">
-              <Bell className="w-4 h-4" />
-              <div className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-orbit-cyan" />
+            <div className="relative flex-1 max-w-sm">
+              <Search
+                className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                style={{ color: "var(--color-muted)" }}
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search creators, shoots, logs…"
+                aria-label="Global search"
+                className="orbit-input w-full pl-9 pr-8 text-xs sm:text-sm"
+                style={{ minHeight: "38px" }}
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded"
+                  style={{ color: "var(--color-muted)" }}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              aria-label={`Switch to ${theme === "dark" ? "off-white light" : "black dark"} theme`}
+              className="w-10 h-10 rounded-lg border flex items-center justify-center"
+              style={{
+                backgroundColor: "var(--color-paper)",
+                borderColor: "var(--color-rule)",
+                color: "var(--color-ink)",
+              }}
+            >
+              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
+
+            {/* Notifications */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotificationsOpen((prev) => !prev);
+                  setProfileMenuOpen(false);
+                }}
+                aria-label="Notifications"
+                className="w-10 h-10 rounded-lg border flex items-center justify-center relative"
+                style={{
+                  backgroundColor: "var(--color-paper)",
+                  borderColor: "var(--color-rule)",
+                }}
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 ? (
+                  <span
+                    className="w-2 h-2 rounded-full absolute top-2 right-2"
+                    style={{ backgroundColor: "var(--color-accent)" }}
+                  />
+                ) : null}
+              </button>
+
+              {notificationsOpen ? (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setNotificationsOpen(false)}
+                  />
+                  <div
+                    className="absolute right-0 mt-2 w-72 sm:w-80 orbit-surface shadow-xl z-40 overflow-hidden"
+                  >
+                    <div
+                      className="px-4 py-3 border-b flex items-center justify-between"
+                      style={{ borderColor: "var(--color-rule)" }}
+                    >
+                      <span className="text-xs font-bold">Notifications</span>
+                      <span className="text-xs tabular-nums" style={{ color: "var(--color-muted)" }}>
+                        {unreadCount} unread
+                      </span>
+                    </div>
+                    <div className="max-h-64 overflow-y-auto divide-y" style={{ borderColor: "var(--color-rule)" }}>
+                      {notifications.length === 0 ? (
+                        <p className="p-4 text-xs text-center" style={{ color: "var(--color-muted)" }}>
+                          No alerts right now.
+                        </p>
+                      ) : (
+                        notifications.slice(0, 8).map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => handleMarkNotificationRead(n.id)}
+                            className="w-full text-left p-3.5 block transition-colors"
+                            style={{
+                              backgroundColor: n.isRead ? "transparent" : "var(--color-accent-soft)",
+                            }}
+                          >
+                            <p className="text-xs font-semibold">{n.title}</p>
+                            <p className="text-xs mt-0.5 line-clamp-2" style={{ color: "var(--color-ink-2)" }}>
+                              {n.body}
+                            </p>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </>
+              ) : null}
+            </div>
 
             {/* Profile Dropdown */}
             <div className="relative">
               <button
-                onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-                className="flex items-center gap-2"
+                type="button"
+                onClick={() => {
+                  setProfileMenuOpen((prev) => !prev);
+                  setNotificationsOpen(false);
+                }}
+                aria-label="Account menu"
+                className="h-10 px-2.5 rounded-lg border flex items-center gap-2 font-bold text-xs whitespace-nowrap"
+                style={{
+                  backgroundColor: "var(--color-accent)",
+                  color: "var(--color-accent-ink)",
+                  borderColor: "transparent",
+                }}
               >
-                <div className="w-8 h-8 rounded-full bg-gradient-to-r from-orbit-cyan to-orbit-purple flex items-center justify-center text-[#FCF5E3] font-extrabold text-xs shadow-lg">
-                  AD
-                </div>
+                <span>{(session.name || "OA").slice(0, 2).toUpperCase()}</span>
               </button>
 
-              {profileDropdownOpen && (
+              {profileMenuOpen ? (
                 <>
-                  <div className="fixed inset-0 z-30" onClick={() => setProfileDropdownOpen(false)} />
-                  <div className={`absolute right-0 mt-2 w-48 rounded-xl border p-2 shadow-2xl z-40 ${
-                    darkMode ? "bg-[#023341] border-[#0B2A38] text-[#FCF5E3]" : "bg-white border-gray-200 text-gray-800"
-                  }`}>
-                    <div className="px-3 py-2 border-b border-[#0B2A38]/50 mb-1.5">
-                      <p className="text-xs font-bold text-[#FCF5E3] leading-none">Admin User</p>
-                      <p className="text-[10px] text-muted-foreground/60 mt-1">admin@orbitlogic.io</p>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setProfileMenuOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-2 w-56 orbit-surface shadow-xl z-40 p-2 space-y-1">
+                    <div className="px-3 py-2 border-b" style={{ borderColor: "var(--color-rule)" }}>
+                      <p className="text-xs font-bold truncate">{session.name}</p>
+                      <p className="text-[11px] truncate" style={{ color: "var(--color-muted)" }}>
+                        {session.email}
+                      </p>
                     </div>
-                    <button className="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-white/5 flex items-center gap-2">
-                      <Settings className="w-3.5 h-3.5" /> Settings
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveModule("settings");
+                        setProfileMenuOpen(false);
+                      }}
+                      className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium flex items-center gap-2"
+                    >
+                      <Settings className="w-3.5 h-3.5" />
+                      <span>Console Settings</span>
                     </button>
-                    <button className="w-full text-left px-3 py-2 rounded-lg text-xs text-red-400 hover:bg-red-500/5 flex items-center gap-2">
-                      <LogOut className="w-3.5 h-3.5" /> Sign Out
+                    <button
+                      type="button"
+                      onClick={handleAdminLogout}
+                      className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium flex items-center gap-2"
+                      style={{ color: "var(--color-error)" }}
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Sign Out</span>
                     </button>
                   </div>
                 </>
-              )}
+              ) : null}
             </div>
           </div>
         </header>
 
-        {/* CONTAINER */}
-        <main className="flex-1 p-6 sm:p-8 overflow-y-auto">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeModule}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15, ease: "easeOut" }}
+        {/* Body */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+          {fetchError ? (
+            <div
+              className="orbit-surface p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+              style={{ borderColor: "var(--color-error)" }}
             >
-              {/* 🟢 OVERVIEW MODULE ────────────────────────────── */}
-              {activeModule === "overview" && (
-                <div className="space-y-6">
-                  {/* Top Stats Banner */}
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div>
-                      <h2 className="text-2xl sm:text-3xl font-black text-[#FCF5E3] font-space">
-                        Operations Command Center
-                      </h2>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Monitoring multi-tenant SaaS activity metrics, revenue, and resources allocation
-                      </p>
-                    </div>
-                    <Button onClick={() => fetchLogsAndData()} disabled={loading} variant="outline" className="border-[#0B2A38] text-gray-300 hover:bg-gray-900">
-                      <RefreshCw className={`w-4 h-4 mr-2 ${loading ? "animate-spin" : ""}`} />
-                      Sync
-                    </Button>
-                  </div>
+              <p className="text-xs sm:text-sm font-medium" style={{ color: "var(--color-error)" }}>
+                {fetchError}
+              </p>
+              <button
+                type="button"
+                onClick={syncAllData}
+                className="orbit-btn-secondary px-3.5 text-xs inline-flex items-center gap-1.5 self-start"
+                style={{ minHeight: "36px" }}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Retry</span>
+              </button>
+            </div>
+          ) : null}
 
-                  {/* Summary Metric Cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-                    {[
-                      { title: "Monthly Recurring Revenue", val: `₹${totalRevenue.toLocaleString()}`, desc: bookings.length > 0 ? "+12.4% vs last month" : "0% vs last month", icon: CreditCard, color: "text-orbit-cyan", trend: bookings.length > 0 ? [45, 60, 55, 75, 95, 110, 142] : Array(10).fill(0) },
-                      { title: "Active Creators / Clients", val: metrics.totalClients, desc: "SaaS accounts active", icon: Users, color: "text-orbit-purple", trend: clients.length > 0 ? [120, 150, 180, 240, 310, 390, 480] : Array(10).fill(0) },
-                      { title: "Active Production Shoots", val: metrics.totalBookings, desc: "Shoots currently dispatching", icon: Film, color: "text-green-400" },
-                      { title: "Cloud Storage Allocation", val: `${(bookings.length * 12.5 / 1000).toFixed(2)} TB / 5 TB`, desc: `${cloudStoragePercent}% system capacity`, icon: HardDrive, color: "text-yellow-400" },
-                    ].map((stat, i) => {
-                      const Icon = stat.icon;
-                      return (
-                        <Card key={i} className="bg-[#04061B] border-[#0B2A38]/80 text-[#FCF5E3] relative overflow-hidden glassmorphism shadow-xl">
-                          <CardHeader className="pb-2">
-                            <CardDescription className="text-gray-400 text-xs uppercase tracking-wider font-bold">{stat.title}</CardDescription>
-                            <CardTitle className="text-2xl sm:text-3xl font-black font-space">{stat.val}</CardTitle>
-                          </CardHeader>
-                          <CardContent className="pb-4">
-                            <div className="flex items-center justify-between">
-                              <span className={`text-xs ${stat.color} flex items-center font-bold`}>
-                                <Icon className="w-3.5 h-3.5 mr-1" />
-                                {stat.desc}
-                              </span>
-                              {stat.trend && (
-                                <svg className="w-16 h-8 text-orbit-cyan opacity-50" viewBox="0 0 100 50">
-                                  <polyline
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="3"
-                                    points={stat.trend.map((val, idx) => `${idx * 16},${50 - (val / 150) * 50}`).join(" ")}
-                                  />
-                                </svg>
-                              )}
-                            </div>
-                          </CardContent>
-                        </Card>
-                      );
-                    })}
-                  </div>
+          {activeModule === "overview" && (
+            <OverviewPanel
+              overview={overview}
+              partners={partners}
+              logs={logs}
+              searchQuery={searchQuery}
+              loading={loading}
+              togglingVerify={togglingVerify}
+              onTogglePartnerStatus={handleTogglePartnerStatus}
+              onOpenEnroll={() => setIsGenerateModalOpen(true)}
+              onSync={syncAllData}
+            />
+          )}
 
-                  {/* Main Directories & Analytics grid */}
-                  <div className="grid lg:grid-cols-3 gap-6">
-                    <Card className="lg:col-span-2 bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
-                      <CardHeader className="border-b border-[#0B2A38] flex flex-row items-center justify-between">
-                        <div>
-                          <CardTitle>Active Videographers (Partners)</CardTitle>
-                          <CardDescription className="text-gray-400 text-xs">Verify credentials and review ratings</CardDescription>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <Button 
-                            onClick={() => setIsGenerateModalOpen(true)}
-                            className="bg-orbit-cyan text-black hover:bg-orbit-cyan/90 h-8 font-bold text-xs"
-                          >
-                            <Plus className="w-3.5 h-3.5 mr-1" /> Add Partner
-                          </Button>
-                          <div className="relative w-48 hidden sm:block">
-                            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-500" />
-                            <Input
-                              placeholder="Filter list..."
-                              value={searchQuery}
-                              onChange={(e) => setSearchQuery(e.target.value)}
-                              className="pl-8 h-8 text-xs bg-[#023341] border-[#0B2A38] text-[#FCF5E3] focus-visible:ring-orbit-cyan"
-                            />
-                          </div>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="p-0">
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-left text-xs text-gray-300">
-                            <thead className="bg-[#023341] uppercase text-gray-400 border-b border-[#0B2A38] font-bold">
-                              <tr>
-                                <th className="px-6 py-3.5">Partner / Contact</th>
-                                <th className="px-6 py-3.5">Device Info</th>
-                                <th className="px-6 py-3.5">Verification</th>
-                                <th className="px-6 py-3.5">Completed Jobs</th>
-                                <th className="px-6 py-3.5 text-right">Moderation</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-800/40">
-                              {partners.filter(p => p.name?.toLowerCase().includes(searchQuery.toLowerCase()) || p.email?.toLowerCase().includes(searchQuery.toLowerCase())).slice(0, 5).map((partner) => (
-                                <tr key={partner.id} className="hover:bg-white/5 transition-colors">
-                                  <td className="px-6 py-3.5">
-                                    <div className="font-bold text-[#FCF5E3] text-sm">{partner.name}</div>
-                                    <div className="text-gray-500">{partner.email}</div>
-                                  </td>
-                                  <td className="px-6 py-3.5 text-gray-400">{partner.deviceInfo || "N/A"}</td>
-                                  <td className="px-6 py-3.5">
-                                    {partner.isVerified ? (
-                                      <Badge className="bg-green-500/10 text-green-400 border border-green-500/20 text-[9px] px-1.5 py-0.5 rounded">Verified</Badge>
-                                    ) : (
-                                      <Badge className="bg-yellow-500/10 text-yellow-400 border border-yellow-500/20 text-[9px] px-1.5 py-0.5 rounded">Pending</Badge>
-                                    )}
-                                  </td>
-                                  <td className="px-6 py-3.5 text-orbit-cyan font-bold">{partner.completedProjects} Jobs</td>
-                                  <td className="px-6 py-3.5 text-right">
-                                    <Button
-                                      onClick={() => handleToggleVerification(partner.id, partner.isVerified)}
-                                      disabled={togglingVerify === partner.id}
-                                      size="sm"
-                                      variant={partner.isVerified ? "destructive" : "default"}
-                                      className={`h-7 text-[10px] ${partner.isVerified ? "bg-red-950 text-red-400 hover:bg-red-900" : "bg-orbit-cyan text-black hover:bg-orbit-cyan/95"}`}
-                                    >
-                                      {partner.isVerified ? "Revoke" : "Approve"}
-                                    </Button>
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </CardContent>
-                    </Card>
+          {activeModule === "dispatch" && (
+            <DispatchTasksPanel bookings={bookings} searchQuery={searchQuery} />
+          )}
 
-                    {/* Right side activity feed */}
-                    <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl flex flex-col">
-                      <CardHeader className="border-b border-[#0B2A38]">
-                        <CardTitle className="flex items-center gap-2">
-                          <Activity className="w-4.5 h-4.5 text-orbit-cyan" />
-                          Audit Activity Log
-                        </CardTitle>
-                        <CardDescription className="text-gray-400 text-xs">Realtime SaaS transactions audit trail</CardDescription>
-                      </CardHeader>
-                      <CardContent className="flex-1 p-4 space-y-4 overflow-y-auto max-h-[320px]">
-                        {logs.slice(0, 5).map((log) => (
-                          <div key={log.id} className="flex gap-3 border-b border-gray-900 pb-3 last:border-0 last:pb-0">
-                            <div className="w-2 h-2 rounded-full bg-orbit-cyan mt-1.5 shrink-0" />
-                            <div className="min-w-0">
-                              <p className="text-xs text-[#FCF5E3] font-semibold truncate">{log.action}</p>
-                              <p className="text-[10px] text-gray-500 truncate">{log.user?.email || "anonymous"} · {log.entity}</p>
-                              <span className="text-[9px] text-gray-600 font-mono">{new Date(log.createdAt).toLocaleTimeString()}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </CardContent>
-                    </Card>
-                  </div>
-                </div>
-              )}
+          {activeModule === "projects" && (
+            <BookingsPanel bookings={bookings} searchQuery={searchQuery} />
+          )}
 
-              {/* 🟢 ORGANIZATIONS MODULE ───────────────────────── */}
-              {activeModule === "organizations" && (
-                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
-                  <CardHeader className="border-b border-[#0B2A38] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div>
-                      <CardTitle>SaaS Tenants & Organizations</CardTitle>
-                      <CardDescription className="text-gray-400">Review registered company workspaces and active settings</CardDescription>
-                    </div>
-                    <Button className="bg-gradient-to-r from-orbit-cyan to-orbit-purple text-[#FCF5E3] font-bold text-xs h-9">
-                      <Plus className="w-4 h-4 mr-1" /> New Organization
-                    </Button>
-                  </CardHeader>
-                  <CardContent className="pt-6">
-                    <div className="overflow-x-auto rounded-lg border border-[#0B2A38]">
-                      <table className="w-full text-left text-sm text-gray-300">
-                        <thead className="bg-[#023341] text-xs uppercase text-gray-400 border-b border-[#0B2A38]">
-                          <tr>
-                            <th className="px-6 py-4">Workspace / Slug</th>
-                            <th className="px-6 py-4">Status</th>
-                            <th className="px-6 py-4">Created Date</th>
-                            <th className="px-6 py-4">Owner ID</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-900">
-                          <tr className="hover:bg-[#023341]/50 transition-colors">
-                            <td className="px-6 py-4">
-                              <div className="font-bold text-[#FCF5E3]">Orbit India Corp</div>
-                              <div className="text-xs text-gray-500">slug: orbit-india</div>
-                            </td>
-                            <td className="px-6 py-4"><Badge className="bg-green-500/10 text-green-400 border border-green-500/20">Active</Badge></td>
-                            <td className="px-6 py-4">04-Jul-2026</td>
-                            <td className="px-6 py-4 text-xs font-mono text-gray-500">usr-demo</td>
-                          </tr>
-                          <tr className="hover:bg-[#023341]/50 transition-colors">
-                            <td className="px-6 py-4">
-                              <div className="font-bold text-[#FCF5E3]">Acme Production LLC</div>
-                              <div className="text-xs text-gray-500">slug: acme-prod</div>
-                            </td>
-                            <td className="px-6 py-4"><Badge className="bg-green-500/10 text-green-400 border border-green-500/20">Active</Badge></td>
-                            <td className="px-6 py-4">02-Jul-2026</td>
-                            <td className="px-6 py-4 text-xs font-mono text-gray-500">usr-acme</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+          {activeModule === "partners" && (
+            <CreatorsPanel
+              partners={partners}
+              searchQuery={searchQuery}
+              togglingVerify={togglingVerify}
+              onTogglePartnerStatus={handleTogglePartnerStatus}
+              onOpenEnroll={() => setIsGenerateModalOpen(true)}
+            />
+          )}
 
-              {/* 🟢 USERS MODULE ───────────────────────────────── */}
-              {activeModule === "users" && (
-                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
-                  <CardHeader className="border-b border-[#0B2A38]">
-                    <CardTitle>SaaS Users Directory</CardTitle>
-                    <CardDescription className="text-gray-400">Manage client accounts, employees, and custom roles</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pt-6">
-                    <div className="overflow-x-auto rounded-lg border border-[#0B2A38]">
-                      <table className="w-full text-left text-sm text-gray-300">
-                        <thead className="bg-[#023341] text-xs uppercase text-gray-400 border-b border-[#0B2A38]">
-                          <tr>
-                            <th className="px-6 py-4">User</th>
-                            <th className="px-6 py-4">Registration</th>
-                            <th className="px-6 py-4">Audit Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-900">
-                          {clients.map(c => (
-                            <tr key={c.id} className="hover:bg-[#023341]/50 transition-colors">
-                              <td className="px-6 py-4">
-                                <div className="font-semibold text-[#FCF5E3]">{c.name}</div>
-                                <div className="text-xs text-gray-500">{c.email}</div>
-                              </td>
-                              <td className="px-6 py-4 text-xs text-gray-400">{new Date(c.createdAt).toLocaleDateString()}</td>
-                              <td className="px-6 py-4"><Badge className="bg-orbit-cyan/15 text-orbit-cyan border-none">Active Client</Badge></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+          {activeModule === "users" && (
+            <UsersDirectoryPanel
+              users={users}
+              partners={partners}
+              searchQuery={searchQuery}
+              togglingVerify={togglingVerify}
+              onTogglePartnerStatus={handleTogglePartnerStatus}
+            />
+          )}
 
-              {/* 🟢 PROJECTS MODULE ────────────────────────────── */}
-              {activeModule === "projects" && (
-                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
-                  <CardHeader className="border-b border-[#0B2A38]">
-                    <CardTitle>Active Client Projects</CardTitle>
-                    <CardDescription className="text-gray-400">Review status, owners, and deliverables</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pt-6">
-                    <div className="overflow-x-auto rounded-lg border border-[#0B2A38]">
-                      <table className="w-full text-left text-sm text-gray-300">
-                        <thead className="bg-[#023341] text-xs uppercase text-gray-400 border-b border-[#0B2A38]">
-                          <tr>
-                            <th className="px-6 py-4">Project Name</th>
-                            <th className="px-6 py-4">Tenant Org ID</th>
-                            <th className="px-6 py-4">Status</th>
-                            <th className="px-6 py-4">Active Plan</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-900">
-                          {bookings.length === 0 ? (
-                            <tr>
-                              <td colSpan={4} className="px-6 py-8 text-center text-gray-500 font-semibold">
-                                No active client projects found. Database is empty.
-                              </td>
-                            </tr>
-                          ) : (
-                            bookings.map((b) => (
-                              <tr key={b.id} className="hover:bg-[#023341]/50 transition-colors">
-                                <td className="px-6 py-4">
-                                  <div className="font-bold text-[#FCF5E3]">{b.packageName} Cinematic Reel</div>
-                                  <div className="text-xs text-gray-500">ID: {b.id}</div>
-                                </td>
-                                <td className="px-6 py-4 text-xs font-mono text-gray-500">{b.clientName}</td>
-                                <td className="px-6 py-4">
-                                  <Badge className={
-                                    b.status === "DELIVERED"
-                                      ? "bg-green-500/10 text-green-400 border border-green-500/20"
-                                      : b.status === "CANCELLED"
-                                      ? "bg-red-500/10 text-red-400 border border-red-500/20"
-                                      : "bg-orbit-cyan/15 text-orbit-cyan border-none animate-pulse"
-                                  }>
-                                    {b.status.replace(/_/g, " ")}
-                                  </Badge>
-                                </td>
-                                <td className="px-6 py-4 text-xs">{b.packageName}</td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+          {activeModule === "payments" && (
+            <PaymentsPanel
+              bookings={bookings}
+              withdrawals={withdrawals}
+              processingWithdrawal={processingWithdrawal}
+              onSettleWithdrawal={handleSettleWithdrawal}
+            />
+          )}
 
-              {/* 🟢 PAYMENTS MODULE ────────────────────────────── */}
-              {activeModule === "payments" && (
-                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
-                  <CardHeader className="border-b border-[#0B2A38]">
-                    <CardTitle>SaaS Billing & Invoices</CardTitle>
-                    <CardDescription className="text-gray-400">Track client subscription payments and payouts</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pt-6">
-                    <div className="overflow-x-auto rounded-lg border border-[#0B2A38]">
-                      <table className="w-full text-left text-sm text-gray-300">
-                        <thead className="bg-[#023341] text-xs uppercase text-gray-400 border-b border-[#0B2A38]">
-                          <tr>
-                            <th className="px-6 py-4">Transaction ID</th>
-                            <th className="px-6 py-4">Amount</th>
-                            <th className="px-6 py-4">Payment Method</th>
-                            <th className="px-6 py-4">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-900">
-                          {bookings.length === 0 ? (
-                            <tr>
-                              <td colSpan={4} className="px-6 py-8 text-center text-gray-500 font-semibold">
-                                No billing transactions found. Database is empty.
-                              </td>
-                            </tr>
-                          ) : (
-                            bookings.map((b) => (
-                              <tr key={b.id} className="hover:bg-[#023341]/50 transition-colors">
-                                <td className="px-6 py-4 text-xs font-mono text-gray-500">TXN-{b.id}</td>
-                                <td className="px-6 py-4 text-green-400 font-bold">₹{b.packagePrice.toLocaleString()}</td>
-                                <td className="px-6 py-4 text-xs">Stripe Gateway (UPI)</td>
-                                <td className="px-6 py-4">
-                                  <Badge className="bg-green-500/10 text-green-400 border border-green-500/20">
-                                    {b.paymentStatus || "SUCCESS"}
-                                  </Badge>
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+          {activeModule === "analytics" && (
+            <AnalyticsPanel overview={overview} bookings={bookings} partners={partners} />
+          )}
 
-              {/* 🟢 ANALYTICS MODULE ───────────────────────────── */}
-              {activeModule === "analytics" && (
-                <div className="grid lg:grid-cols-2 gap-6">
-                  <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
-                    <CardHeader>
-                      <CardTitle>Live Revenue Stream Graph</CardTitle>
-                      <CardDescription className="text-xs text-gray-400">Total monthly revenue trend analytics</CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex items-center justify-center p-6 h-64">
-                      <div className="w-full h-full relative">
-                        {/* Grid background */}
-                        <div className="absolute inset-0 grid grid-rows-4 grid-cols-6 border-b border-l border-[#0B2A38]/60">
-                          {Array.from({ length: 24 }).map((_, i) => (
-                            <div key={i} className="border-t border-r border-gray-900/40" />
-                          ))}
-                        </div>
-                        {/* SVG Polyline Chart */}
-                        <svg className="w-full h-full text-orbit-cyan z-10 relative" viewBox="0 0 600 200" preserveAspectRatio="none">
-                          <polyline
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="3.5"
-                            points={revChart.points}
-                          />
-                          {/* Data point markers */}
-                          {revChart.yCoords.map((y, idx) => (
-                            <circle key={idx} cx={idx * 100} cy={y} r="5" className="fill-white stroke-orbit-cyan stroke-2" />
-                          ))}
-                        </svg>
-                      </div>
-                    </CardContent>
-                  </Card>
+          {activeModule === "partner-codes" && (
+            <PartnerCodesPanel
+              partnerCodes={partnerCodes}
+              searchQuery={searchQuery}
+              onOpenEnroll={() => setIsGenerateModalOpen(true)}
+              onRevokeCode={handleRevokeCode}
+            />
+          )}
 
-                  <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
-                    <CardHeader>
-                      <CardTitle>Active User Growth Trends</CardTitle>
-                      <CardDescription className="text-xs text-gray-400">Total active creator profiles over time</CardDescription>
-                    </CardHeader>
-                    <CardContent className="flex items-center justify-center p-6 h-64">
-                      <div className="w-full h-full relative">
-                        {/* Grid background */}
-                        <div className="absolute inset-0 grid grid-rows-4 grid-cols-6 border-b border-l border-[#0B2A38]/60">
-                          {Array.from({ length: 24 }).map((_, i) => (
-                            <div key={i} className="border-t border-r border-gray-900/40" />
-                          ))}
-                        </div>
-                        {/* SVG Polyline Chart */}
-                        <svg className="w-full h-full text-orbit-purple z-10 relative" viewBox="0 0 600 200" preserveAspectRatio="none">
-                          <polyline
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="3.5"
-                            points={userChart.points}
-                          />
-                          {/* Data point markers */}
-                          {userChart.yCoords.map((y, idx) => (
-                            <circle key={idx} cx={idx * 100} cy={y} r="5" className="fill-white stroke-orbit-purple stroke-2" />
-                          ))}
-                        </svg>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-              )}
+          {activeModule === "logs" && (
+            <AuditLogsPanel logs={logs} searchQuery={searchQuery} />
+          )}
 
-              {/* 🟢 SETTINGS MODULE ────────────────────────────── */}
-              {activeModule === "settings" && (
-                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
-                  <CardHeader className="border-b border-[#0B2A38]">
-                    <CardTitle>SaaS System Configurations</CardTitle>
-                    <CardDescription className="text-gray-400 font-bold">Configure security overrides, pricing, and system variables</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pt-6 space-y-4 max-w-xl">
-                    <div className="flex items-center justify-between border-b border-gray-900 pb-3">
-                      <div>
-                        <p className="text-sm font-semibold">Maintenance Mode Override</p>
-                        <p className="text-xs text-gray-500">Temporarily redirect non-admins to main lobby page</p>
-                      </div>
-                      <Badge className="bg-red-500/10 text-red-400 border border-red-500/20 rounded-full px-2.5 py-0.5 font-bold uppercase tracking-wider text-[9px]">Disabled</Badge>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-gray-900 pb-3">
-                      <div>
-                        <p className="text-sm font-semibold">Enable Global Stripe Billing</p>
-                        <p className="text-xs text-gray-500">Activate credit card recurring billing gateway features</p>
-                      </div>
-                      <Badge className="bg-green-500/10 text-green-400 border border-green-500/20 rounded-full px-2.5 py-0.5 font-bold uppercase tracking-wider text-[9px]">Active</Badge>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-gray-900 pb-3">
-                      <div>
-                        <p className="text-sm font-semibold">Cloud Database Seeding</p>
-                        <p className="text-xs text-gray-500">Seed packages, clients, and partners into Firestore</p>
-                      </div>
-                      <Button
-                        onClick={handleSeedDatabase}
-                        disabled={seeding}
-                        className="bg-orbit-cyan text-black hover:bg-orbit-cyan/90 h-8 font-bold text-xs"
-                      >
-                        {seeding ? "Seeding..." : "Seed Database"}
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* 🟢 AUDIT LOGS MODULE ──────────────────────────── */}
-              {activeModule === "logs" && (
-                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
-                  <CardHeader className="border-b border-[#0B2A38] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div>
-                      <CardTitle>Operation Audit Logs</CardTitle>
-                      <CardDescription className="text-gray-400">Complete historical operations logs of all data write events</CardDescription>
-                    </div>
-                    <div className="relative w-72">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
-                      <Input
-                        placeholder="Search logs action..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-9 bg-[#023341] border-[#0B2A38] text-[#FCF5E3] placeholder:text-gray-600 focus-visible:ring-orbit-cyan"
-                      />
-                    </div>
-                  </CardHeader>
-                  <CardContent className="pt-6">
-                    <div className="overflow-x-auto rounded-lg border border-[#0B2A38]">
-                      <table className="w-full text-left text-sm text-gray-300">
-                        <thead className="bg-[#023341] text-xs uppercase text-gray-400 border-b border-[#0B2A38]">
-                          <tr>
-                            <th className="px-6 py-4">Timestamp</th>
-                            <th className="px-6 py-4">User</th>
-                            <th className="px-6 py-4">Action</th>
-                            <th className="px-6 py-4">Target Entity</th>
-                            <th className="px-6 py-4">Details</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-900">
-                          {logs.filter(l => l.action?.toLowerCase().includes(searchQuery.toLowerCase())).map((log) => (
-                            <tr key={log.id} className="hover:bg-[#023341]/50 transition-colors">
-                              <td className="px-6 py-4 text-gray-500 font-mono text-xs">
-                                {new Date(log.createdAt).toLocaleString()}
-                              </td>
-                              <td className="px-6 py-4 font-semibold text-[#FCF5E3]">
-                                {log.user?.email || "anonymous"}
-                              </td>
-                              <td className="px-6 py-4">
-                                <Badge className="bg-[#023341] text-gray-300 border border-[#0B2A38]">{log.action}</Badge>
-                              </td>
-                              <td className="px-6 py-4 text-xs font-mono text-gray-400">
-                                {log.entity} ({log.entityId || "N/A"})
-                              </td>
-                              <td className="px-6 py-4 text-xs text-gray-500 max-w-xs truncate">
-                                {log.details || "None"}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* 🟢 PARTNER CODES MODULE ──────────────────────────── */}
-              {activeModule === "partner-codes" && (
-                <Card className="bg-[#04061B] border-[#0B2A38] text-[#FCF5E3] shadow-xl">
-                  <CardHeader className="border-b border-[#0B2A38] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div>
-                      <CardTitle>Partner Codes Management</CardTitle>
-                      <CardDescription className="text-gray-400">Manage 2-tier verification codes for partner onboarding</CardDescription>
-                    </div>
-                    <Button onClick={() => setIsGenerateModalOpen(true)} className="bg-orbit-cyan text-black hover:bg-orbit-cyan/90 font-bold">
-                      <Plus className="w-4 h-4 mr-2" /> Generate New Code
-                    </Button>
-                  </CardHeader>
-                  <CardContent className="pt-6">
-                    <div className="overflow-x-auto rounded-lg border border-[#0B2A38]">
-                      <table className="w-full text-left text-sm text-gray-300">
-                        <thead className="bg-[#023341] text-xs uppercase text-gray-400 border-b border-[#0B2A38]">
-                          <tr>
-                            <th className="px-6 py-4">Security Code</th>
-                            <th className="px-6 py-4">Target Email</th>
-                            <th className="px-6 py-4">Status</th>
-                            <th className="px-6 py-4">Trainer / Date</th>
-                            <th className="px-6 py-4 text-right">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-gray-900">
-                          {partnerCodes.length === 0 ? (
-                            <tr>
-                              <td colSpan={5} className="px-6 py-8 text-center text-gray-500 font-semibold">
-                                No partner enrollment codes found.
-                              </td>
-                            </tr>
-                          ) : (
-                            partnerCodes.map((code) => (
-                              <tr key={code.id} className="hover:bg-[#023341]/50 transition-colors">
-                                <td className="px-6 py-4 font-mono font-bold text-[#FCF5E3] tracking-widest">
-                                  {code.code}
-                                </td>
-                                <td className="px-6 py-4 text-xs font-semibold">
-                                  {code.partnerEmail}
-                                </td>
-                                <td className="px-6 py-4">
-                                  <Badge className={
-                                    code.status === "UNUSED" ? "bg-orbit-cyan/10 text-orbit-cyan border-none"
-                                    : code.status === "USED" ? "bg-green-500/10 text-green-400 border-none"
-                                    : code.status === "REVOKED" ? "bg-red-500/10 text-red-400 border-none"
-                                    : "bg-yellow-500/10 text-yellow-400 border-none"
-                                  }>
-                                    {code.status}
-                                  </Badge>
-                                </td>
-                                <td className="px-6 py-4 text-xs text-gray-400">
-                                  {code.trainerName}<br/>
-                                  <span className="text-[10px] text-gray-500">{new Date(code.trainingDate).toLocaleDateString()}</span>
-                                </td>
-                                <td className="px-6 py-4 text-right">
-                                  {code.status === "UNUSED" && (
-                                    <Button
-                                      onClick={() => handleRevokeCode(code.id)}
-                                      size="sm"
-                                      variant="destructive"
-                                      className="h-7 text-[10px] bg-red-950 text-red-400 hover:bg-red-900"
-                                    >
-                                      Revoke
-                                    </Button>
-                                  )}
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-            </motion.div>
-          </AnimatePresence>
+          {activeModule === "settings" && (
+            <SettingsPanel
+              theme={theme}
+              onSelectTheme={handleSelectTheme}
+              autoSyncSeconds={autoSyncSeconds}
+              onChangeAutoSync={setAutoSyncSeconds}
+              adminEmail={session.email}
+              onSignOut={handleAdminLogout}
+            />
+          )}
         </main>
       </div>
 
-      {/* 🟢 OVERLAY MODAL FOR GENERATE CODE ───────────────────────── */}
-      <AnimatePresence>
-        {isGenerateModalOpen && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-[#04061B] border border-[#0B2A38] rounded-xl shadow-2xl w-full max-w-md overflow-hidden"
+      {/* Enroll Partner Modal */}
+      {isGenerateModalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="orbit-surface w-full max-w-md shadow-2xl overflow-hidden">
+            <div
+              className="px-6 py-4 border-b flex items-center justify-between"
+              style={{ borderColor: "var(--color-rule)" }}
             >
-              <div className="px-6 py-4 border-b border-[#0B2A38] flex justify-between items-center">
-                <h3 className="text-lg font-bold text-[#FCF5E3]">Enroll New Partner</h3>
-                <button onClick={() => setIsGenerateModalOpen(false)} className="text-gray-400 hover:text-[#FCF5E3]">
-                  ✕
+              <h2 className="text-base font-bold">Generate Partner Enrollment Code</h2>
+              <button
+                type="button"
+                onClick={() => setIsGenerateModalOpen(false)}
+                aria-label="Close modal"
+                className="w-9 h-9 rounded-lg flex items-center justify-center"
+                style={{ color: "var(--color-muted)" }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleGenerateCode} className="p-6 space-y-4">
+              <div>
+                <label
+                  htmlFor="enroll-email"
+                  className="block text-xs font-semibold mb-1.5"
+                  style={{ color: "var(--color-ink-2)" }}
+                >
+                  Creator Email
+                </label>
+                <input
+                  id="enroll-email"
+                  type="email"
+                  required
+                  placeholder="creator@example.com"
+                  value={generateForm.partnerEmail}
+                  onChange={(e) =>
+                    setGenerateForm({ ...generateForm, partnerEmail: e.target.value })
+                  }
+                  className="orbit-input w-full px-3.5 text-sm"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="enroll-trainer"
+                  className="block text-xs font-semibold mb-1.5"
+                  style={{ color: "var(--color-ink-2)" }}
+                >
+                  Assigned Trainer
+                </label>
+                <input
+                  id="enroll-trainer"
+                  type="text"
+                  required
+                  minLength={2}
+                  placeholder="Trainer full name"
+                  value={generateForm.trainerName}
+                  onChange={(e) =>
+                    setGenerateForm({ ...generateForm, trainerName: e.target.value })
+                  }
+                  className="orbit-input w-full px-3.5 text-sm"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="enroll-date"
+                  className="block text-xs font-semibold mb-1.5"
+                  style={{ color: "var(--color-ink-2)" }}
+                >
+                  Training Date & Time
+                </label>
+                <input
+                  id="enroll-date"
+                  type="datetime-local"
+                  required
+                  value={generateForm.trainingDate}
+                  onChange={(e) =>
+                    setGenerateForm({ ...generateForm, trainingDate: e.target.value })
+                  }
+                  className="orbit-input w-full px-3.5 text-sm"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setIsGenerateModalOpen(false)}
+                  className="orbit-btn-secondary px-4 text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isGenerating}
+                  className="orbit-btn-primary px-4 text-xs"
+                >
+                  {isGenerating ? "Generating…" : "Generate Code"}
                 </button>
               </div>
-              <form onSubmit={handleGenerateCode} className="p-6 space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-400 mb-1.5 uppercase">Partner Email</label>
-                  <Input 
-                    type="email" 
-                    required 
-                    placeholder="partner@example.com"
-                    value={generateForm.partnerEmail}
-                    onChange={(e) => setGenerateForm({...generateForm, partnerEmail: e.target.value})}
-                    className="bg-[#023341] border-[#0B2A38] text-[#FCF5E3] focus-visible:ring-orbit-cyan"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-400 mb-1.5 uppercase">Assigned Trainer</label>
-                  <Input 
-                    type="text" 
-                    required 
-                    placeholder="John Doe"
-                    value={generateForm.trainerName}
-                    onChange={(e) => setGenerateForm({...generateForm, trainerName: e.target.value})}
-                    className="bg-[#023341] border-[#0B2A38] text-[#FCF5E3] focus-visible:ring-orbit-cyan"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-400 mb-1.5 uppercase">Training Date</label>
-                  <Input 
-                    type="datetime-local" 
-                    required
-                    value={generateForm.trainingDate}
-                    onChange={(e) => setGenerateForm({...generateForm, trainingDate: e.target.value})}
-                    className="bg-[#023341] border-[#0B2A38] text-[#FCF5E3] focus-visible:ring-orbit-cyan [color-scheme:dark]"
-                  />
-                </div>
-                
-                <div className="pt-4 flex justify-end gap-3">
-                  <Button type="button" variant="ghost" onClick={() => setIsGenerateModalOpen(false)} className="text-gray-400 hover:text-[#FCF5E3] hover:bg-white/5">
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={isGenerating} className="bg-orbit-cyan text-black hover:bg-orbit-cyan/90 font-bold">
-                    {isGenerating ? "Generating..." : "Generate Code"}
-                  </Button>
-                </div>
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

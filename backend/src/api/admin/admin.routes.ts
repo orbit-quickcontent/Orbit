@@ -3,6 +3,7 @@ import { z } from 'zod';
 import prisma from '../../lib/prisma';
 import { authenticate, authorize, rateLimits } from '../../middleware/auth.middleware';
 import { createVerificationCode, revokeVerificationCode } from '../../services/verification.service';
+import { handleCashfreeWebhook } from '../../services/wallet.service';
 
 const router = Router();
 
@@ -168,6 +169,73 @@ router.get('/withdrawals', async (req, res) => {
   res.json({ withdrawals: withdrawals.map(w => ({ ...w, amount: w.amount / 100 })), total });
 });
 
+// PATCH /api/admin/withdrawals/:id — Approve or reject partner payout request
+router.patch('/withdrawals/:id', async (req, res) => {
+  const schema = z.object({
+    status: z.enum(['COMPLETED', 'REJECTED']),
+    reason: z.string().optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: 'Invalid status' }); return; }
+
+  const existing = await prisma.withdrawal.findUnique({ where: { id: req.params.id } });
+  if (!existing) { res.status(404).json({ error: 'Withdrawal not found' }); return; }
+  if (['COMPLETED', 'FAILED'].includes(existing.status)) {
+    res.status(409).json({ error: 'Withdrawal has already been settled' });
+    return;
+  }
+
+  await handleCashfreeWebhook(
+    req.params.id,
+    parsed.data.status === 'COMPLETED' ? 'SUCCESS' : 'CANCELLED',
+    { reason: parsed.data.reason, processedBy: req.user!.id }
+  );
+
+  await prisma.auditLog.create({
+    data: {
+      userId: req.user!.id,
+      action: `WITHDRAWAL_${parsed.data.status}`,
+      entity: 'Withdrawal',
+      entityId: req.params.id,
+      details: { reason: parsed.data.reason || null, amountINR: existing.amount / 100 },
+    },
+  });
+
+  res.json({ success: true });
+});
+
+// GET /api/admin/users — List platform accounts
+router.get('/users', async (req, res) => {
+  const { role, search } = req.query;
+  const where: any = {};
+  if (role && typeof role === 'string') where.role = role;
+  if (search && typeof search === 'string') {
+    where.OR = [
+      { name: { contains: search, mode: 'insensitive' } },
+      { email: { contains: search, mode: 'insensitive' } },
+    ];
+  }
+
+  const users = await prisma.user.findMany({
+    where,
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      phone: true,
+      role: true,
+      isActive: true,
+      createdAt: true,
+      partner: { select: { id: true, status: true, verificationStatus: true, completedProjects: true } },
+      editor: { select: { id: true, isActive: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 100,
+  });
+
+  res.json({ users, total: users.length });
+});
+
 // GET /api/admin/audit-logs
 router.get('/audit-logs', async (req, res) => {
   const { action, entity, page = '1' } = req.query;
@@ -190,7 +258,7 @@ router.get('/audit-logs', async (req, res) => {
 router.get('/overview', async (_req, res) => {
   const [
     totalBookings, activeBookings, totalPartners, onlinePartners,
-    totalRevenue, pendingWithdrawals,
+    totalRevenue, pendingWithdrawals, totalClients, totalEditors, totalUsers,
   ] = await Promise.all([
     prisma.booking.count(),
     prisma.booking.count({ where: { status: { notIn: ['DELIVERED', 'CANCELLED', 'FAILED', 'NO_PARTNER_AVAILABLE', 'PAYOUT_COMPLETED'] } } }),
@@ -198,6 +266,9 @@ router.get('/overview', async (_req, res) => {
     prisma.partner.count({ where: { isOnline: true } }),
     prisma.payment.aggregate({ where: { status: 'SUCCESS' }, _sum: { amount: true } }),
     prisma.withdrawal.count({ where: { status: 'REQUESTED' } }),
+    prisma.user.count({ where: { role: 'CLIENT' } }),
+    prisma.user.count({ where: { role: 'EDITOR' } }),
+    prisma.user.count(),
   ]);
 
   res.json({
@@ -207,6 +278,9 @@ router.get('/overview', async (_req, res) => {
     onlinePartners,
     totalRevenueINR: (totalRevenue._sum.amount || 0) / 100,
     pendingWithdrawals,
+    totalClients,
+    totalEditors,
+    totalUsers,
   });
 });
 

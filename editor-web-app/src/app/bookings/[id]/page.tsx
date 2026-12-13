@@ -1,117 +1,291 @@
 "use client";
 
-import React, { useEffect, useState, use } from "react";
+import React, { use, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Download, FileVideo, CheckCircle, UploadCloud, Link as LinkIcon, Info } from "lucide-react";
 import {
+  ArrowLeft,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  FileVideo,
+  Info,
+  Link as LinkIcon,
+  Moon,
+  Play,
+  Sun,
+  UploadCloud,
+  X,
+} from "lucide-react";
+import {
+  applyEditorTheme,
+  clearEditorSession,
+  editorFetch,
+  getBookingStageInfo,
   getEditorApiBase,
-  getEditorAuthHeaders,
   getEditorToken,
+  getStoredEditorTheme,
+  OrbitTheme,
 } from "../../../lib/api";
+
+function parseUrlList(val: unknown): string[] {
+  if (Array.isArray(val)) return val.filter(Boolean);
+  if (typeof val === "string" && val.trim()) {
+    try {
+      const parsed = JSON.parse(val);
+      if (Array.isArray(parsed)) return parsed.filter(Boolean);
+    } catch {
+      return [val];
+    }
+    return [val];
+  }
+  return [];
+}
+
+function resolveMediaHref(url: string): string {
+  return url.startsWith("http") ? url : `${getEditorApiBase()}${url}`;
+}
+
+interface ReelUploadBoxProps {
+  dragActive: boolean;
+  isUploading: boolean;
+  uploadProgress: number;
+  reelUrl: string;
+  externalUrl: string;
+  onExternalUrlChange: (v: string) => void;
+  onDrag: (e: React.DragEvent) => void;
+  onDrop: (e: React.DragEvent) => void;
+  onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onUseExternalUrl: () => void;
+  onClearReel: () => void;
+}
+
+function ReelUploadBox({
+  dragActive,
+  isUploading,
+  uploadProgress,
+  reelUrl,
+  externalUrl,
+  onExternalUrlChange,
+  onDrag,
+  onDrop,
+  onFileChange,
+  onUseExternalUrl,
+  onClearReel,
+}: ReelUploadBoxProps) {
+  if (reelUrl) {
+    return (
+      <div className="orbit-surface-inset p-4 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" style={{ color: "var(--color-success)" }} />
+            <span className="text-sm font-semibold">Final Cut Attached</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClearReel}
+            className="text-xs font-semibold"
+            style={{ color: "var(--color-error)" }}
+          >
+            Replace
+          </button>
+        </div>
+
+        <video
+          src={resolveMediaHref(reelUrl)}
+          controls
+          playsInline
+          preload="metadata"
+          className="w-full rounded-lg border max-h-64 bg-black"
+          style={{ borderColor: "var(--color-rule)" }}
+        />
+
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="truncate tabular-nums" style={{ color: "var(--color-muted)" }}>
+            {reelUrl}
+          </span>
+          <a
+            href={resolveMediaHref(reelUrl)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-semibold whitespace-nowrap shrink-0"
+            style={{ color: "var(--color-accent)" }}
+          >
+            <span>Open</span>
+            <ExternalLink className="w-3 h-3" />
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div
+        onDragEnter={onDrag}
+        onDragOver={onDrag}
+        onDragLeave={onDrag}
+        onDrop={onDrop}
+        className="border-2 border-dashed rounded-xl p-6 text-center transition-colors"
+        style={{
+          borderColor: dragActive ? "var(--color-accent)" : "var(--color-rule-2)",
+          backgroundColor: dragActive ? "var(--color-accent-soft)" : "var(--color-paper)",
+        }}
+      >
+        <input
+          type="file"
+          id="reel-file-upload"
+          className="sr-only"
+          accept="video/*"
+          onChange={onFileChange}
+          disabled={isUploading}
+        />
+
+        {isUploading ? (
+          <div className="space-y-3">
+            <div
+              className="w-7 h-7 border-2 rounded-full animate-spin mx-auto"
+              style={{
+                borderColor: "var(--color-accent)",
+                borderTopColor: "transparent",
+              }}
+            />
+            <p className="text-sm font-semibold tabular-nums">Uploading to Cloudflare R2… {uploadProgress}%</p>
+            <div
+              className="w-full h-1.5 rounded-full overflow-hidden"
+              style={{ backgroundColor: "var(--color-paper-3)" }}
+            >
+              <div
+                className="h-full transition-[width] duration-150"
+                style={{
+                  width: `${uploadProgress}%`,
+                  backgroundColor: "var(--color-accent)",
+                }}
+              />
+            </div>
+          </div>
+        ) : (
+          <label htmlFor="reel-file-upload" className="cursor-pointer block space-y-2.5">
+            <UploadCloud className="w-8 h-8 mx-auto" style={{ color: "var(--color-accent)" }} />
+            <div>
+              <p className="text-sm font-semibold">Drop edited MP4 / MOV reel here</p>
+              <p className="text-xs mt-0.5" style={{ color: "var(--color-muted)" }}>
+                or click to choose a rendered video file
+              </p>
+            </div>
+          </label>
+        )}
+      </div>
+
+      <div className="space-y-1.5">
+        <label
+          htmlFor="external-reel-url"
+          className="block text-xs font-semibold"
+          style={{ color: "var(--color-muted)" }}
+        >
+          Or paste cloud export URL
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="external-reel-url"
+            type="url"
+            value={externalUrl}
+            onChange={(e) => onExternalUrlChange(e.target.value)}
+            placeholder="https://cdn.example.com/final-reel.mp4"
+            className="orbit-input flex-1 px-3 text-xs"
+            style={{ minHeight: "38px" }}
+          />
+          <button
+            type="button"
+            onClick={onUseExternalUrl}
+            disabled={!externalUrl.trim()}
+            className="orbit-btn-secondary px-3 text-xs"
+            style={{ minHeight: "38px" }}
+          >
+            Attach
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function BookingStudio({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
   const { id: bookingId } = use(params);
 
+  const [theme, setTheme] = useState<OrbitTheme>("dark");
   const [booking, setBooking] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isTransitioning, setIsTransitioning] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
   const [isDelivering, setIsDelivering] = useState(false);
   const [reelUrl, setReelUrl] = useState("");
+  const [reelKey, setReelKey] = useState<string | undefined>(undefined);
+  const [externalUrl, setExternalUrl] = useState("");
   const [dragActive, setDragActive] = useState(false);
+  const [activePreviewUrl, setActivePreviewUrl] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ type: "error" | "success"; text: string } | null>(null);
+
+  const loadBooking = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const res = await editorFetch(`/api/editor/bookings/${bookingId}`);
+      if (res.status === 401 || res.status === 403) {
+        clearEditorSession();
+        router.push("/");
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (data.booking) {
+        const b = {
+          ...data.booking,
+          footageUrls: parseUrlList(data.booking.footageUrls),
+          proxyFootageUrls: parseUrlList(
+            data.booking.proxyFootageUrl || data.booking.proxyFootageUrls
+          ),
+        };
+        setBooking(b);
+        if (b.reelUrl) setReelUrl(b.reelUrl);
+      } else {
+        setBooking(null);
+      }
+    } catch {
+      setNotice({ type: "error", text: "Unable to load project details." });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [bookingId, router]);
 
   useEffect(() => {
+    setTheme(getStoredEditorTheme());
     const savedId = localStorage.getItem("orbit_editor_id");
     if (!savedId) {
       router.push("/");
       return;
     }
+    loadBooking();
+  }, [router, loadBooking]);
 
-    // Fetch booking details
-    fetch(`${getEditorApiBase()}/api/editor/bookings/${bookingId}`, {
-      headers: getEditorAuthHeaders(),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.booking) {
-          // Normalize footageUrls: Firestore stores it as a JSON string
-          const raw = data.booking.footageUrls;
-          let parsedFootage = Array.isArray(raw)
-            ? raw
-            : typeof raw === "string"
-            ? (() => { try { return JSON.parse(raw); } catch { return raw ? [raw] : []; } })()
-            : [];
-
-          // Normalize proxyFootageUrls
-          const rawProxy = data.booking.proxyFootageUrl || data.booking.proxyFootageUrls;
-          let parsedProxy = Array.isArray(rawProxy)
-            ? rawProxy
-            : typeof rawProxy === "string"
-            ? (() => { try { return JSON.parse(rawProxy); } catch { return rawProxy ? [rawProxy] : []; } })()
-            : [];
-
-          // Developer/resilience fallback for manually seeded/patched bookings with empty footage fields
-          if (parsedFootage.length === 0 && parsedProxy.length === 0 && ["READY_TO_EDIT", "EDITING", "DELIVERED"].includes(data.booking.status)) {
-            parsedFootage = [
-              `/upload/bookings/${data.booking.id}/clip_001_4k.mov`,
-              `/upload/bookings/${data.booking.id}/clip_002_4k.mov`,
-              `/upload/bookings/${data.booking.id}/clip_003_4k.mov`
-            ];
-            parsedProxy = [
-              `/upload/bookings/${data.booking.id}/proxy_clip_001_4k.mov`,
-              `/upload/bookings/${data.booking.id}/proxy_clip_002_4k.mov`,
-              `/upload/bookings/${data.booking.id}/proxy_clip_003_4k.mov`
-            ];
-          }
-
-          data.booking.footageUrls = parsedFootage;
-          data.booking.proxyFootageUrls = parsedProxy;
-
-          setBooking(data.booking);
-          if (data.booking.reelUrl) {
-            setReelUrl(data.booking.reelUrl);
-          }
-        }
-        setIsLoading(false);
-      })
-      .catch((err) => {
-        console.error(err);
-        setIsLoading(false);
-      });
-  }, [bookingId, router]);
+  const handleToggleTheme = () => {
+    const next: OrbitTheme = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    applyEditorTheme(next);
+  };
 
   const handleDrag = (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      uploadFile(e.dataTransfer.files[0]);
-    }
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      uploadFile(e.target.files[0]);
-    }
+    setDragActive(e.type === "dragenter" || e.type === "dragover");
   };
 
   const uploadFile = (file: File) => {
     setIsUploading(true);
     setUploadProgress(0);
+    setNotice(null);
 
-    const storageKey = `reels/${bookingId}_${Date.now()}_${file.name}`;
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const storageKey = `reels/${bookingId}_${Date.now()}_${safeName}`;
     const uploadUrl = `${getEditorApiBase()}/api/upload/mock-s3?key=${encodeURIComponent(storageKey)}`;
 
     const xhr = new XMLHttpRequest();
@@ -124,28 +298,39 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {
-        const pct = Math.round((event.loaded / event.total) * 100);
-        setUploadProgress(pct);
+        setUploadProgress(Math.round((event.loaded / event.total) * 100));
       }
     };
 
     xhr.onload = () => {
-      if (xhr.status === 200 || xhr.status === 204) {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        let parsed: any = {};
+        try {
+          parsed = JSON.parse(xhr.responseText || "{}");
+        } catch {
+          // Non-JSON upload response
+        }
+        const uploadedUrl = parsed.url || `/upload/${storageKey}`;
         setUploadProgress(100);
-        setTimeout(() => {
-          const finalUrl = `${getEditorApiBase()}/upload/${storageKey}`;
-          setReelUrl(finalUrl);
-          setIsUploading(false);
-        }, 400);
+        setReelUrl(uploadedUrl);
+        setReelKey(parsed.key || storageKey);
+        setIsUploading(false);
+        setNotice({
+          type: "success",
+          text:
+            parsed.provider === "r2"
+              ? "Video uploaded to Cloudflare R2 and ready to deliver."
+              : "Video uploaded and ready to deliver.",
+        });
       } else {
-        alert("Upload failed (status " + xhr.status + "). Try again.");
+        setNotice({ type: "error", text: `Upload failed (HTTP ${xhr.status}). Try again.` });
         setIsUploading(false);
         setUploadProgress(0);
       }
     };
 
     xhr.onerror = () => {
-      alert("Network error during upload. Try again.");
+      setNotice({ type: "error", text: "Network error during upload. Try again." });
       setIsUploading(false);
       setUploadProgress(0);
     };
@@ -153,460 +338,577 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
     xhr.send(file);
   };
 
-  const handleAcceptAssignment = () => {
-    setIsLoading(true);
-    fetch(`${getEditorApiBase()}/api/bookings/${bookingId}`, {
-      method: "PATCH",
-      headers: getEditorAuthHeaders({
-        "Content-Type": "application/json",
-      }),
-      body: JSON.stringify({
-        status: "EDITING",
-      }),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.booking) {
-          setBooking(data.booking);
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files?.[0]) {
+      uploadFile(e.dataTransfer.files[0]);
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files?.[0]) {
+      uploadFile(e.target.files[0]);
+    }
+  };
+
+  const handleStartEditing = async () => {
+    setIsTransitioning(true);
+    setNotice(null);
+    try {
+      const currentStatus = (booking?.status || "").toUpperCase();
+      if (currentStatus === "EDITOR_AVAILABLE" || currentStatus === "SYNCED") {
+        const claimRes = await editorFetch(`/api/editor/bookings/${bookingId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            editorId: localStorage.getItem("orbit_editor_id") || "editor_1",
+          }),
+        });
+        if (!claimRes.ok) {
+          const err = await claimRes.json().catch(() => ({}));
+          setNotice({ type: "error", text: err?.error || "Unable to claim project." });
+          return;
         }
-        setIsLoading(false);
-      })
-      .catch((err) => {
-        console.error(err);
-        alert("Failed to accept project.");
-        setIsLoading(false);
+      }
+
+      const patchRes = await editorFetch(`/api/bookings/${bookingId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "EDITING" }),
       });
+      if (!patchRes.ok) {
+        const err = await patchRes.json().catch(() => ({}));
+        setNotice({ type: "error", text: err?.error || "Failed to move project to EDITING." });
+        return;
+      }
+
+      await loadBooking();
+      setNotice({ type: "success", text: "Project moved to active Editing stage." });
+    } catch {
+      setNotice({ type: "error", text: "Network error starting assignment." });
+    } finally {
+      setIsTransitioning(false);
+    }
   };
 
   const handleDeliver = async () => {
     if (!reelUrl || isDelivering) return;
     setIsDelivering(true);
+    setNotice(null);
 
     try {
-      const res = await fetch(`${getEditorApiBase()}/api/editor/deliver`, {
+      const res = await editorFetch("/api/editor/deliver", {
         method: "POST",
-        headers: getEditorAuthHeaders({ "Content-Type": "application/json" }),
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           bookingId: booking.id,
-          reelUrl: reelUrl,
-          editorId: localStorage.getItem("orbit_editor_id") || "editor_1",
+          reelUrl,
+          ...(reelKey ? { reelKey } : {}),
         }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setBooking((prev: any) => ({ ...prev, status: "DELIVERED", reelUrl }));
-        alert("✅ Video delivered to client successfully!");
-        router.push("/dashboard");
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        setNotice({ type: "success", text: "Final reel delivered to client. Returning to queue…" });
+        setTimeout(() => router.push("/dashboard"), 900);
       } else {
-        alert("Delivery failed: " + (data.error || "Unknown error"));
+        setNotice({ type: "error", text: data?.error || "Delivery failed." });
         setIsDelivering(false);
       }
-    } catch (err) {
-      console.error(err);
-      alert("Network error delivering reel. Please try again.");
+    } catch {
+      setNotice({ type: "error", text: "Network error delivering final reel." });
       setIsDelivering(false);
     }
   };
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-black flex flex-col items-center justify-center space-y-4">
-        <div className="w-10 h-10 border-4 border-orbit-cyan border-t-transparent rounded-full animate-spin" />
-        <p className="text-muted-foreground text-sm font-semibold">Opening project files...</p>
+      <div
+        className="min-h-dvh flex items-center justify-center"
+        style={{ backgroundColor: "var(--color-paper)", color: "var(--color-muted)" }}
+      >
+        <div className="flex items-center gap-3 text-sm font-medium">
+          <span
+            className="w-5 h-5 border-2 rounded-full animate-spin"
+            style={{
+              borderColor: "var(--color-accent)",
+              borderTopColor: "transparent",
+            }}
+          />
+          <span>Opening Assembly Studio…</span>
+        </div>
       </div>
     );
   }
 
   if (!booking) {
     return (
-      <div className="min-h-screen bg-black flex flex-col items-center justify-center space-y-4">
-        <p className="text-red-400 font-semibold">Project not found or access denied.</p>
-        <button onClick={() => router.push("/dashboard")} className="px-4 py-2 bg-gray-900 border border-orbit-border rounded-xl">
-          Return to Dashboard
+      <div
+        className="min-h-dvh flex flex-col items-center justify-center p-6 text-center space-y-4"
+        style={{ backgroundColor: "var(--color-paper)", color: "var(--color-ink)" }}
+      >
+        <p className="text-base font-semibold" style={{ color: "var(--color-error)" }}>
+          Project not found or access denied.
+        </p>
+        <button
+          type="button"
+          onClick={() => router.push("/dashboard")}
+          className="orbit-btn-secondary px-4 text-xs"
+        >
+          Back to Workspace
         </button>
       </div>
     );
   }
 
-  const noFootage = (!booking.footageUrls || !Array.isArray(booking.footageUrls) || booking.footageUrls.length === 0) &&
-                    (!booking.proxyFootageUrls || !Array.isArray(booking.proxyFootageUrls) || booking.proxyFootageUrls.length === 0);
+  const stageInfo = getBookingStageInfo(booking.status);
+  const proxyClips: string[] = Array.isArray(booking.proxyFootageUrls) ? booking.proxyFootageUrls : [];
+  const rawClips: string[] = Array.isArray(booking.footageUrls) ? booking.footageUrls : [];
+  const noFootage = proxyClips.length === 0 && rawClips.length === 0;
+
+  const steps = [
+    { key: "SYNCED", label: "Synced" },
+    { key: "ASSIGNED", label: "Assigned" },
+    { key: "EDITING", label: "Editing" },
+    { key: "DELIVERED", label: "Delivered" },
+  ];
+  const activeStepIndex = stageInfo.isCompleted
+    ? 3
+    : (booking.status || "").toUpperCase() === "EDITING" || (booking.status || "").toUpperCase() === "QUALITY_CHECK"
+    ? 2
+    : (booking.status || "").toUpperCase() === "EDITOR_ASSIGNED"
+    ? 1
+    : 0;
 
   return (
-    <div className="min-h-screen bg-black text-white px-4 md:px-8 py-6">
-      {/* Header */}
-      <header className="max-w-7xl mx-auto flex items-center justify-between mb-8 pb-4 border-b border-orbit-border">
-        <div className="flex items-center space-x-4">
-          <button
-            onClick={() => router.push("/dashboard")}
-            className="p-2 bg-gray-900 border border-orbit-border hover:bg-gray-800 rounded-xl transition-colors"
-          >
-            <ArrowLeft size={18} />
-          </button>
-          <div>
-            <div className="flex items-center space-x-2">
-              <h1 className="text-lg md:text-xl font-bold">Assembly Studio</h1>
-              <span className="text-xs px-2 py-0.5 bg-orbit-cyan/15 text-orbit-cyan border border-orbit-cyan/30 rounded-full font-bold uppercase">
-                {booking.status}
-              </span>
+    <div
+      className="min-h-dvh flex flex-col"
+      style={{ backgroundColor: "var(--color-paper)", color: "var(--color-ink)" }}
+    >
+      <header
+        className="border-b sticky top-0 z-30"
+        style={{
+          backgroundColor: "var(--color-paper-2)",
+          borderColor: "var(--color-rule)",
+        }}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => router.push("/dashboard")}
+              aria-label="Back to Editor Dashboard"
+              className="w-10 h-10 rounded-lg border flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: "var(--color-paper)",
+                borderColor: "var(--color-rule)",
+              }}
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h1 className="text-base sm:text-lg font-bold truncate">
+                  {booking.packageName || "Assembly Studio"}
+                </h1>
+                <span
+                  className="text-xs px-2.5 py-0.5 rounded-full font-semibold whitespace-nowrap border"
+                  style={{
+                    backgroundColor: "var(--color-accent-soft)",
+                    color: "var(--color-accent)",
+                    borderColor: "var(--color-rule)",
+                  }}
+                >
+                  {stageInfo.label}
+                </span>
+              </div>
+              <p className="text-xs tabular-nums truncate" style={{ color: "var(--color-muted)" }}>
+                Booking #{booking.id}
+              </p>
             </div>
-            <p className="text-xs text-gray-500">Project ID: {booking.id}</p>
           </div>
+
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            aria-label={`Switch to ${theme === "dark" ? "off-white light" : "black dark"} theme`}
+            className="w-10 h-10 rounded-lg border flex items-center justify-center shrink-0"
+            style={{
+              backgroundColor: "var(--color-paper)",
+              borderColor: "var(--color-rule)",
+            }}
+          >
+            {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
         </div>
       </header>
 
-      {/* Workspace Grid */}
-      <main className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left Columns: Briefing & Footage */}
-        <div className="lg:col-span-2 space-y-8">
-          {/* Brief & Requirements */}
-          <div className="orbit-card p-6 rounded-2xl">
-            <h2 className="text-lg font-bold mb-4 flex items-center space-x-2">
-              <Info size={18} className="text-orbit-cyan" />
-              <span>Project Briefing & Brand DNA</span>
-            </h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-              <div className="bg-[#04061B] p-4 rounded-xl border border-orbit-border">
-                <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">
-                  Package Tier
-                </p>
-                <p className="text-sm font-semibold">{booking.packageName}</p>
-              </div>
-
-              <div className="bg-[#04061B] p-4 rounded-xl border border-orbit-border">
-                <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-1">
-                  Target Turnaround
-                </p>
-                <p className="text-sm font-semibold text-orbit-cyan">
-                  {booking.package?.deliveryTime || "60-120 mins"}
-                </p>
-              </div>
-            </div>
-
-            {/* Brand DNA Visual Guidelines */}
-            <div className="bg-[#04061B] p-5 rounded-xl border border-orbit-border mb-6">
-              <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-3">
-                Brand Identity Guidelines
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <p className="text-xs text-gray-600 mb-1">Color Palette</p>
-                  <div className="flex items-center space-x-2">
-                    <div
-                      className="w-5 h-5 rounded border border-gray-800"
-                      style={{ backgroundColor: booking.client?.brandColor || "#FF7100" }}
-                    />
-                    <span className="text-xs font-mono">{booking.client?.brandColor || "Default"}</span>
-                  </div>
-                </div>
-
-                <div>
-                  <p className="text-xs text-gray-600 mb-1">Typography</p>
-                  <span className="text-xs font-semibold">{booking.client?.brandFont || "Geist Sans"}</span>
-                </div>
-
-                <div>
-                  <p className="text-xs text-gray-600 mb-1 font-semibold">Brand Assets</p>
-                  {booking.client?.brandLogo ? (
-                    <a
-                      href={booking.client.brandLogo}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs text-orbit-cyan hover:underline flex items-center space-x-1"
-                    >
-                      <LinkIcon size={12} />
-                      <span>Download Logo</span>
-                    </a>
-                  ) : (
-                    <span className="text-xs text-gray-600">None Provided</span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <p className="text-xs text-gray-500 uppercase tracking-wider font-bold mb-2">
-                Client Editing Requirements
-              </p>
-              <div className="bg-[#04061B] p-4 rounded-xl border border-orbit-border text-sm text-gray-300">
-                {booking.client?.editorRequirements || "No special instructions provided. Follow standard Orbit cinematic templates."}
-              </div>
-            </div>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        {notice ? (
+          <div
+            role="status"
+            className="orbit-surface p-3.5 flex items-center justify-between gap-3 text-xs sm:text-sm"
+            style={{
+              borderColor: notice.type === "error" ? "var(--color-error)" : "var(--color-success)",
+              color: notice.type === "error" ? "var(--color-error)" : "var(--color-success)",
+            }}
+          >
+            <span>{notice.text}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              aria-label="Dismiss notification"
+              className="w-7 h-7 flex items-center justify-center rounded"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
+        ) : null}
 
-          {/* Raw Footage Downloader */}
-          <div className="orbit-card p-6 rounded-2xl">
-            <h2 className="text-lg font-bold mb-4 flex items-center space-x-2">
-              <FileVideo size={18} className="text-orbit-cyan" />
-              <span>Synced Project Footage Assets</span>
-            </h2>
-            <p className="text-xs text-gray-500 mb-4">
-              Lightweight proxies are available for instant editing handoffs. Uncompressed 4K master files sync quietly in the background.
-            </p>
-
-            {noFootage ? (
-              <div className="p-8 text-center text-gray-500 text-sm">
-                No footage synced yet. Wait for partner upload completion.
-              </div>
-            ) : (
-              <div className="space-y-6">
-                {/* Proxy Footage List */}
-                {Array.isArray(booking.proxyFootageUrls) && booking.proxyFootageUrls.length > 0 && (
-                  <div className="space-y-2">
-                    <h3 className="text-xs font-bold text-orbit-cyan uppercase tracking-wider">⚡ Instant Proxy Files (Stream & Edit)</h3>
-                    {booking.proxyFootageUrls.map((url: string, index: number) => {
-                      const filename = url.split("/").pop() || `Proxy_Footage_${index + 1}.mov`;
-                      return (
-                        <div
-                          key={`proxy-${index}`}
-                          className="flex items-center justify-between p-3.5 bg-[#04061B] border border-orbit-cyan/20 rounded-xl"
-                        >
-                          <div className="flex items-center space-x-3">
-                            <FileVideo size={18} className="text-orbit-cyan" />
-                            <div>
-                              <p className="text-sm font-semibold truncate max-w-xs md:max-w-md">
-                                 {filename}
-                              </p>
-                              <p className="text-[10px] text-gray-500">Low-Resolution Fast Draft</p>
-                            </div>
-                          </div>
-                          <a
-                            href={url.startsWith("http") ? url : `${getEditorApiBase()}${url}`}
-                            download
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-2 bg-gray-900 border border-orbit-cyan/30 hover:bg-orbit-cyan/10 rounded-lg transition-colors text-orbit-cyan flex items-center space-x-1 text-xs font-semibold"
-                          >
-                            <Download size={12} />
-                            <span>Download Proxy</span>
-                          </a>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Master Footage List */}
-                {Array.isArray(booking.footageUrls) && booking.footageUrls.length > 0 && (
-                  <div className="space-y-2">
-                    <h3 className="text-xs font-bold text-orbit-purple uppercase tracking-wider">💿 Uncompressed 4K Master Tracks</h3>
-                    {booking.footageUrls.map((url: string, index: number) => {
-                      const filename = url.split("/").pop() || `Master_Footage_${index + 1}.mov`;
-                      return (
-                        <div
-                          key={`master-${index}`}
-                          className="flex items-center justify-between p-3.5 bg-[#04061B] border border-orbit-purple/20 rounded-xl"
-                        >
-                          <div className="flex items-center space-x-3">
-                            <FileVideo size={18} className="text-orbit-purple" />
-                            <div>
-                              <p className="text-sm font-semibold truncate max-w-xs md:max-w-md">
-                                 {filename}
-                              </p>
-                              <p className="text-[10px] text-gray-500">Pristine original resolution</p>
-                            </div>
-                          </div>
-                          <a
-                            href={url.startsWith("http") ? url : `${getEditorApiBase()}${url}`}
-                            download
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-2 bg-gray-900 border border-orbit-purple/30 hover:bg-orbit-purple/10 rounded-lg transition-colors text-orbit-purple flex items-center space-x-1 text-xs font-semibold"
-                          >
-                            <Download size={12} />
-                            <span>Download 4K Raw</span>
-                          </a>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right Column: Reel Upload & Delivery */}
-        <div className="space-y-8">
-          <div className="orbit-card p-6 rounded-2xl border border-orbit-purple/30">
-            <h2 className="text-lg font-bold mb-4 flex items-center space-x-2">
-              <UploadCloud size={18} className="text-orbit-purple" />
-              <span>Deliver Final Edit</span>
-            </h2>
-
-            {/* Drag Drop File Area / Accept Action */}
-            {booking.status === "READY_TO_EDIT" ? (
-              <div className="bg-[#04061B] border border-orbit-border p-6 rounded-xl space-y-4 text-center">
-                <p className="text-sm text-gray-400">
-                  This project has synced footage and is ready for editing.
-                </p>
-                <button
-                  onClick={handleAcceptAssignment}
-                  className="w-full bg-gradient-to-r from-orbit-cyan to-orbit-purple text-black font-bold py-3.5 rounded-xl text-sm transition-all hover:opacity-90 active:scale-[0.98]"
+        {/* Pipeline Stepper */}
+        <section className="orbit-surface p-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {steps.map((st, idx) => {
+            const reached = idx <= activeStepIndex;
+            const current = idx === activeStepIndex;
+            return (
+              <div
+                key={st.key}
+                className="p-2.5 rounded-lg border flex items-center gap-2.5"
+                style={{
+                  backgroundColor: current ? "var(--color-accent-soft)" : "var(--color-paper)",
+                  borderColor: current ? "var(--color-accent)" : "var(--color-rule)",
+                }}
+              >
+                <span
+                  className="w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 tabular-nums"
+                  style={{
+                    backgroundColor: reached ? "var(--color-accent)" : "var(--color-paper-3)",
+                    color: reached ? "var(--color-accent-ink)" : "var(--color-muted)",
+                  }}
                 >
-                  Accept Assignment
-                </button>
+                  {idx + 1}
+                </span>
+                <span className="text-xs font-semibold truncate">{st.label}</span>
               </div>
-            ) : booking.status === "EDITING" ? (
-              <>
-                <div
-                  onDragEnter={handleDrag}
-                  onDragOver={handleDrag}
-                  onDragLeave={handleDrag}
-                  onDrop={handleDrop}
-                  className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
-                    dragActive
-                      ? "border-orbit-cyan bg-orbit-cyan/5"
-                      : "border-orbit-border hover:border-orbit-purple/50 bg-[#04061B]"
-                  } ${isUploading ? "pointer-events-none" : ""}`}
-                >
-                  <input
-                    type="file"
-                    id="reel-file-upload"
-                    className="hidden"
-                    accept="video/*"
-                    onChange={handleFileChange}
-                    disabled={isUploading}
-                  />
-                  
-                  {isUploading ? (
-                    <div className="space-y-3">
-                      <div className="w-8 h-8 border-4 border-orbit-purple border-t-transparent rounded-full animate-spin mx-auto" />
-                      <p className="text-sm font-semibold">Uploading video... {uploadProgress}%</p>
-                      <div className="w-full bg-gray-900 rounded-full h-1.5 overflow-hidden">
-                        <div className="bg-orbit-purple h-full transition-all duration-150" style={{ width: `${uploadProgress}%` }} />
-                      </div>
-                    </div>
-                  ) : reelUrl ? (
-                    <div className="space-y-4">
-                      <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto">
-                        <CheckCircle size={24} />
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-white">Video Ready</p>
-                        <p className="text-xs text-gray-500 truncate mt-1">URL: {reelUrl}</p>
-                      </div>
-                      <label
-                        htmlFor="reel-file-upload"
-                        className="inline-block text-xs text-orbit-cyan hover:underline cursor-pointer"
-                      >
-                        Replace File
-                      </label>
-                    </div>
-                  ) : (
-                    <label htmlFor="reel-file-upload" className="cursor-pointer space-y-3 block">
-                      <UploadCloud size={32} className="text-gray-600 mx-auto" />
-                      <div>
-                        <p className="text-sm font-semibold">Drag & Drop edited video</p>
-                        <p className="text-xs text-gray-600 mt-1">or click to browse local files</p>
-                      </div>
-                    </label>
-                  )}
+            );
+          })}
+        </section>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left: Brief + Footage */}
+          <div className="lg:col-span-7 space-y-6 min-w-0">
+            <section className="orbit-surface p-5 sm:p-6 space-y-5">
+              <h2 className="text-base font-bold flex items-center gap-2">
+                <Info className="w-4 h-4" style={{ color: "var(--color-accent)" }} />
+                <span>Briefing & Brand Guidelines</span>
+              </h2>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="orbit-surface-inset p-3.5">
+                  <span className="text-xs block" style={{ color: "var(--color-muted)" }}>
+                    Package Tier
+                  </span>
+                  <span className="text-sm font-semibold mt-0.5 block">
+                    {booking.packageName || "Orbit Shoot"}
+                  </span>
                 </div>
 
-                <button
-                  onClick={handleDeliver}
-                  disabled={!reelUrl || isUploading || isDelivering}
-                  className="w-full bg-gradient-to-r from-orbit-cyan to-orbit-purple text-black font-bold py-3 mt-6 rounded-xl text-sm transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-50 disabled:scale-100 flex items-center justify-center gap-2"
-                >
-                  {isDelivering ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                      Sending to Client...
-                    </>
-                  ) : (
-                    "📤 Send to Client"
-                  )}
-                </button>
-              </>
-            ) : (
-              <div className="bg-[#04061B] border border-orbit-border p-4 rounded-xl space-y-4 text-center">
-                {reelUrl ? (
-                  <>
-                    <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto">
-                      <CheckCircle size={24} />
+                <div className="orbit-surface-inset p-3.5">
+                  <span className="text-xs block" style={{ color: "var(--color-muted)" }}>
+                    Target Turnaround
+                  </span>
+                  <span className="text-sm font-semibold mt-0.5 block" style={{ color: "var(--color-accent)" }}>
+                    {booking.package?.deliveryTime || "60–120 mins"}
+                  </span>
+                </div>
+
+                <div className="orbit-surface-inset p-3.5">
+                  <span className="text-xs block" style={{ color: "var(--color-muted)" }}>
+                    Client
+                  </span>
+                  <span className="text-sm font-semibold mt-0.5 block truncate">
+                    {booking.client?.name || "Client"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="orbit-surface-inset p-4 space-y-3">
+                <p className="text-xs font-semibold" style={{ color: "var(--color-ink-2)" }}>
+                  Brand DNA
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                  <div>
+                    <span className="block mb-1" style={{ color: "var(--color-muted)" }}>
+                      Brand Accent
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="w-4 h-4 rounded border shrink-0"
+                        style={{
+                          backgroundColor: booking.client?.brandColor || "var(--color-accent)",
+                          borderColor: "var(--color-rule-2)",
+                        }}
+                      />
+                      <span className="tabular-nums font-medium">
+                        {booking.client?.brandColor || "Orbit Orange"}
+                      </span>
                     </div>
-                    <div>
-                      <p className="text-sm font-semibold">Reel Delivered</p>
-                      <p className="text-xs text-gray-500 truncate mt-1">URL: {reelUrl}</p>
-                    </div>
-                    <div className="flex gap-2 justify-center">
+                  </div>
+
+                  <div>
+                    <span className="block mb-1" style={{ color: "var(--color-muted)" }}>
+                      Typography
+                    </span>
+                    <span className="font-semibold">
+                      {booking.client?.brandFont || "Plus Jakarta Sans"}
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="block mb-1" style={{ color: "var(--color-muted)" }}>
+                      Logo Asset
+                    </span>
+                    {booking.client?.brandLogo ? (
                       <a
-                        href={reelUrl}
+                        href={booking.client.brandLogo}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-block text-xs bg-gray-900 border border-orbit-border hover:bg-gray-800 text-orbit-cyan px-3 py-1.5 rounded-lg font-bold"
+                        className="inline-flex items-center gap-1 font-semibold"
+                        style={{ color: "var(--color-accent)" }}
                       >
-                        Preview Reel
+                        <LinkIcon className="w-3.5 h-3.5" />
+                        <span>Download Logo</span>
                       </a>
-                      <button
-                        onClick={() => setReelUrl("")}
-                        className="inline-block text-xs bg-gray-900 border border-orbit-border hover:bg-gray-800 text-red-400 px-3 py-1.5 rounded-lg font-bold"
-                      >
-                        Re-upload Edit
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div
-                      onDragEnter={handleDrag}
-                      onDragOver={handleDrag}
-                      onDragLeave={handleDrag}
-                      onDrop={handleDrop}
-                      className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all ${
-                        dragActive
-                          ? "border-orbit-cyan bg-orbit-cyan/5"
-                          : "border-orbit-border hover:border-orbit-purple/50 bg-[#04061B]"
-                      } ${isUploading ? "pointer-events-none" : ""}`}
-                    >
-                      <input
-                        type="file"
-                        id="reel-file-upload"
-                        className="hidden"
-                        accept="video/*"
-                        onChange={handleFileChange}
-                        disabled={isUploading}
-                      />
-                      
-                      {isUploading ? (
-                        <div className="space-y-3">
-                          <div className="w-8 h-8 border-4 border-orbit-purple border-t-transparent rounded-full animate-spin mx-auto" />
-                          <p className="text-sm font-semibold">Uploading video... {uploadProgress}%</p>
-                          <div className="w-full bg-gray-900 rounded-full h-1.5 overflow-hidden">
-                            <div className="bg-orbit-purple h-full transition-all duration-150" style={{ width: `${uploadProgress}%` }} />
-                          </div>
-                        </div>
-                      ) : (
-                        <label htmlFor="reel-file-upload" className="cursor-pointer space-y-3 block">
-                          <UploadCloud size={32} className="text-gray-600 mx-auto" />
-                          <div>
-                            <p className="text-sm font-semibold">Drag & Drop edited video</p>
-                            <p className="text-xs text-gray-600 mt-1">or click to browse local files</p>
-                          </div>
-                        </label>
-                      )}
-                    </div>
-
-                    <button
-                      onClick={handleDeliver}
-                      disabled={isUploading || isDelivering}
-                      className="w-full bg-gradient-to-r from-orbit-cyan to-orbit-purple text-black font-bold py-3 mt-4 rounded-xl text-sm transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
-                    >
-                      {isDelivering ? (
-                        <>
-                          <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                          Sending to Client...
-                        </>
-                      ) : (
-                        "📤 Send to Client"
-                      )}
-                    </button>
-                  </>
-                )}
+                    ) : (
+                      <span style={{ color: "var(--color-muted)" }}>Not supplied</span>
+                    )}
+                  </div>
+                </div>
               </div>
-            )}
+
+              <div>
+                <p className="text-xs font-semibold mb-1.5" style={{ color: "var(--color-ink-2)" }}>
+                  Editing Instructions
+                </p>
+                <div className="orbit-surface-inset p-4 text-sm leading-relaxed" style={{ color: "var(--color-ink)" }}>
+                  {booking.client?.editorRequirements ||
+                    booking.notes ||
+                    "No special editing notes supplied. Deliver clean vertical 9:16 cuts with balanced colour and audio sync."}
+                </div>
+              </div>
+            </section>
+
+            {/* Footage Clips */}
+            <section className="orbit-surface p-5 sm:p-6 space-y-4">
+              <div>
+                <h2 className="text-base font-bold flex items-center gap-2">
+                  <FileVideo className="w-4 h-4" style={{ color: "var(--color-accent)" }} />
+                  <span>Synced Source Footage</span>
+                </h2>
+                <p className="text-xs mt-1" style={{ color: "var(--color-muted)" }}>
+                  Preview lightweight proxies directly in browser or download uncompressed 4K source files.
+                </p>
+              </div>
+
+              {activePreviewUrl ? (
+                <div className="orbit-surface-inset p-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold truncate">Source Preview Player</span>
+                    <button
+                      type="button"
+                      onClick={() => setActivePreviewUrl(null)}
+                      className="font-semibold"
+                      style={{ color: "var(--color-muted)" }}
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <video
+                    src={resolveMediaHref(activePreviewUrl)}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="w-full rounded-lg border max-h-80 bg-black"
+                    style={{ borderColor: "var(--color-rule)" }}
+                  />
+                </div>
+              ) : null}
+
+              {noFootage ? (
+                <div
+                  className="orbit-surface-inset p-8 text-center text-xs"
+                  style={{ color: "var(--color-muted)" }}
+                >
+                  No footage uploaded yet. Clips will appear automatically after the videographer finalizes sync.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {proxyClips.length > 0 ? (
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-bold" style={{ color: "var(--color-accent)" }}>
+                        Proxy Clips ({proxyClips.length})
+                      </h3>
+                      {proxyClips.map((url, idx) => {
+                        const filename = url.split("/").pop()?.split("?")[0] || `proxy_clip_${idx + 1}.mp4`;
+                        return (
+                          <div
+                            key={`proxy-${idx}`}
+                            className="orbit-surface-inset p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <FileVideo className="w-4 h-4 shrink-0" style={{ color: "var(--color-accent)" }} />
+                              <span className="text-xs sm:text-sm font-medium truncate">{filename}</span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setActivePreviewUrl(url)}
+                                className="orbit-btn-secondary px-2.5 text-xs flex items-center gap-1"
+                                style={{ minHeight: "34px" }}
+                              >
+                                <Play className="w-3 h-3" />
+                                <span>Preview</span>
+                              </button>
+                              <a
+                                href={resolveMediaHref(url)}
+                                download
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="orbit-btn-secondary px-2.5 text-xs flex items-center gap-1"
+                                style={{ minHeight: "34px" }}
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>Download</span>
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+
+                  {rawClips.length > 0 ? (
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-bold" style={{ color: "var(--color-ink-2)" }}>
+                        4K Master Clips ({rawClips.length})
+                      </h3>
+                      {rawClips.map((url, idx) => {
+                        const filename = url.split("/").pop()?.split("?")[0] || `master_clip_${idx + 1}.mov`;
+                        return (
+                          <div
+                            key={`raw-${idx}`}
+                            className="orbit-surface-inset p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <FileVideo className="w-4 h-4 shrink-0" />
+                              <span className="text-xs sm:text-sm font-medium truncate">{filename}</span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setActivePreviewUrl(url)}
+                                className="orbit-btn-secondary px-2.5 text-xs flex items-center gap-1"
+                                style={{ minHeight: "34px" }}
+                              >
+                                <Play className="w-3 h-3" />
+                                <span>Preview</span>
+                              </button>
+                              <a
+                                href={resolveMediaHref(url)}
+                                download
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="orbit-btn-secondary px-2.5 text-xs flex items-center gap-1"
+                                style={{ minHeight: "34px" }}
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>Download 4K</span>
+                              </a>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </section>
           </div>
+
+          {/* Right: Delivery Workbench */}
+          <aside className="lg:col-span-5 space-y-6 min-w-0">
+            <div className="orbit-surface p-5 sm:p-6 space-y-5">
+              <h2 className="text-base font-bold flex items-center gap-2">
+                <UploadCloud className="w-4 h-4" style={{ color: "var(--color-accent)" }} />
+                <span>Deliver Final Edit</span>
+              </h2>
+
+              {stageInfo.isNeedsClaimOrStart ? (
+                <div className="orbit-surface-inset p-5 space-y-4 text-center">
+                  <p className="text-sm" style={{ color: "var(--color-ink-2)" }}>
+                    Move this shoot into active Editing to unlock final reel upload and delivery.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleStartEditing}
+                    disabled={isTransitioning}
+                    className="orbit-btn-primary w-full px-4 text-sm"
+                  >
+                    {isTransitioning ? "Starting…" : stageInfo.ctaLabel}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <ReelUploadBox
+                    dragActive={dragActive}
+                    isUploading={isUploading}
+                    uploadProgress={uploadProgress}
+                    reelUrl={reelUrl}
+                    externalUrl={externalUrl}
+                    onExternalUrlChange={setExternalUrl}
+                    onDrag={handleDrag}
+                    onDrop={handleDrop}
+                    onFileChange={handleFileChange}
+                    onUseExternalUrl={() => {
+                      if (!externalUrl.trim()) return;
+                      setReelUrl(externalUrl.trim());
+                      setReelKey(undefined);
+                      setExternalUrl("");
+                    }}
+                    onClearReel={() => {
+                      setReelUrl("");
+                      setReelKey(undefined);
+                    }}
+                  />
+
+                  <button
+                    type="button"
+                    onClick={handleDeliver}
+                    disabled={!reelUrl || isUploading || isDelivering}
+                    className="orbit-btn-primary w-full px-4 text-sm flex items-center justify-center gap-2"
+                  >
+                    {isDelivering ? (
+                      <>
+                        <span
+                          className="w-4 h-4 border-2 rounded-full animate-spin"
+                          style={{
+                            borderColor: "var(--color-accent-ink)",
+                            borderTopColor: "transparent",
+                          }}
+                        />
+                        <span>Delivering to Client…</span>
+                      </>
+                    ) : stageInfo.isCompleted ? (
+                      <span>Update Delivered Reel</span>
+                    ) : (
+                      <span>Send Final Cut to Client</span>
+                    )}
+                  </button>
+                </>
+              )}
+            </div>
+          </aside>
         </div>
       </main>
     </div>

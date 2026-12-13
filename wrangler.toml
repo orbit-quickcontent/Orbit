@@ -7,6 +7,5 @@ main = "api/worker.ts"
 [vars]
 NODE_ENV = "production"
 ALLOWED_ORIGINS = "*"
-# Set BACKEND_ORIGIN to your live backend HTTPS URL (or run `wrangler secret put BACKEND_ORIGIN`)
-# so /api/* and /upload/* proxy to the shared PostgreSQL + Redis backend instead of in-memory fallback.
-BACKEND_ORIGIN = ""
+# Proxy /api/* and /upload/* to the shared Render + PostgreSQL + Redis backend.
+BACKEND_ORIGIN = "https://orbit-pmfx.onrender.com"

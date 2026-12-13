@@ -17,6 +17,8 @@ function formatEditorBooking(bk: any) {
   const footageUrls = Array.isArray(bk.footageUrls) && bk.footageUrls.length > 0 ? bk.footageUrls : rawAssets;
   return {
     ...bk,
+    packageName: bk.package?.name || 'Orbit Reel',
+    packagePrice: bk.package?.priceDisplay ?? (bk.totalAmount ? Math.round(bk.totalAmount / 100) : 0),
     footageUrls,
     reelUrl: bk.masterReelUrl || null,
     client: bk.user
@@ -160,7 +162,9 @@ router.get('/bookings', authenticate, authorize(...EDITOR_ROLES), async (req, re
   const formatted = all.map(formatEditorBooking);
   res.json({
     success: true,
-    bookings: formatted.filter((b) => b.editorId === editorId || b.status === 'DELIVERED'),
+    bookings: formatted.filter(
+      (b) => b.editorId === editorId || b.status === 'DELIVERED' || b.status === 'PAYOUT_COMPLETED'
+    ),
     available: formatted.filter((b) => !b.editorId && ['EDITOR_AVAILABLE', 'SYNCED'].includes(b.status)),
   });
 });
@@ -177,12 +181,14 @@ router.get('/bookings/:id', authenticate, authorize(...EDITOR_ROLES), async (req
   });
   if (!booking) { res.status(404).json({ error: 'Booking not found' }); return; }
   const formatted = formatEditorBooking(booking);
+  const rawAssets = (booking.mediaAssets || []).filter((m) => m.type === 'RAW_FOOTAGE');
+  const finalAsset = (booking.mediaAssets || []).find((m) => m.type === 'FINAL_REEL');
   const signedFootage = await Promise.all(
     (formatted.footageUrls || []).map((u: string, i: number) =>
-      resolveSignedReadUrl(u, booking.mediaAssets?.[i]?.key)
+      resolveSignedReadUrl(u, rawAssets[i]?.key || booking.mediaAssets?.[i]?.key)
     )
   );
-  const signedReel = await resolveSignedReadUrl(formatted.reelUrl);
+  const signedReel = await resolveSignedReadUrl(formatted.reelUrl, finalAsset?.key);
   res.json({
     success: true,
     booking: {

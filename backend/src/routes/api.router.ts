@@ -12,6 +12,7 @@ import editorRouter from '../api/editor/editor.routes';
 import adminRouter from '../api/admin/admin.routes';
 import { authenticate, authorize } from '../middleware/auth.middleware';
 import { pollChannelEvents } from '../services/socket.service';
+import { uploadBufferToStorage } from '../services/storage.service';
 import prisma from '../lib/prisma';
 
 const LOCAL_UPLOAD_DIR = process.env.LOCAL_UPLOAD_DIR || path.join(os.tmpdir(), 'orbit-uploads');
@@ -197,18 +198,32 @@ router.get('/events/poll/partner/:id', async (req, res) => {
   res.json(await pollChannelEvents(`partner:${req.params.id}`, since));
 });
 
-// ── Local Media Upload Fallback (when R2/Firebase Storage is unconfigured) ────
+// ── Media Upload Endpoint (R2 when configured, local disk fallback otherwise) ─
 router.put(
   '/upload/mock-s3',
   authenticate,
   authorize('EDITOR', 'PARTNER', 'ADMIN', 'SUPER_ADMIN'),
   express.raw({ type: '*/*', limit: '250mb' }),
-  (req, res) => {
+  async (req, res) => {
     const rawKey = String(req.query.key || '').replace(/\\/g, '/').replace(/^\/+/, '');
     if (!rawKey || rawKey.includes('..')) {
       res.status(400).json({ error: 'Invalid upload key' });
       return;
     }
+
+    const bodyBuffer = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body || '');
+    const contentType = String(req.headers['content-type'] || 'video/mp4');
+
+    const r2Result = await uploadBufferToStorage({
+      key: rawKey,
+      body: bodyBuffer,
+      contentType,
+    });
+    if (r2Result) {
+      res.json({ success: true, key: r2Result.key, url: r2Result.publicUrl, provider: r2Result.provider });
+      return;
+    }
+
     const targetPath = path.resolve(LOCAL_UPLOAD_DIR, rawKey);
     const baseResolved = path.resolve(LOCAL_UPLOAD_DIR);
     if (!targetPath.startsWith(baseResolved + path.sep)) {
@@ -216,8 +231,8 @@ router.put(
       return;
     }
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-    fs.writeFileSync(targetPath, Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body || ''));
-    res.json({ success: true, key: rawKey, url: `/upload/${rawKey}` });
+    fs.writeFileSync(targetPath, bodyBuffer);
+    res.json({ success: true, key: rawKey, url: `/upload/${rawKey}`, provider: 'local' });
   }
 );
 

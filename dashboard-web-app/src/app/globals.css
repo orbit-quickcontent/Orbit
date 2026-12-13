@@ -1,278 +1,203 @@
-/**
- * Orbit - Global Styles
- *
- * Black background + Midnight Ink (#04061B) + Deep Blue (#023341) + Orbit Orange (#FF7100) + Off White (#FCF5E3)
- * Glassmorphism cards with backdrop blur on black bg
- * Custom animations and scrollbar styling
- */
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=Roboto:wght@300;400;500;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
-
+/* Hallmark · genre: modern-minimal · macrostructure: Workbench · design-system: design.md · designed-as-app */
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./tokens.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-space: "Space Grotesk", sans-serif;
-  --font-playfair: "Playfair Display", serif;
-  --font-montserrat: "Montserrat", sans-serif;
-  --font-roboto: "Roboto", sans-serif;
-  --font-mono: var(--font-geist-mono);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  /* Orbit Brand: Black bg + Midnight Ink + Deep Blue + Orbit Orange */
-  --color-space-navy: #000000;
-  --color-space-navy-light: #04061B;
-  --color-space-navy-lighter: #023341;
-  --color-orbit-cyan: #FF7100;
-  --color-orbit-purple: #FF9238;
-  --color-orbit-card: #04061B;
-  --color-orbit-border: #0B2A38;
-  --color-orbit-muted: #023341;
-}
-
-:root {
-  --radius: 0.75rem;
-  --background: #000000;
-  --foreground: #FCF5E3;
-  --card: #04061B;
-  --card-foreground: #FCF5E3;
-  --popover: #04061B;
-  --popover-foreground: #FCF5E3;
-  --primary: #FF7100;
-  --primary-foreground: #FCF5E3;
-  --secondary: #023341;
-  --secondary-foreground: #FCF5E3;
-  --muted: #023341;
-  --muted-foreground: #C9C2B2;
-  --accent: #FF7100;
-  --accent-foreground: #FCF5E3;
-  --destructive: #FF4444;
-  --border: #0B2A38;
-  --input: #023341;
-  --ring: #FF7100;
-  --chart-1: #FF7100;
-  --chart-2: #023341;
-  --chart-3: #FF9238;
-  --chart-4: #FCF5E3;
-  --chart-5: #C9C2B2;
-  --sidebar: #04061B;
-  --sidebar-foreground: #FCF5E3;
-  --sidebar-primary: #FF7100;
-  --sidebar-primary-foreground: #FCF5E3;
-  --sidebar-accent: #023341;
-  --sidebar-accent-foreground: #FCF5E3;
-  --sidebar-border: #0B2A38;
-  --sidebar-ring: #FF7100;
-}
-
-.dark {
-  --background: #000000;
-  --foreground: #FCF5E3;
-  --card: #04061B;
-  --card-foreground: #FCF5E3;
-  --popover: #04061B;
-  --popover-foreground: #FCF5E3;
-  --primary: #FF7100;
-  --primary-foreground: #FCF5E3;
-  --secondary: #023341;
-  --secondary-foreground: #FCF5E3;
-  --muted: #023341;
-  --muted-foreground: #C9C2B2;
-  --accent: #FF7100;
-  --accent-foreground: #FCF5E3;
-  --destructive: #FF4444;
-  --border: #0B2A38;
-  --input: #023341;
-  --ring: #FF7100;
-  --chart-1: #FF7100;
-  --chart-2: #023341;
-  --chart-3: #FF9238;
-  --chart-4: #FCF5E3;
-  --chart-5: #C9C2B2;
-  --sidebar: #04061B;
-  --sidebar-foreground: #FCF5E3;
-  --sidebar-primary: #FF7100;
-  --sidebar-primary-foreground: #FCF5E3;
-  --sidebar-accent: #023341;
-  --sidebar-accent-foreground: #FCF5E3;
-  --sidebar-border: #0B2A38;
-  --sidebar-ring: #FF7100;
+  --color-background: var(--color-paper);
+  --color-foreground: var(--color-ink);
+  --color-card: var(--color-paper-2);
+  --color-card-foreground: var(--color-ink);
+  --color-popover: var(--color-paper-2);
+  --color-popover-foreground: var(--color-ink);
+  --color-primary: var(--color-accent);
+  --color-primary-foreground: var(--color-accent-ink);
+  --color-secondary: var(--color-paper-3);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted: var(--color-paper-3);
+  --color-muted-foreground: var(--color-muted);
+  --color-accent: var(--color-accent);
+  --color-accent-foreground: var(--color-accent-ink);
+  --color-destructive: var(--color-error);
+  --color-border: var(--color-rule);
+  --color-input: var(--color-rule-2);
+  --color-ring: var(--color-focus);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-outlier);
+  --radius-sm: 8px;
+  --radius-md: var(--radius-input);
+  --radius-lg: var(--radius-card);
+  --radius-xl: 20px;
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
+  html,
   body {
-    @apply bg-background text-foreground;
+    overflow-x: clip;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+  }
+
+  * {
+    border-color: var(--color-rule);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-style: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
   }
 }
 
-/* Custom scrollbar */
+.orbit-surface {
+  background-color: var(--color-paper-2);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-card);
+}
+
+.orbit-surface-inset {
+  background-color: var(--color-paper-3);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-input);
+}
+
+.orbit-btn-primary {
+  min-height: var(--control-h);
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  border: 1px solid transparent;
+  border-radius: var(--radius-input);
+  font-family: var(--font-display);
+  font-weight: 700;
+  white-space: nowrap;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: background-color var(--dur-short) var(--ease-out), transform 100ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .orbit-btn-primary:hover:not(:disabled) {
+    background-color: var(--color-accent-hover);
+    transform: translateY(-1px);
+  }
+}
+
+.orbit-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.orbit-btn-primary:focus-visible {
+  outline: 2px solid var(--color-focus);
+}
+
+.orbit-btn-primary:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.orbit-btn-secondary {
+  min-height: var(--control-h);
+  background-color: var(--color-paper-2);
+  color: var(--color-ink);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-input);
+  font-weight: 600;
+  white-space: nowrap;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), transform 100ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .orbit-btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-paper-3);
+  }
+}
+
+.orbit-btn-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.orbit-btn-secondary:focus-visible {
+  outline: 2px solid var(--color-focus);
+}
+
+.orbit-btn-secondary:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+}
+
+.orbit-input {
+  min-height: var(--control-h);
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-input);
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  transition: background-color var(--dur-short) var(--ease-out);
+}
+
+.orbit-input::placeholder {
+  color: var(--color-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .orbit-input:hover:not(:disabled) {
+    background-color: var(--color-paper-3);
+  }
+}
+
+.orbit-input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  border-color: var(--color-ink-2);
+}
+
+.orbit-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tabular-nums {
+  font-family: var(--font-outlier);
+  font-variant-numeric: tabular-nums;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
+
 ::-webkit-scrollbar-track {
-  background: #04061B;
+  background: var(--color-paper);
 }
+
 ::-webkit-scrollbar-thumb {
-  background: #023341;
+  background: var(--color-rule-2);
   border-radius: 3px;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: #054557;
-}
 
-/* Orbit Card — Glassmorphism on black bg (optimized blur for mobile) */
-.orbit-card {
-  background: rgba(4, 6, 27, 0.88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 113, 0, 0.16);
-}
-
-.orbit-card-strong {
-  background: rgba(4, 6, 27, 0.96);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 113, 0, 0.28);
-}
-
-/* Orbit Gradient glow */
-.orbit-glow {
-  box-shadow: 0 0 20px rgba(255, 113, 0, 0.25), 0 0 60px rgba(2, 51, 65, 0.35);
-}
-
-.orbit-glow-strong {
-  box-shadow: 0 0 30px rgba(255, 113, 0, 0.35), 0 0 80px rgba(2, 51, 65, 0.45);
-}
-
-/* Text gradient — Orbit Gradient */
-.text-gradient-orbit {
-  background: linear-gradient(135deg, #FF7100 0%, #FF9238 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-/* Pulse ring animation */
-@keyframes pulse-ring {
-  0% { transform: scale(0.8); opacity: 1; }
-  100% { transform: scale(1.4); opacity: 0; }
-}
-
-.animate-pulse-ring {
-  animation: pulse-ring 2s ease-out infinite;
-}
-
-/* Orbit spin */
-@keyframes orbit-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-.animate-orbit {
-  animation: orbit-spin 20s linear infinite;
-}
-
-/* Float animation */
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-10px); }
-}
-
-.animate-float {
-  animation: float 4s ease-in-out infinite;
-}
-
-/* Gradient data stream animation */
-@keyframes data-stream {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
-.animate-data-stream {
-  background: linear-gradient(90deg, #FF7100, #FF9238, #FF7100);
-  background-size: 200% 100%;
-  animation: data-stream 3s ease-in-out infinite;
-}
-
-/* Hide scrollbar for horizontal scroll areas */
-.scrollbar-hide {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-
-/* ─── Floating Navigation Pill ──────────────────────────────────────────────── */
-.orbit-nav-pill {
-  background: rgba(4, 6, 27, 0.85);
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  border: 1px solid rgba(255, 113, 0, 0.16);
-  border-radius: 28px;
-   box-shadow:
-    0 -4px 24px rgba(0, 0, 0, 0.4),
-    0 8px 32px rgba(255, 113, 0, 0.08),
-    inset 0 1px 0 rgba(252, 245, 227, 0.04);
-}
-
-/* Custom Fonts Utility Classes */
-.font-sans {
-  font-family: var(--font-sans);
-}
-.font-space {
-  font-family: var(--font-space);
-}
-.font-playfair {
-  font-family: var(--font-playfair);
-}
-.font-montserrat {
-  font-family: var(--font-montserrat);
-}
-.font-roboto {
-  font-family: var(--font-roboto);
-}
-.editorial-italic {
-  font-family: var(--font-playfair);
-  font-style: italic;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

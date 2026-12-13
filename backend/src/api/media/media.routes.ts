@@ -112,7 +112,7 @@ router.post('/finalize', authenticate, authorize('PARTNER'), async (req, res) =>
 });
 
 // POST /api/media/editor-upload-url — Editor uploads final reel
-router.post('/editor-upload-url', authenticate, authorize('EDITOR'), async (req, res) => {
+router.post('/editor-upload-url', authenticate, authorize('EDITOR', 'ADMIN', 'SUPER_ADMIN'), async (req, res) => {
   const schema = z.object({
     bookingId: z.string(),
     fileName: z.string().max(200),
