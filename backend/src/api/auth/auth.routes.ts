@@ -91,6 +91,16 @@ async function ensureRoleProfile(
   return user;
 }
 
+function isPrivilegedRole(role: string): boolean {
+  return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'EDITOR';
+}
+
+function normalizeLoginEmail(rawIdentifier: string): string {
+  return rawIdentifier.includes('@')
+    ? rawIdentifier.trim().toLowerCase()
+    : `${rawIdentifier.trim().toLowerCase().replace(/\s+/g, '')}@orbit-user.com`;
+}
+
 function buildAuthPayload(user: {
   id: string;
   email: string;
@@ -120,7 +130,7 @@ router.post('/register', rateLimits.sendOtp, async (req, res) => {
     email: z.string().min(1, 'Username or Email is required'),
     password: z.string().min(4, 'Password must be at least 4 characters'),
     name: z.string().optional(),
-    role: z.enum(['CLIENT', 'PARTNER', 'EDITOR']).optional().default('CLIENT'),
+    role: z.enum(['CLIENT', 'PARTNER']).optional().default('CLIENT'),
   });
 
   const parsed = schema.safeParse(req.body);
@@ -130,9 +140,7 @@ router.post('/register', rateLimits.sendOtp, async (req, res) => {
   }
 
   const { email: rawIdentifier, password, name, role } = parsed.data;
-  const normalizedEmail = rawIdentifier.includes('@')
-    ? rawIdentifier.trim().toLowerCase()
-    : `${rawIdentifier.trim().toLowerCase().replace(/\s+/g, '')}@orbit-user.com`;
+  const normalizedEmail = normalizeLoginEmail(rawIdentifier);
   const displayName = name?.trim() || rawIdentifier.split('@')[0] || 'Orbit User';
 
   let user = await prisma.user.findUnique({
@@ -141,31 +149,28 @@ router.post('/register', rateLimits.sendOtp, async (req, res) => {
   });
 
   if (user) {
-    // If account exists, log them in directly
-    const passwordHash = await bcrypt.hash(password, 10);
-    user = await prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash },
-      include: { partner: true, editor: true },
+    res.status(409).json({
+      error: 'An account with this email already exists. Please sign in instead.',
     });
-  } else {
-    const passwordHash = await bcrypt.hash(password, 10);
-    user = await prisma.user.create({
-      data: {
-        email: normalizedEmail,
-        name: displayName,
-        passwordHash,
-        role,
-        isActive: true,
-        ...buildRoleProfileCreate(role, displayName),
-      },
-      include: { partner: true, editor: true },
-    });
-
-    await ensureRoleWallet(user);
+    return;
   }
 
-  logger.info({ userId: user.id, role: user.role }, 'User registered/logged in');
+  const passwordHash = await bcrypt.hash(password, 10);
+  user = await prisma.user.create({
+    data: {
+      email: normalizedEmail,
+      name: displayName,
+      passwordHash,
+      role,
+      isActive: true,
+      ...buildRoleProfileCreate(role, displayName),
+    },
+    include: { partner: true, editor: true },
+  });
+
+  await ensureRoleWallet(user);
+
+  logger.info({ userId: user.id, role: user.role }, 'User registered');
   res.status(201).json(buildAuthPayload(user));
 });
 
@@ -184,44 +189,62 @@ router.post('/login', rateLimits.verifyOtp, async (req, res) => {
   }
 
   const { email: rawIdentifier, password, role } = parsed.data;
-  const normalizedEmail = rawIdentifier.includes('@')
-    ? rawIdentifier.trim().toLowerCase()
-    : `${rawIdentifier.trim().toLowerCase().replace(/\s+/g, '')}@orbit-user.com`;
+  const normalizedEmail = normalizeLoginEmail(rawIdentifier);
+  const fallbackName = rawIdentifier.split('@')[0] || 'Orbit User';
 
   let user = await prisma.user.findUnique({
     where: { email: normalizedEmail },
     include: { partner: true, editor: true },
   });
 
-  // Auto-create user if first time logging in with this username/email
   if (!user) {
+    // Privileged accounts must already exist; never self-provision EDITOR on login.
+    if (role === 'EDITOR') {
+      res.status(401).json({ error: 'Invalid email or password' });
+      return;
+    }
+
+    // Auto-create unprivileged CLIENT/PARTNER accounts on first mobile onboarding login.
     const passwordHash = await bcrypt.hash(password, 10);
-    const displayName = rawIdentifier.split('@')[0] || 'Orbit User';
     user = await prisma.user.create({
       data: {
         email: normalizedEmail,
-        name: displayName,
+        name: fallbackName,
         passwordHash,
         role,
         isActive: true,
-        ...buildRoleProfileCreate(role, displayName),
+        ...buildRoleProfileCreate(role, fallbackName),
       },
       include: { partner: true, editor: true },
     });
     await ensureRoleWallet(user);
   } else {
-    if (user.passwordHash) {
-      const isMatch = await bcrypt.compare(password, user.passwordHash);
-      if (!isMatch) {
-        // Update password for frictionless onboarding / testing
-        const newHash = await bcrypt.hash(password, 10);
-        await prisma.user.update({
-          where: { id: user.id },
-          data: { passwordHash: newHash },
-        });
-      }
+    if (!user.isActive) {
+      res.status(403).json({ error: 'Account is disabled' });
+      return;
     }
-    await ensureRoleProfile(user, role, rawIdentifier.split('@')[0] || 'Orbit User');
+    if (!user.passwordHash) {
+      res.status(401).json({
+        error: 'Password sign-in is not configured for this account. Please sign in with OTP or social login.',
+      });
+      return;
+    }
+
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
+    if (!isMatch) {
+      logger.warn({ userId: user.id, role: user.role }, 'Failed password login attempt');
+      res.status(401).json({ error: 'Invalid email or password' });
+      return;
+    }
+
+    if (role === 'EDITOR' && !isPrivilegedRole(user.role)) {
+      res.status(403).json({ error: 'This account does not have Editor access.' });
+      return;
+    }
+
+    if (role === 'PARTNER' || (role === 'EDITOR' && isPrivilegedRole(user.role))) {
+      await ensureRoleProfile(user, role, fallbackName);
+    }
   }
 
   logger.info({ userId: user.id, role: user.role }, 'User logged in via password');
@@ -236,7 +259,7 @@ router.post('/oauth', rateLimits.verifyOtp, async (req, res) => {
     name: z.string().optional(),
     avatar: z.string().optional(),
     idToken: z.string().optional(),
-    role: z.enum(['CLIENT', 'PARTNER', 'EDITOR']).optional().default('CLIENT'),
+    role: z.enum(['CLIENT', 'PARTNER']).optional().default('CLIENT'),
   });
 
   const parsed = schema.safeParse(req.body);
@@ -269,6 +292,16 @@ router.post('/oauth', rateLimits.verifyOtp, async (req, res) => {
 
     await ensureRoleWallet(user);
   } else {
+    if (!user.isActive) {
+      res.status(403).json({ error: 'Account is disabled' });
+      return;
+    }
+    if (isPrivilegedRole(user.role)) {
+      res.status(403).json({
+        error: 'Privileged accounts must sign in with email and password.',
+      });
+      return;
+    }
     if ((!user.name && name) || (!user.avatar && avatar)) {
       user = await prisma.user.update({
         where: { id: user.id },

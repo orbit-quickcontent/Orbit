@@ -1,3 +1,5 @@
+import 'dotenv/config';
+import bcrypt from 'bcryptjs';
 import prisma from './lib/prisma';
 import { logger } from './lib/logger';
 
@@ -73,15 +75,23 @@ async function seed() {
 
   logger.info(`Created ${packages.length} packages`);
 
+  const adminPasswordHash = process.env.ADMIN_SEED_PASSWORD
+    ? await bcrypt.hash(process.env.ADMIN_SEED_PASSWORD, 10)
+    : undefined;
+  const editorPasswordHash = process.env.EDITOR_SEED_PASSWORD
+    ? await bcrypt.hash(process.env.EDITOR_SEED_PASSWORD, 10)
+    : undefined;
+
   // Create admin user
   const admin = await prisma.user.upsert({
     where: { email: 'admin@orbit-platform.com' },
-    update: {},
+    update: adminPasswordHash ? { passwordHash: adminPasswordHash } : {},
     create: {
       email: 'admin@orbit-platform.com',
       name: 'ORBIT Admin',
       role: 'ADMIN',
       isActive: true,
+      ...(adminPasswordHash ? { passwordHash: adminPasswordHash } : {}),
     },
   });
   logger.info(`Admin user: ${admin.email}`);
@@ -89,12 +99,13 @@ async function seed() {
   // Create default editor account
   const editorUser = await prisma.user.upsert({
     where: { email: 'editor@orbit-platform.com' },
-    update: {},
+    update: editorPasswordHash ? { passwordHash: editorPasswordHash } : {},
     create: {
       email: 'editor@orbit-platform.com',
       name: 'Orbit Studio Editor',
       role: 'EDITOR',
       isActive: true,
+      ...(editorPasswordHash ? { passwordHash: editorPasswordHash } : {}),
       editor: {
         create: {
           displayName: 'Orbit Studio Editor',
