@@ -11,9 +11,6 @@ import '../../../shared/widgets/orbit_card.dart';
 import '../providers/partner_auth_provider.dart';
 import '../services/google_auth_helper.dart';
 
-const String _masterEmail = 'orbit.quickcontent@gmail.com';
-const String _masterPassword = '123456';
-
 class PartnerLoginScreen extends ConsumerStatefulWidget {
   const PartnerLoginScreen({super.key});
 
@@ -45,11 +42,6 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
       RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')
           .hasMatch(email);
 
-  bool _isMasterLogin(String email, String password) {
-    return email.toLowerCase().trim() == _masterEmail &&
-        password.trim() == _masterPassword;
-  }
-
   Future<void> _submitPasswordAuth() async {
     final email = _emailController.text.trim().toLowerCase();
     final password = _passwordController.text.trim();
@@ -74,35 +66,6 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
       _isLoading = true;
       _error = null;
     });
-
-    if (_isMasterLogin(email, password)) {
-      HapticFeedback.mediumImpact();
-      await ref.read(partnerAuthProvider.notifier).setAuthenticated(
-        accessToken: 'master_token_${DateTime.now().millisecondsSinceEpoch}',
-        refreshToken: 'master_refresh_token',
-        user: {
-          'id': 'partner_master_admin',
-          'email': _masterEmail,
-          'name': 'Orbit Admin',
-          'role': 'PARTNER',
-        },
-        partner: {
-          'id': 'p_master_admin',
-          'status': 'ACTIVE',
-          'isOnline': true,
-        },
-      );
-      await ref.read(partnerAuthProvider.notifier).completedOnboarding();
-      analytics.trackButtonClick(
-        'master_login_success',
-        screen: 'partner_login',
-      );
-      if (mounted) {
-        setState(() => _isLoading = false);
-        context.go('/work');
-      }
-      return;
-    }
 
     try {
       final endpoint = _isSignUp ? '/auth/register' : '/auth/login';
@@ -133,6 +96,7 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
                   {'id': 'partner_id', 'displayName': name, 'status': 'ACTIVE'},
             );
 
+        await ref.read(partnerAuthProvider.notifier).completedOnboarding();
         OrbitMotion.successHaptic();
         analytics.trackButtonClick(
           _isSignUp ? 'partner_signup_success' : 'partner_login_success',
@@ -141,27 +105,21 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
         if (mounted) context.go('/work');
         return;
       }
+
+      if (mounted) {
+        setState(() => _error = 'Unexpected response from server. Please retry.');
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        final msg = e.response?.data is Map
+            ? (e.response?.data['error'] ?? e.response?.data['message'])?.toString()
+            : null;
+        setState(() => _error = msg ?? 'Unable to connect to server. Please retry.');
+      }
     } catch (_) {
-      await ref.read(partnerAuthProvider.notifier).setAuthenticated(
-        accessToken:
-            'offline_partner_token_${DateTime.now().millisecondsSinceEpoch}',
-        refreshToken: 'offline_partner_refresh',
-        user: {
-          'id': 'partner_${DateTime.now().millisecondsSinceEpoch}',
-          'email': email,
-          'name': name.isNotEmpty ? name : email.split('@')[0],
-          'role': 'PARTNER',
-        },
-        partner: {
-          'id': 'ptr_${DateTime.now().millisecondsSinceEpoch}',
-          'displayName': name.isNotEmpty ? name : email.split('@')[0],
-          'status': 'ACTIVE',
-        },
-      );
-      await ref.read(partnerAuthProvider.notifier).completedOnboarding();
-      OrbitMotion.successHaptic();
-      if (mounted) context.go('/work');
-      return;
+      if (mounted) {
+        setState(() => _error = 'Sign-in failed right now. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -221,11 +179,10 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
       return;
     }
 
-    _executeSocialLogin(
-      provider: 'apple',
-      email: 'partner@icloud.com',
-      name: 'Orbit Creator',
-    );
+    setState(() {
+      _error =
+          'Apple Sign-In is only available on Apple devices. Use Google Sign-In or email login.';
+    });
   }
 
   Future<void> _executeSocialLogin({
@@ -278,26 +235,17 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
         if (mounted) context.go('/work');
         return;
       }
+    } on DioException catch (e) {
+      if (mounted) {
+        final msg = e.response?.data is Map
+            ? (e.response?.data['error'] ?? e.response?.data['message'])?.toString()
+            : null;
+        setState(() => _error = msg ?? 'Social sign-in failed. Please retry.');
+      }
     } catch (_) {
-      await ref.read(partnerAuthProvider.notifier).setAuthenticated(
-        accessToken:
-            'oauth_partner_token_${provider}_${DateTime.now().millisecondsSinceEpoch}',
-        refreshToken: 'oauth_partner_refresh',
-        user: {
-          'id': 'oauth_${provider}_partner',
-          'email': email,
-          'name': name,
-          'role': 'PARTNER',
-        },
-        partner: {
-          'id': 'oauth_partner_$provider',
-          'displayName': name,
-          'status': 'ACTIVE',
-        },
-      );
-      OrbitMotion.successHaptic();
-      if (mounted) context.go('/work');
-      return;
+      if (mounted) {
+        setState(() => _error = 'Social sign-in failed right now. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -605,7 +553,7 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
                             color: palette.textPrimary,
                           ),
                           decoration: _inputDecoration(
-                            hint: 'Jordan Miller',
+                            hint: 'Enter your full name',
                             palette: palette,
                           ),
                         ),

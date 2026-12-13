@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -15,16 +16,58 @@ class BookingReviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final packageId = params['packageId'] as String? ?? 'pkg_standard';
-    final latitude = (params['latitude'] as num?)?.toDouble() ?? 28.6139;
-    final longitude = (params['longitude'] as num?)?.toDouble() ?? 77.2090;
-    final address =
-        (params['address'] as String?) ?? 'Connaught Place, New Delhi';
+    final latitude = (params['latitude'] as num?)?.toDouble();
+    final longitude = (params['longitude'] as num?)?.toDouble();
+    final address = (params['address'] as String?) ?? '';
+    final initialPackage = params['package'] is Map<String, dynamic>
+        ? params['package'] as Map<String, dynamic>
+        : null;
+
+    if (latitude == null || longitude == null || address.isEmpty) {
+      return _MissingLocationPrompt(packageId: packageId);
+    }
 
     return _ReviewBody(
       packageId: packageId,
       latitude: latitude,
       longitude: longitude,
       address: address,
+      initialPackage: initialPackage,
+    );
+  }
+}
+
+class _MissingLocationPrompt extends StatelessWidget {
+  final String packageId;
+  const _MissingLocationPrompt({required this.packageId});
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = OrbitPalette.of(context);
+    return Scaffold(
+      backgroundColor: palette.background,
+      appBar: AppBar(
+        backgroundColor: palette.background,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(LucideIcons.arrowLeft, size: 20, color: palette.textPrimary),
+          onPressed: () => context.pop(),
+        ),
+        title: Text(
+          'Review booking',
+          style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+        ),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(OrbitSpacing.sidePadding),
+        child: Center(
+          child: OrbitPrimaryButton(
+            label: 'Select shoot location',
+            icon: LucideIcons.mapPin,
+            onPressed: () => context.pushReplacement('/location-picker', extra: packageId),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -33,11 +76,13 @@ class _ReviewBody extends StatefulWidget {
   final String packageId;
   final double latitude, longitude;
   final String address;
+  final Map<String, dynamic>? initialPackage;
   const _ReviewBody({
     required this.packageId,
     required this.latitude,
     required this.longitude,
     required this.address,
+    this.initialPackage,
   });
 
   @override
@@ -63,62 +108,57 @@ class _ReviewBodyState extends State<_ReviewBody> {
   @override
   void initState() {
     super.initState();
-    _package = _fallbackPackageFor(widget.packageId);
+    _package = widget.initialPackage ?? _defaultPackageSummary(widget.packageId);
     _loadPackage();
   }
 
-  Map<String, dynamic> _fallbackPackageFor(String packageId) {
-    switch (packageId) {
-      case 'pkg_quick':
-        return {
-          'id': 'pkg_quick',
-          'name': 'Quick Reel',
-          'tier': 'QUICK',
-          'price': 99900,
-          'priceDisplay': 999,
-          'focus': '1 High-Impact 9:16 Reel',
-          'features': ['30-second reel', 'Color grading', 'Trending audio sync'],
-        };
-      case 'pkg_premium':
-        return {
-          'id': 'pkg_premium',
-          'name': 'Brand Premium',
-          'tier': 'PREMIUM',
-          'price': 499900,
-          'priceDisplay': 4999,
-          'focus': '6 Cinematic Reels + Brand Kit',
-          'features': ['6 Master Reels', 'Sound Design & VO', 'Custom Brand Kit'],
-        };
-      case 'pkg_ad_campaign':
-        return {
-          'id': 'pkg_ad_campaign',
-          'name': 'Commercial & Ads',
-          'tier': 'PREMIUM',
-          'price': 899900,
-          'priceDisplay': 8999,
-          'focus': 'Multi-cam, product commercials & campaign ads',
-          'features': ['5 cinematic reels + 4K master files', 'Professional lighting & audio setup', 'Full commercial usage rights'],
-        };
-      case 'pkg_standard':
-      default:
-        return {
-          'id': packageId,
-          'name': 'Personalized Shoot',
-          'tier': 'STANDARD',
-          'price': 199900,
-          'priceDisplay': 1999,
-          'focus': 'Individual creators, personal events',
-          'features': ['1 High-Impact Reel (30-60s)', '1080p Master Export', 'Fast Turnaround'],
-        };
+  Map<String, dynamic> _defaultPackageSummary(String packageId) {
+    final upper = packageId.toUpperCase();
+    if (upper.contains('QUICK')) {
+      return {
+        'id': packageId,
+        'name': 'Quick Reel',
+        'tier': 'QUICK',
+        'price': 99900,
+        'priceDisplay': 999,
+        'focus': '1 High-Impact 9:16 Reel',
+        'features': ['1 Short-form Reel (30-60s)', 'Basic Color Grading', 'Trending Audio Sync'],
+      };
     }
+    if (upper.contains('PRO') || upper.contains('PREMIUM')) {
+      return {
+        'id': packageId,
+        'name': 'Professional',
+        'tier': 'PROFESSIONAL',
+        'price': 499900,
+        'priceDisplay': 4999,
+        'focus': '6 Cinematic Reels + Brand Kit',
+        'features': ['6 Master Reels', 'Motion Graphics & Text', 'Sound Design & VO'],
+      };
+    }
+    return {
+      'id': packageId,
+      'name': 'Personalized',
+      'tier': 'PERSONALIZED',
+      'price': 199900,
+      'priceDisplay': 1999,
+      'focus': '3 Polished Reels + B-Roll',
+      'features': ['3 Short-form Reels', 'Advanced Color Grading', 'Motion Captions'],
+    };
   }
 
   Future<void> _loadPackage() async {
     try {
       final res = await apiClient.get('/packages');
       final pkgs = List<Map<String, dynamic>>.from(res.data ?? []);
+      final normalized = widget.packageId.toUpperCase();
       final match = pkgs.firstWhere(
-        (p) => p['id'] == widget.packageId || p['tier'] == widget.packageId,
+        (p) =>
+            p['id'] == widget.packageId ||
+            p['tier']?.toString().toUpperCase() == normalized ||
+            (normalized.contains('QUICK') && p['tier'] == 'QUICK') ||
+            (normalized.contains('STANDARD') && p['tier'] == 'PERSONALIZED') ||
+            (normalized.contains('PREMIUM') && p['tier'] == 'PROFESSIONAL'),
         orElse: () => pkgs.isNotEmpty ? pkgs.first : <String, dynamic>{},
       );
       if (match.isNotEmpty && mounted) {
@@ -128,7 +168,7 @@ class _ReviewBodyState extends State<_ReviewBody> {
     } catch (_) {}
 
     if (mounted) {
-      setState(() => _package ??= _fallbackPackageFor(widget.packageId));
+      setState(() => _package ??= _defaultPackageSummary(widget.packageId));
     }
   }
 
@@ -146,7 +186,8 @@ class _ReviewBodyState extends State<_ReviewBody> {
             surface: palette.surface,
             onSurface: palette.textPrimary,
           );
-    return (palette.isDark ? OrbitTheme.darkTheme : OrbitTheme.lightTheme).copyWith(
+    return (palette.isDark ? OrbitTheme.darkTheme : OrbitTheme.lightTheme)
+        .copyWith(
       colorScheme: colorScheme,
       dialogTheme: DialogThemeData(backgroundColor: palette.surface),
     );
@@ -160,7 +201,8 @@ class _ReviewBodyState extends State<_ReviewBody> {
       initialDate: _selectedDate,
       firstDate: now,
       lastDate: now.add(const Duration(days: 60)),
-      builder: (context, child) => Theme(data: _pickerTheme(palette), child: child!),
+      builder: (context, child) =>
+          Theme(data: _pickerTheme(palette), child: child!),
     );
 
     if (picked != null && mounted) {
@@ -173,7 +215,8 @@ class _ReviewBodyState extends State<_ReviewBody> {
     final picked = await showTimePicker(
       context: context,
       initialTime: _customTimeOfDay ?? TimeOfDay.now(),
-      builder: (context, child) => Theme(data: _pickerTheme(palette), child: child!),
+      builder: (context, child) =>
+          Theme(data: _pickerTheme(palette), child: child!),
     );
 
     if (picked != null && mounted) {
@@ -249,18 +292,37 @@ class _ReviewBodyState extends State<_ReviewBody> {
       final data = res.data;
       final bookingId = (data != null && data['booking'] != null)
           ? data['booking']['id']?.toString()
-          : 'bk_${DateTime.now().millisecondsSinceEpoch}';
+          : null;
 
-      context.go(
-        '/finding-partner',
-        extra: bookingId ?? 'bk_${DateTime.now().millisecondsSinceEpoch}',
-      );
+      if (bookingId == null || bookingId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Booking confirmation did not return an ID. Please try again.'),
+          ),
+        );
+        return;
+      }
+
+      context.go('/finding-partner', extra: bookingId);
       return;
+    } on DioException catch (e) {
+      if (mounted) {
+        final msg = e.response?.data is Map
+            ? (e.response?.data['error'] ?? e.response?.data['message'])?.toString()
+            : null;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(msg ?? 'Failed to create booking. Please check your connection.'),
+          ),
+        );
+      }
     } catch (_) {
       if (mounted) {
-        final mockBookingId = 'bk_${DateTime.now().millisecondsSinceEpoch}';
-        context.go('/finding-partner', extra: mockBookingId);
-        return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to schedule shoot right now. Please try again.'),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -290,12 +352,14 @@ class _ReviewBodyState extends State<_ReviewBody> {
           elevation: 0,
           scrolledUnderElevation: 0,
           leading: IconButton(
-            icon: Icon(LucideIcons.arrowLeft, size: 20, color: palette.textPrimary),
+            icon: Icon(LucideIcons.arrowLeft,
+                size: 20, color: palette.textPrimary),
             onPressed: () => context.pop(),
           ),
           title: Text(
             'Review booking',
-            style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+            style: OrbitTypography.sectionTitle
+                .copyWith(color: palette.textPrimary),
           ),
         ),
         body: _package == null
@@ -323,7 +387,8 @@ class _ReviewBodyState extends State<_ReviewBody> {
                                 color: palette.surfaceMuted,
                                 borderRadius: OrbitRadius.input,
                               ),
-                              child: Icon(LucideIcons.video, size: 20, color: palette.textPrimary),
+                              child: Icon(LucideIcons.video,
+                                  size: 20, color: palette.textPrimary),
                             ),
                             const SizedBox(width: OrbitSpacing.space12),
                             Expanded(
@@ -332,12 +397,15 @@ class _ReviewBodyState extends State<_ReviewBody> {
                                 children: [
                                   Text(
                                     _package!['name'] ?? 'Video Shoot',
-                                    style: OrbitTypography.cardTitle.copyWith(color: palette.textPrimary),
+                                    style: OrbitTypography.cardTitle
+                                        .copyWith(color: palette.textPrimary),
                                   ),
                                   const SizedBox(height: OrbitSpacing.space4),
                                   Text(
-                                    _package!['focus'] ?? 'Individual creators, personal events',
-                                    style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                                    _package!['focus'] ??
+                                        'Individual creators, personal events',
+                                    style: OrbitTypography.bodySecondary
+                                        .copyWith(color: palette.textSecondary),
                                   ),
                                 ],
                               ),
@@ -345,7 +413,8 @@ class _ReviewBodyState extends State<_ReviewBody> {
                             const SizedBox(width: OrbitSpacing.space12),
                             Text(
                               '₹${_package!['priceDisplay'] ?? 1999}',
-                              style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                              style: OrbitTypography.sectionTitle
+                                  .copyWith(color: palette.textPrimary),
                             ),
                           ],
                         ),
@@ -362,7 +431,8 @@ class _ReviewBodyState extends State<_ReviewBody> {
                       children: [
                         Text(
                           'Shoot location',
-                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                          style: OrbitTypography.captionSemiBold
+                              .copyWith(color: palette.textSecondary),
                         ),
                         const SizedBox(height: OrbitSpacing.space8),
                         Row(
@@ -370,13 +440,15 @@ class _ReviewBodyState extends State<_ReviewBody> {
                           children: [
                             Padding(
                               padding: const EdgeInsets.only(top: 2),
-                              child: Icon(LucideIcons.mapPin, color: palette.textPrimary, size: 18),
+                              child: Icon(LucideIcons.mapPin,
+                                  color: palette.textPrimary, size: 18),
                             ),
                             const SizedBox(width: OrbitSpacing.space8),
                             Expanded(
                               child: Text(
                                 widget.address,
-                                style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                                style: OrbitTypography.body
+                                    .copyWith(color: palette.textPrimary),
                               ),
                             ),
                           ],
@@ -393,11 +465,14 @@ class _ReviewBodyState extends State<_ReviewBody> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Expanded(
                               child: Text(
                                 'Select date',
-                                style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                                style: OrbitTypography.captionSemiBold
+                                    .copyWith(color: palette.textSecondary),
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -411,13 +486,15 @@ class _ReviewBodyState extends State<_ReviewBody> {
                                   vertical: OrbitSpacing.space4,
                                 ),
                                 child: Row(
-                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(LucideIcons.calendar, size: 14, color: palette.textPrimary),
+                                    Icon(LucideIcons.calendar,
+                                        size: 14, color: palette.textPrimary),
                                     const SizedBox(width: OrbitSpacing.space4),
                                     Text(
-                                      DateFormat('MMM yyyy').format(_selectedDate),
-                                      style: OrbitTypography.captionBold.copyWith(color: palette.textPrimary),
+                                      DateFormat('MMM yyyy')
+                                          .format(_selectedDate),
+                                      style: OrbitTypography.captionBold
+                                          .copyWith(color: palette.textPrimary),
                                     ),
                                   ],
                                 ),
@@ -432,21 +509,32 @@ class _ReviewBodyState extends State<_ReviewBody> {
                             scrollDirection: Axis.horizontal,
                             itemCount: 14,
                             itemBuilder: (context, index) {
-                              final date = DateTime.now().add(Duration(days: index));
-                              final isSelected = DateUtils.isSameDay(date, _selectedDate);
+                              final date =
+                                  DateTime.now().add(Duration(days: index));
+                              final isSelected =
+                                  DateUtils.isSameDay(date, _selectedDate);
                               final dayName = index == 0
                                   ? 'Today'
-                                  : (index == 1 ? 'Tom' : DateFormat('EEE').format(date));
+                                  : (index == 1
+                                      ? 'Tom'
+                                      : DateFormat('EEE').format(date));
                               final dayNumber = DateFormat('d').format(date);
                               final monthName = DateFormat('MMM').format(date);
 
-                              final primaryFg = isSelected ? palette.onAccent : palette.textPrimary;
-                              final secondaryFg = isSelected ? palette.onAccent : palette.textSecondary;
+                              final primaryFg = isSelected
+                                  ? palette.onAccent
+                                  : palette.textPrimary;
+                              final secondaryFg = isSelected
+                                  ? palette.onAccent
+                                  : palette.textSecondary;
 
                               return Padding(
-                                padding: const EdgeInsets.only(right: OrbitSpacing.space8),
+                                padding: const EdgeInsets.only(
+                                    right: OrbitSpacing.space8),
                                 child: Material(
-                                  color: isSelected ? palette.accent : palette.surfaceMuted,
+                                  color: isSelected
+                                      ? palette.accent
+                                      : palette.surfaceMuted,
                                   borderRadius: OrbitRadius.input,
                                   clipBehavior: Clip.antiAlias,
                                   child: InkWell(
@@ -465,20 +553,28 @@ class _ReviewBodyState extends State<_ReviewBody> {
                                         child: FittedBox(
                                           fit: BoxFit.scaleDown,
                                           child: Column(
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
                                             children: [
                                               Text(
                                                 dayName,
-                                                style: OrbitTypography.captionSemiBold.copyWith(color: secondaryFg),
+                                                style: OrbitTypography
+                                                    .captionSemiBold
+                                                    .copyWith(
+                                                        color: secondaryFg),
                                               ),
                                               const SizedBox(height: 2),
                                               Text(
                                                 dayNumber,
-                                                style: OrbitTypography.sectionTitle.copyWith(color: primaryFg),
+                                                style: OrbitTypography
+                                                    .sectionTitle
+                                                    .copyWith(color: primaryFg),
                                               ),
                                               Text(
                                                 monthName,
-                                                style: OrbitTypography.caption.copyWith(color: secondaryFg),
+                                                style: OrbitTypography.caption
+                                                    .copyWith(
+                                                        color: secondaryFg),
                                               ),
                                             ],
                                           ),
@@ -503,11 +599,14 @@ class _ReviewBodyState extends State<_ReviewBody> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Expanded(
                               child: Text(
                                 'Time slot',
-                                style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                                style: OrbitTypography.captionSemiBold
+                                    .copyWith(color: palette.textSecondary),
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -521,13 +620,14 @@ class _ReviewBodyState extends State<_ReviewBody> {
                                   vertical: OrbitSpacing.space4,
                                 ),
                                 child: Row(
-                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(LucideIcons.clock, size: 14, color: palette.textPrimary),
+                                    Icon(LucideIcons.clock,
+                                        size: 14, color: palette.textPrimary),
                                     const SizedBox(width: OrbitSpacing.space4),
                                     Text(
                                       'Custom time',
-                                      style: OrbitTypography.captionBold.copyWith(color: palette.textPrimary),
+                                      style: OrbitTypography.captionBold
+                                          .copyWith(color: palette.textPrimary),
                                     ),
                                   ],
                                 ),
@@ -536,54 +636,63 @@ class _ReviewBodyState extends State<_ReviewBody> {
                           ],
                         ),
                         const SizedBox(height: OrbitSpacing.space12),
-
                         if (isToday) ...[
-                          _buildTimeChip(palette, 'Immediate (Arrives in 15 min)', 'Immediate (15 min)'),
+                          _buildTimeChip(
+                              palette,
+                              'Immediate (Arrives in 15 min)',
+                              'Immediate (15 min)'),
                           const SizedBox(height: OrbitSpacing.space12),
                         ],
-
                         Text(
                           'Morning',
-                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                          style: OrbitTypography.captionSemiBold
+                              .copyWith(color: palette.textSecondary),
                         ),
                         const SizedBox(height: OrbitSpacing.space8),
                         Wrap(
                           spacing: OrbitSpacing.space8,
                           runSpacing: OrbitSpacing.space8,
-                          children: _morningSlots.map((slot) => _buildTimeChip(palette, slot, slot)).toList(),
+                          children: _morningSlots
+                              .map(
+                                  (slot) => _buildTimeChip(palette, slot, slot))
+                              .toList(),
                         ),
-
                         const SizedBox(height: OrbitSpacing.space12),
-
                         Text(
                           'Afternoon',
-                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                          style: OrbitTypography.captionSemiBold
+                              .copyWith(color: palette.textSecondary),
                         ),
                         const SizedBox(height: OrbitSpacing.space8),
                         Wrap(
                           spacing: OrbitSpacing.space8,
                           runSpacing: OrbitSpacing.space8,
-                          children: _afternoonSlots.map((slot) => _buildTimeChip(palette, slot, slot)).toList(),
+                          children: _afternoonSlots
+                              .map(
+                                  (slot) => _buildTimeChip(palette, slot, slot))
+                              .toList(),
                         ),
-
                         const SizedBox(height: OrbitSpacing.space12),
-
                         Text(
                           'Evening & Golden Hour',
-                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                          style: OrbitTypography.captionSemiBold
+                              .copyWith(color: palette.textSecondary),
                         ),
                         const SizedBox(height: OrbitSpacing.space8),
                         Wrap(
                           spacing: OrbitSpacing.space8,
                           runSpacing: OrbitSpacing.space8,
-                          children: _eveningSlots.map((slot) => _buildTimeChip(palette, slot, slot)).toList(),
+                          children: _eveningSlots
+                              .map(
+                                  (slot) => _buildTimeChip(palette, slot, slot))
+                              .toList(),
                         ),
-
                         if (_isCustomTime) ...[
                           const SizedBox(height: OrbitSpacing.space12),
                           Text(
                             'Custom time',
-                            style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                            style: OrbitTypography.captionSemiBold
+                                .copyWith(color: palette.textSecondary),
                           ),
                           const SizedBox(height: OrbitSpacing.space8),
                           _buildTimeChip(palette, _selectedSlot, _selectedSlot),
@@ -597,7 +706,9 @@ class _ReviewBodyState extends State<_ReviewBody> {
                   // ── Schedule Summary Banner ────────────────────────────────
                   OrbitCard(
                     backgroundColor: palette.surfaceMuted,
-                    border: palette.cardBorder != null ? Border.all(color: palette.cardBorder!) : null,
+                    border: palette.cardBorder != null
+                        ? Border.all(color: palette.cardBorder!)
+                        : null,
                     padding: const EdgeInsets.symmetric(
                       horizontal: OrbitSpacing.space16,
                       vertical: OrbitSpacing.space16,
@@ -611,7 +722,8 @@ class _ReviewBodyState extends State<_ReviewBody> {
                             color: palette.accent,
                             borderRadius: OrbitRadius.input,
                           ),
-                          child: Icon(LucideIcons.calendarCheck, color: palette.onAccent, size: 20),
+                          child: Icon(LucideIcons.calendarCheck,
+                              color: palette.onAccent, size: 20),
                         ),
                         const SizedBox(width: OrbitSpacing.space12),
                         Expanded(
@@ -620,12 +732,14 @@ class _ReviewBodyState extends State<_ReviewBody> {
                             children: [
                               Text(
                                 'Shoot scheduled for',
-                                style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                                style: OrbitTypography.captionSemiBold
+                                    .copyWith(color: palette.textSecondary),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 '$dateLabel · $_selectedSlot',
-                                style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                                style: OrbitTypography.bodyBold
+                                    .copyWith(color: palette.textPrimary),
                               ),
                             ],
                           ),
@@ -643,13 +757,20 @@ class _ReviewBodyState extends State<_ReviewBody> {
                       children: [
                         Text(
                           'Price breakdown',
-                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                          style: OrbitTypography.captionSemiBold
+                              .copyWith(color: palette.textSecondary),
                         ),
                         const SizedBox(height: OrbitSpacing.space12),
-                        _PriceRow(label: 'Package fee', value: '₹${_package!['priceDisplay'] ?? 1999}'),
-                        const _PriceRow(label: 'Platform fee', value: 'Included'),
-                        const _PriceRow(label: 'Editing & delivery', value: 'Included'),
-                        Divider(color: palette.borderSubtle, height: OrbitSpacing.space20),
+                        _PriceRow(
+                            label: 'Package fee',
+                            value: '₹${_package!['priceDisplay'] ?? 1999}'),
+                        const _PriceRow(
+                            label: 'Platform fee', value: 'Included'),
+                        const _PriceRow(
+                            label: 'Editing & delivery', value: 'Included'),
+                        Divider(
+                            color: palette.borderSubtle,
+                            height: OrbitSpacing.space20),
                         _PriceRow(
                           label: 'Total',
                           value: '₹${_package!['priceDisplay'] ?? 1999}',
@@ -691,24 +812,32 @@ class _ReviewBodyState extends State<_ReviewBody> {
           });
         },
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: OrbitSpacing.minTouchTarget),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: OrbitSpacing.space16,
-                vertical: OrbitSpacing.space12,
-              ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  softWrap: false,
-                  style: (isSelected ? OrbitTypography.bodyBold : OrbitTypography.bodySemiBold).copyWith(
-                    color: isSelected ? palette.onAccent : palette.textPrimary,
+          constraints:
+              const BoxConstraints(minHeight: OrbitSpacing.minTouchTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: OrbitSpacing.space16,
+              vertical: OrbitSpacing.space12,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: (isSelected
+                            ? OrbitTypography.bodyBold
+                            : OrbitTypography.bodySemiBold)
+                        .copyWith(
+                      color: isSelected ? palette.onAccent : palette.textPrimary,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
+          ),
         ),
       ),
     );
@@ -737,15 +866,19 @@ class _PriceRow extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: (isBold ? OrbitTypography.bodyBold : OrbitTypography.bodySecondary).copyWith(
+              style: (isBold
+                      ? OrbitTypography.bodyBold
+                      : OrbitTypography.bodySecondary)
+                  .copyWith(
                 color: isBold ? palette.textPrimary : palette.textSecondary,
               ),
             ),
           ),
-          const SizedBox(width: OrbitSpacing.space12),
+          const SizedBox(width: OrbitSpacing.space8),
           Text(
             value,
-            style: (isBold ? OrbitTypography.bodyBold : OrbitTypography.body).copyWith(
+            style: (isBold ? OrbitTypography.bodyBold : OrbitTypography.body)
+                .copyWith(
               color: palette.textPrimary,
             ),
           ),

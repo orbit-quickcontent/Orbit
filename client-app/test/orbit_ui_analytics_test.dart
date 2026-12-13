@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +22,89 @@ import 'package:client_app/features/profile/screens/profile_screen.dart';
 import 'package:client_app/shared/widgets/orbit_button.dart';
 import 'package:client_app/shared/widgets/orbit_status.dart';
 import 'package:client_app/shared/widgets/orbit_timeline.dart';
+
+class _ApiMockAdapter implements HttpClientAdapter {
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    dynamic payload;
+    if (options.path.endsWith('/packages')) {
+      payload = [
+        {
+          'id': 'pkg_quick',
+          'name': 'Quick Reel',
+          'tier': 'QUICK',
+          'priceDisplay': 999,
+          'focus': '1 High-Impact 9:16 Reel',
+          'deliveryTime': '60 min delivery',
+          'features': ['1 Short-form Reel', 'Basic Color Grading', 'Trending Audio'],
+          'popular': false,
+        },
+        {
+          'id': 'pkg_personalized',
+          'name': 'Personalized',
+          'tier': 'PERSONALIZED',
+          'priceDisplay': 1999,
+          'focus': 'Solo Creator / Personal Brand',
+          'deliveryTime': '120 min delivery',
+          'features': ['3 Short-form Reels', 'Pro Color Grading', 'Motion Captions'],
+          'popular': true,
+        },
+        {
+          'id': 'pkg_pro',
+          'name': 'Professional',
+          'tier': 'PROFESSIONAL',
+          'priceDisplay': 4999,
+          'focus': 'Business / Product Launch',
+          'deliveryTime': 'Same Day delivery',
+          'features': ['6 Master Reels', 'Sound Design', 'Brand Kit'],
+          'popular': false,
+        },
+      ];
+    } else if (options.path.endsWith('/showcase')) {
+      payload = {
+        'reels': [
+          {
+            'id': 'bk_showcase_1',
+            'title': 'Product Launch Shoot',
+            'category': 'Quick Reel',
+            'duration': '0:45',
+            'rating': 4.9,
+            'creatorName': 'Riya Verma',
+          },
+          {
+            'id': 'bk_showcase_2',
+            'title': 'Cafe Story Reel',
+            'category': 'Personalized',
+            'duration': '0:30',
+            'rating': 5.0,
+            'creatorName': 'Kabir Mehta',
+          },
+        ],
+      };
+    } else if (options.path.startsWith('/bookings')) {
+      payload = {'bookings': []};
+    } else if (options.path.startsWith('/notifications')) {
+      payload = [];
+    } else {
+      payload = {};
+    }
+
+    return ResponseBody.fromString(
+      jsonEncode(payload),
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+  }
+}
 
 class _OfflineTestAdapter implements HttpClientAdapter {
   @override
@@ -196,6 +280,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
+      apiClient.dio.httpClientAdapter = _ApiMockAdapter();
       await tester.pumpWidget(
         ProviderScope(
           child: MediaQuery(
@@ -209,21 +294,21 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 100));
-
-      expect(find.text('Shoot at'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 200));
       expect(find.textContaining('Hi,'), findsNothing);
       expect(find.text('Create your next reel.'), findsOneWidget);
       expect(find.text('Creator arrives in 15 mins · Same-day edit'),
           findsOneWidget);
       expect(find.text('Book a shoot'), findsOneWidget);
       expect(find.text('Recent work'), findsOneWidget);
-      expect(find.text('Artisan Cafe & Gourmet Brew'), findsOneWidget);
+      expect(find.text('Product Launch Shoot'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Fashion & Style').first);
-      await tester.tap(find.text('Fashion & Style').first);
+      await tester.drag(find.text('All').first, const Offset(-150, 0));
       await tester.pump();
-      expect(find.text('Summer Fashion & Streetwear'), findsOneWidget);
-      expect(find.text('Artisan Cafe & Gourmet Brew'), findsNothing);
+      await tester.tap(find.text('Personalized').first);
+      await tester.pump();
+      expect(find.text('Cafe Story Reel'), findsOneWidget);
+      expect(find.text('Product Launch Shoot'), findsNothing);
 
       await tester.scrollUntilVisible(
         find.text('Shoot packages'),
@@ -233,7 +318,7 @@ void main() {
       expect(find.text('Shoot packages'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.text('Commercial & Ads'),
+        find.text('Professional'),
         220,
         scrollable: find.byType(Scrollable).first,
       );
@@ -324,6 +409,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
+      apiClient.dio.httpClientAdapter = _ApiMockAdapter();
       await tester.pumpWidget(
         ProviderScope(
           child: MediaQuery(
@@ -339,6 +425,8 @@ void main() {
       expect(find.text('Shoot packages'), findsOneWidget);
       expect(find.text('Continue to location'), findsOneWidget);
       _assertAllVisibleTextsDarkOnLightTheme(tester);
+
+      apiClient.dio.httpClientAdapter = _OfflineTestAdapter();
 
       await tester.pumpWidget(
         ProviderScope(

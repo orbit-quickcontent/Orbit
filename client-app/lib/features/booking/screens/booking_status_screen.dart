@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/api_client.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../shared/widgets/orbit_button.dart';
@@ -81,23 +82,40 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
     });
   }
 
-  void _onDownloadReel() {
+  Future<void> _onDownloadReel() async {
     OrbitMotion.successHaptic();
     analytics.trackReelDownloaded(bookingId: widget.bookingId);
+    final rawUrl = _booking?['masterReelUrl']?.toString().trim() ?? '';
+    final uri = Uri.tryParse(rawUrl);
+    if (uri != null && (uri.isScheme('http') || uri.isScheme('https'))) {
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (launched) return;
+    }
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Downloading 1080p master reel to your gallery...'),
+      SnackBar(
+        content: Text(
+          rawUrl.isEmpty
+              ? 'Master reel link is not available yet.'
+              : 'Could not open download link: $rawUrl',
+        ),
       ),
     );
   }
 
-  void _submitRating(int rating) {
+  Future<void> _submitRating(int rating) async {
     OrbitMotion.successHaptic();
     setState(() {
       _userRating = rating;
       _ratingSubmitted = true;
     });
     analytics.trackRatingSubmitted(bookingId: widget.bookingId, rating: rating);
+    try {
+      await apiClient.post('/bookings/${widget.bookingId}/rating', data: {
+        'rating': rating,
+      });
+    } catch (_) {}
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Thank you for rating your creator!'),

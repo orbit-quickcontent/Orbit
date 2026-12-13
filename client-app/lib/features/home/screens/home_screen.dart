@@ -25,9 +25,14 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   List<Map<String, dynamic>> _recentBookings = [];
+  List<Map<String, dynamic>> _packages = [];
+  List<SampleReelItem> _showcaseReels = [];
   Map<String, dynamic>? _activeBooking;
   bool _isLoading = true;
+  bool _isPackagesLoading = true;
+  bool _isShowcaseLoading = true;
   bool _hasError = false;
+  bool _hasPackagesError = false;
   String _currentLocation = 'Locating...';
   String _selectedCategory = 'All';
 
@@ -94,38 +99,83 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (mounted) {
       setState(() {
         _isLoading = true;
+        _isPackagesLoading = true;
+        _isShowcaseLoading = true;
         _hasError = false;
+        _hasPackagesError = false;
       });
     }
 
-    try {
-      final res = await apiClient.get('/bookings', params: {'limit': '5'});
-      final bookings = List<Map<String, dynamic>>.from(
-        res.data['bookings'] ?? [],
-      );
-
-      if (mounted) {
-        setState(() {
-          _recentBookings = bookings;
-          _activeBooking = bookings.cast<Map<String, dynamic>?>().firstWhere(
-                (b) =>
-                    b != null &&
-                    !['COMPLETED', 'CANCELLED', 'DELIVERED']
-                        .contains(b['status']),
-                orElse: () => null,
-              );
-          _isLoading = false;
-          _hasError = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _hasError = _recentBookings.isEmpty;
-        });
-      }
-    }
+    await Future.wait([
+      () async {
+        try {
+          final res = await apiClient.get('/bookings', params: {'limit': '5'});
+          final bookings = List<Map<String, dynamic>>.from(
+            res.data['bookings'] ?? [],
+          );
+          if (mounted) {
+            setState(() {
+              _recentBookings = bookings;
+              _activeBooking = bookings.cast<Map<String, dynamic>?>().firstWhere(
+                    (b) =>
+                        b != null &&
+                        !['COMPLETED', 'CANCELLED', 'DELIVERED']
+                            .contains(b['status']),
+                    orElse: () => null,
+                  );
+              _isLoading = false;
+              _hasError = false;
+            });
+          }
+        } catch (_) {
+          if (mounted) {
+            setState(() {
+              _isLoading = false;
+              _hasError = _recentBookings.isEmpty;
+            });
+          }
+        }
+      }(),
+      () async {
+        try {
+          final res = await apiClient.get('/packages');
+          final pkgs = List<Map<String, dynamic>>.from(res.data ?? []);
+          if (mounted) {
+            setState(() {
+              _packages = pkgs;
+              _isPackagesLoading = false;
+              _hasPackagesError = false;
+            });
+          }
+        } catch (_) {
+          if (mounted) {
+            setState(() {
+              _isPackagesLoading = false;
+              _hasPackagesError = _packages.isEmpty;
+            });
+          }
+        }
+      }(),
+      () async {
+        try {
+          final res = await apiClient.get('/showcase');
+          final rawReels = List<Map<String, dynamic>>.from(
+            res.data?['reels'] ?? [],
+          );
+          if (mounted) {
+            setState(() {
+              _showcaseReels =
+                  rawReels.map((r) => SampleReelItem.fromJson(r)).toList();
+              _isShowcaseLoading = false;
+            });
+          }
+        } catch (_) {
+          if (mounted) {
+            setState(() => _isShowcaseLoading = false);
+          }
+        }
+      }(),
+    ]);
   }
 
   void _onBookShootPressed({String? packageId}) {
@@ -143,10 +193,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final palette = OrbitPalette.of(context);
     final user = ref.watch(authStateProvider);
     final userInitials = OrbitFormat.initials(user.name, fallback: 'U');
-    final categories = defaultReelCategories;
+    final reelCategories = _showcaseReels.map((r) => r.category).toSet();
+    final packageCategories = _packages
+        .map((p) => p['name']?.toString() ?? '')
+        .where((n) => n.isNotEmpty)
+        .toSet();
+    final categories = <String>[
+      'All',
+      ...reelCategories.isNotEmpty ? reelCategories : packageCategories,
+    ];
     final filteredReels = _selectedCategory == 'All'
-        ? defaultSampleReels
-        : defaultSampleReels
+        ? _showcaseReels
+        : _showcaseReels
             .where((r) => r.category == _selectedCategory)
             .toList();
 
@@ -183,7 +241,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           child: InkWell(
                             borderRadius: OrbitRadius.input,
                             onTap: () => context.push('/location-picker',
-                                extra: 'pkg_standard'),
+                                extra: _packages.isNotEmpty
+                                    ? _packages.first['id']?.toString() ?? 'PERSONALIZED'
+                                    : 'PERSONALIZED'),
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(
                                   minHeight: OrbitSpacing.minTouchTarget),
@@ -196,7 +256,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   children: [
                                     Text(
                                       'Shoot at',
-                                      style: OrbitTypography.captionSemiBold.copyWith(
+                                      style: OrbitTypography.captionSemiBold
+                                          .copyWith(
                                         color: palette.textSecondary,
                                       ),
                                     ),
@@ -207,7 +268,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         Flexible(
                                           child: Text(
                                             _currentLocation,
-                                            style: OrbitTypography.bodyBold.copyWith(
+                                            style: OrbitTypography.bodyBold
+                                                .copyWith(
                                               color: palette.textPrimary,
                                             ),
                                             maxLines: 1,
@@ -374,14 +436,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               setState(() => _selectedCategory = category);
                             },
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: OrbitSpacing.minTouchTarget),
+                              constraints: const BoxConstraints(
+                                  minHeight: OrbitSpacing.minTouchTarget),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.space20),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: OrbitSpacing.space20),
                                 child: Center(
                                   child: Text(
                                     category,
-                                    style: (isSelected ? OrbitTypography.bodyBold : OrbitTypography.bodySemiBold).copyWith(
-                                      color: isSelected ? palette.onAccent : palette.textPrimary,
+                                    style: (isSelected
+                                            ? OrbitTypography.bodyBold
+                                            : OrbitTypography.bodySemiBold)
+                                        .copyWith(
+                                      color: isSelected
+                                          ? palette.onAccent
+                                          : palette.textPrimary,
                                     ),
                                   ),
                                 ),
@@ -402,12 +471,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       horizontal: OrbitSpacing.sidePadding),
                   child: Text(
                     'Recent work',
-                    style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                    style: OrbitTypography.sectionTitle
+                        .copyWith(color: palette.textPrimary),
                   ),
                 ),
                 const SizedBox(height: OrbitSpacing.cardGap),
                 OrbitReelShowcaseCarousel(
                   reels: filteredReels,
+                  isLoading: _isShowcaseLoading,
                   onBookNow: () => _onBookShootPressed(),
                 ),
 
@@ -426,7 +497,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           Expanded(
                             child: Text(
                               'Shoot packages',
-                              style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                              style: OrbitTypography.sectionTitle
+                                  .copyWith(color: palette.textPrimary),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -442,51 +514,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                             child: Text(
                               'View all',
-                              style: OrbitTypography.bodySemiBold.copyWith(color: palette.textSecondary),
+                              style: OrbitTypography.bodySemiBold
+                                  .copyWith(color: palette.textSecondary),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: OrbitSpacing.cardGap),
-                      _PackageCard(
-                        title: 'Personalized',
-                        price: '₹1999',
-                        subtitle: 'Individual creators, personal events',
-                        features: const [
-                          '1 cinematic reel (30–60 sec)',
-                          'Professional color grading',
-                          'Background score licensing',
-                        ],
-                        onSelect: () =>
-                            _onBookShootPressed(packageId: 'pkg_quick'),
-                      ),
-                      const SizedBox(height: OrbitSpacing.cardGap),
-                      _PackageCard(
-                        title: 'Professional (UGC)',
-                        price: '₹4999',
-                        subtitle: 'Brands, businesses & high-growth creators',
-                        features: const [
-                          '3 high-impact reels (30–60 sec)',
-                          'Custom motion graphics & hooks',
-                          'Priority same-day delivery',
-                        ],
-                        onSelect: () =>
-                            _onBookShootPressed(packageId: 'pkg_standard'),
-                      ),
-                      const SizedBox(height: OrbitSpacing.cardGap),
-                      _PackageCard(
-                        title: 'Commercial & Ads',
-                        price: '₹8999',
-                        subtitle:
-                            'Multi-cam, product commercials & campaign ads',
-                        features: const [
-                          '5 cinematic reels + 4K master files',
-                          'Professional lighting & audio setup',
-                          'Full commercial usage rights',
-                        ],
-                        onSelect: () =>
-                            _onBookShootPressed(packageId: 'pkg_ad_campaign'),
-                      ),
+                      if (_isPackagesLoading) ...[
+                        const OrbitLoadingCard(height: 140),
+                        const SizedBox(height: OrbitSpacing.cardGap),
+                        const OrbitLoadingCard(height: 140),
+                      ] else if (_hasPackagesError) ...[
+                        OrbitErrorState(
+                          title: 'Couldn\'t load shoot packages',
+                          description: 'Check your connection and try again.',
+                          onRetry: _loadData,
+                        ),
+                      ] else if (_packages.isEmpty) ...[
+                        OrbitEmptyState(
+                          icon: LucideIcons.package,
+                          title: 'No packages available',
+                          description: 'Check back soon for creator packages.',
+                          ctaLabel: 'Retry',
+                          onCtaPressed: _loadData,
+                        ),
+                      ] else ...[
+                        ..._packages.asMap().entries.map((entry) {
+                          final idx = entry.key;
+                          final pkg = entry.value;
+                          final rawPrice = pkg['priceDisplay'] ?? 0;
+                          final features = List<String>.from(
+                              pkg['features'] as List? ?? const []);
+                          return Padding(
+                            padding: EdgeInsets.only(
+                              bottom: idx < _packages.length - 1
+                                  ? OrbitSpacing.cardGap
+                                  : 0,
+                            ),
+                            child: _PackageCard(
+                              title: pkg['name']?.toString() ?? 'Shoot Package',
+                              price: '₹$rawPrice',
+                              subtitle: pkg['focus']?.toString() ??
+                                  pkg['deliveryTime']?.toString() ??
+                                  '',
+                              features: features,
+                              onSelect: () => _onBookShootPressed(
+                                packageId: pkg['id']?.toString(),
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
 
                       if (_activeBooking != null) ...[
                         const SizedBox(height: OrbitSpacing.sectionGap),
@@ -515,19 +594,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   children: [
                                     Text(
                                       'Active shoot in progress',
-                                      style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                                      style: OrbitTypography.bodyBold
+                                          .copyWith(color: palette.textPrimary),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
                                       'Tap to track creator and shoot status',
-                                      style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                                      style: OrbitTypography.caption.copyWith(
+                                          color: palette.textSecondary),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   ],
                                 ),
                               ),
-                              Icon(LucideIcons.chevronRight, size: 18, color: palette.textSecondary),
+                              Icon(LucideIcons.chevronRight,
+                                  size: 18, color: palette.textSecondary),
                             ],
                           ),
                         ),
@@ -542,7 +624,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           Expanded(
                             child: Text(
                               'Recent shoots',
-                              style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                              style: OrbitTypography.sectionTitle
+                                  .copyWith(color: palette.textPrimary),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -559,7 +642,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                               child: Text(
                                 'History',
-                                style: OrbitTypography.bodySemiBold.copyWith(color: palette.textSecondary),
+                                style: OrbitTypography.bodySemiBold
+                                    .copyWith(color: palette.textSecondary),
                               ),
                             ),
                         ],
@@ -614,14 +698,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         Text(
                                           b['package']?['name'] ??
                                               'Video shoot',
-                                          style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                                          style: OrbitTypography.bodyBold
+                                              .copyWith(
+                                                  color: palette.textPrimary),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
                                           b['address'] ?? 'Confirmed location',
-                                          style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                                          style: OrbitTypography.caption
+                                              .copyWith(
+                                                  color: palette.textSecondary),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                         ),
@@ -674,7 +762,9 @@ class _HeaderCircleButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: backgroundColor,
           shape: BoxShape.circle,
-          border: borderColor != null ? Border.all(color: borderColor!, width: 1) : null,
+          border: borderColor != null
+              ? Border.all(color: borderColor!, width: 1)
+              : null,
         ),
         child: Material(
           color: Colors.transparent,
@@ -723,7 +813,8 @@ class _PackageCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: OrbitTypography.cardTitle.copyWith(color: palette.textPrimary),
+                  style: OrbitTypography.cardTitle
+                      .copyWith(color: palette.textPrimary),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -731,14 +822,16 @@ class _PackageCard extends StatelessWidget {
               const SizedBox(width: OrbitSpacing.space12),
               Text(
                 price,
-                style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                style: OrbitTypography.sectionTitle
+                    .copyWith(color: palette.textPrimary),
               ),
             ],
           ),
           const SizedBox(height: OrbitSpacing.space4),
           Text(
             subtitle,
-            style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+            style: OrbitTypography.bodySecondary
+                .copyWith(color: palette.textSecondary),
           ),
           const SizedBox(height: OrbitSpacing.space16),
           ...features.take(3).map(
@@ -759,7 +852,8 @@ class _PackageCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           feature,
-                          style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                          style: OrbitTypography.body
+                              .copyWith(color: palette.textPrimary),
                         ),
                       ),
                     ],

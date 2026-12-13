@@ -21,8 +21,9 @@ class PackagesScreen extends ConsumerStatefulWidget {
 
 class _PackagesScreenState extends ConsumerState<PackagesScreen> {
   List<Map<String, dynamic>> _packages = [];
-  String? _selectedPackageId = 'pkg_standard';
+  String? _selectedPackageId;
   bool _isLoading = true;
+  bool _hasError = false;
 
   @override
   void initState() {
@@ -32,7 +33,10 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
   }
 
   Future<void> _loadPackages() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _hasError = false;
+    });
     try {
       final res = await apiClient.get('/packages');
       final pkgs = List<Map<String, dynamic>>.from(res.data ?? []);
@@ -42,60 +46,16 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
           _selectedPackageId =
               pkgs.isNotEmpty ? pkgs.first['id']?.toString() : null;
           _isLoading = false;
+          _hasError = false;
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
-          _packages = [
-            {
-              'id': 'pkg_quick',
-              'name': 'Quick Reel',
-              'tier': 'QUICK',
-              'priceDisplay': 999,
-              'focus': '1 High-Impact 9:16 Reel',
-              'deliveryTime': '60 min delivery',
-              'features': [
-                '30-second reel',
-                'Color grading',
-                'Trending audio sync',
-                'Fast delivery'
-              ],
-              'popular': false,
-            },
-            {
-              'id': 'pkg_standard',
-              'name': 'Creator Standard',
-              'tier': 'STANDARD',
-              'priceDisplay': 1999,
-              'focus': '3 Polished Reels + B-Roll',
-              'deliveryTime': '120 min delivery',
-              'features': [
-                '3 Short-form Reels',
-                'Pro Color Grading',
-                'Motion Captions',
-                '4K Export'
-              ],
-              'popular': true,
-            },
-            {
-              'id': 'pkg_premium',
-              'name': 'Brand Premium',
-              'tier': 'PREMIUM',
-              'priceDisplay': 4999,
-              'focus': '6 Cinematic Reels + Brand Kit',
-              'deliveryTime': 'Same Day delivery',
-              'features': [
-                '6 Master Reels',
-                'Sound Design & VO',
-                'Custom Brand Kit',
-                'Raw Footage Access'
-              ],
-              'popular': false,
-            },
-          ];
-          _selectedPackageId = 'pkg_standard';
+          _packages = [];
+          _selectedPackageId = null;
           _isLoading = false;
+          _hasError = true;
         });
       }
     }
@@ -153,13 +113,15 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
                     initialDate: DateTime.now().add(const Duration(days: 1)),
                     firstDate: DateTime.now(),
                     lastDate: DateTime.now().add(const Duration(days: 30)),
-                    builder: (dCtx, child) => Theme(data: activeTheme, child: child!),
+                    builder: (dCtx, child) =>
+                        Theme(data: activeTheme, child: child!),
                   );
                   if (pickedDate != null && ctx.mounted) {
                     final pickedTime = await showTimePicker(
                       context: ctx,
                       initialTime: const TimeOfDay(hour: 14, minute: 0),
-                      builder: (tCtx, child) => Theme(data: activeTheme, child: child!),
+                      builder: (tCtx, child) =>
+                          Theme(data: activeTheme, child: child!),
                     );
                     if (pickedTime != null && ctx.mounted) {
                       setModalState(() {
@@ -283,20 +245,31 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
                           OrbitLoadingCard(height: 150),
                         ],
                       )
-                    : _packages.isEmpty
-                        ? Padding(
+                    : _hasError
+                        ? SingleChildScrollView(
                             padding:
                                 const EdgeInsets.all(OrbitSpacing.sidePadding),
-                            child: OrbitEmptyState(
-                              icon: LucideIcons.package,
-                              title: 'No packages available',
+                            child: OrbitErrorState(
+                              title: 'Couldn\'t load shoot packages',
                               description:
-                                  'Please check your connection and try again.',
-                              ctaLabel: 'Retry',
-                              onCtaPressed: _loadPackages,
+                                  'Check your connection and try again.',
+                              onRetry: _loadPackages,
                             ),
                           )
-                        : ListView.separated(
+                        : _packages.isEmpty
+                            ? SingleChildScrollView(
+                                padding: const EdgeInsets.all(
+                                    OrbitSpacing.sidePadding),
+                                child: OrbitEmptyState(
+                                  icon: LucideIcons.package,
+                                  title: 'No packages available',
+                                  description:
+                                      'Check back shortly for updated packages.',
+                                  ctaLabel: 'Retry',
+                                  onCtaPressed: _loadPackages,
+                                ),
+                              )
+                            : ListView.separated(
                             padding: const EdgeInsets.fromLTRB(
                               OrbitSpacing.sidePadding,
                               OrbitSpacing.space12,
@@ -506,7 +479,8 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
                 child: OrbitPrimaryButton(
                   label: 'Continue to location',
                   icon: LucideIcons.arrowRight,
-                  onPressed: _showScheduleModal,
+                  onPressed:
+                      _selectedPackageId == null ? null : _showScheduleModal,
                 ),
               ),
             ],

@@ -22,143 +22,56 @@ class WorkHistoryScreen extends ConsumerStatefulWidget {
 class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
   List<Map<String, dynamic>> _jobs = [];
   bool _isLoading = true;
+  bool _hasError = false;
   String _selectedTab = 'COMPLETED';
   String _selectedPeriod = 'All';
 
   final List<String> _periods = ['All', 'Today', 'This Week', 'This Month'];
 
-  final List<Map<String, dynamic>> _defaultJobs = [
-    {
-      'id': 'orb_job_9912',
-      'clientName': 'THE LOFT CAFE',
-      'packageName': '1 Cinematic Reel (30–60s)',
-      'completedAt': 'TODAY, 4:15 PM',
-      'startTime': '3:40 PM',
-      'endTime': '4:15 PM',
-      'originAddress': 'Baner Creator Zone',
-      'address': 'Baner High Street, Pune',
-      'period': 'Today',
-      'durationMin': 35,
-      'earning': 1400,
-      'bonus': 150,
-      'totalPayout': 1550,
-      'rating': 5.0,
-      'status': 'COMPLETED',
-    },
-    {
-      'id': 'orb_job_9845',
-      'clientName': 'AURA LUXURY SALON',
-      'packageName': '3 UGC Commercial Reels',
-      'completedAt': 'TODAY, 11:30 AM',
-      'startTime': '10:30 AM',
-      'endTime': '11:30 AM',
-      'originAddress': 'Kalyani Nagar Hub',
-      'address': 'Koregaon Park, Lane 7',
-      'period': 'Today',
-      'durationMin': 60,
-      'earning': 3500,
-      'bonus': 200,
-      'totalPayout': 3700,
-      'rating': 4.9,
-      'status': 'COMPLETED',
-    },
-    {
-      'id': 'orb_job_9721',
-      'clientName': 'URBAN BREWERY',
-      'packageName': 'Live DJ & Event Video',
-      'completedAt': 'YESTERDAY, 8:00 PM',
-      'startTime': '6:30 PM',
-      'endTime': '8:00 PM',
-      'originAddress': 'Wakad Dispatch Point',
-      'address': 'Balewadi High St, Pune',
-      'period': 'This Week',
-      'durationMin': 90,
-      'earning': 2100,
-      'bonus': 0,
-      'totalPayout': 2100,
-      'rating': 5.0,
-      'status': 'COMPLETED',
-    },
-    {
-      'id': 'orb_job_9610',
-      'clientName': 'CROSSFIT STUDIO',
-      'packageName': 'High-Energy HIIT Promo',
-      'completedAt': '3 DAYS AGO, 9:15 AM',
-      'startTime': '8:35 AM',
-      'endTime': '9:15 AM',
-      'originAddress': 'University Circle Base',
-      'address': 'Aundh Main Road, Pune',
-      'period': 'This Week',
-      'durationMin': 40,
-      'earning': 750,
-      'bonus': 100,
-      'totalPayout': 850,
-      'rating': 4.8,
-      'status': 'COMPLETED',
-    },
-    {
-      'id': 'orb_job_9530',
-      'clientName': 'PRISM PENTHOUSE',
-      'packageName': '5 4K Master Commercial Reels',
-      'completedAt': '12 AUG, 2:00 PM',
-      'startTime': '12:00 PM',
-      'endTime': '2:00 PM',
-      'originAddress': 'Shivajinagar Studio Base',
-      'address': 'Senapati Bapat Road, Pune',
-      'period': 'This Month',
-      'durationMin': 120,
-      'earning': 6300,
-      'bonus': 500,
-      'totalPayout': 6800,
-      'rating': 5.0,
-      'status': 'COMPLETED',
-    },
-    {
-      'id': 'orb_job_9940',
-      'clientName': 'BLU TOKAI ROASTERS',
-      'packageName': 'Barista Pour-Over Reel',
-      'completedAt': 'TODAY, 6:30 PM',
-      'startTime': '6:15 PM',
-      'endTime': '6:45 PM',
-      'originAddress': 'Current Dispatch Zone',
-      'address': 'Viman Nagar Galleria, Pune',
-      'period': 'Today',
-      'durationMin': 30,
-      'earning': 1250,
-      'bonus': 150,
-      'totalPayout': 1400,
-      'rating': 4.9,
-      'status': 'UPCOMING',
-    },
-  ];
-
   @override
   void initState() {
     super.initState();
     if (widget.initialJobs != null) {
-      _jobs =
-          widget.initialJobs!.isNotEmpty ? widget.initialJobs! : _defaultJobs;
+      _jobs = List<Map<String, dynamic>>.from(widget.initialJobs!);
       _isLoading = false;
     } else {
       _loadHistory();
     }
   }
 
+  @override
+  void didUpdateWidget(covariant WorkHistoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialJobs != oldWidget.initialJobs && widget.initialJobs != null) {
+      setState(() {
+        _jobs = List<Map<String, dynamic>>.from(widget.initialJobs!);
+        _isLoading = false;
+        _hasError = false;
+      });
+    }
+  }
+
   Future<void> _loadHistory() async {
+    setState(() {
+      _isLoading = true;
+      _hasError = false;
+    });
     try {
       final res = await partnerApiClient.get('/partner/history');
       final jobs = List<Map<String, dynamic>>.from(res.data['jobs'] ?? []);
       if (mounted) {
         setState(() {
-          _jobs = jobs.isNotEmpty ? jobs : _defaultJobs;
+          _jobs = jobs;
           _isLoading = false;
+          _hasError = false;
         });
       }
     } catch (_) {
       if (mounted) {
         setState(() {
-          _jobs = _defaultJobs;
+          _jobs = [];
           _isLoading = false;
+          _hasError = true;
         });
       }
     }
@@ -170,9 +83,15 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
     if (raw == 'UPCOMING' ||
         raw == 'SCHEDULED' ||
         raw == 'PENDING' ||
+        raw == 'PAID' ||
+        raw == 'DISPATCHING' ||
+        raw == 'PARTNER_OFFERED' ||
         raw == 'ACCEPTED' ||
         raw == 'PARTNER_ASSIGNED' ||
-        raw == 'EN_ROUTE') {
+        raw == 'EN_ROUTE' ||
+        raw == 'ARRIVED' ||
+        raw == 'SHOOTING' ||
+        raw == 'UPLOADING') {
       return 'UPCOMING';
     }
     return 'COMPLETED';
@@ -338,7 +257,21 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
                         itemCount: 4,
                         itemBuilder: (_, __) => const OrbitSkeletonCard(),
                       )
-                    : jobs.isEmpty
+                    : _hasError
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: OrbitEmptyState(
+                                icon: Icons.cloud_off_rounded,
+                                title: 'Couldn\'t load shoot history',
+                                subtitle:
+                                    'Check your internet connection and tap below to retry.',
+                                actionLabel: 'Retry',
+                                onAction: _loadHistory,
+                              ),
+                            ),
+                          )
+                        : jobs.isEmpty
                         ? OrbitEmptyState(
                             icon: _selectedTab == 'UPCOMING'
                                 ? Icons.event_available_rounded
@@ -431,8 +364,10 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
     final startTime = job['startTime'] as String? ?? '';
     final endTime = job['endTime'] as String? ?? '';
     final payout = job['totalPayout'] ?? job['earning'] ?? 1550;
-    final duration = job['durationMin'] ?? 35;
-    final rating = (job['rating'] as num? ?? 5.0).toDouble();
+    final duration = job['durationMin'];
+    final rawRating = job['rating'];
+    final double? rating =
+        (rawRating is num && rawRating > 0) ? rawRating.toDouble() : null;
     final initials = _initialsFor(clientName);
 
     return Padding(
@@ -514,7 +449,9 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
                                   const SizedBox(width: 3),
                                   Flexible(
                                     child: Text(
-                                      rating.toStringAsFixed(1),
+                                      rating != null
+                                          ? rating.toStringAsFixed(1)
+                                          : 'Unrated',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: OrbitTypography.caption.copyWith(
@@ -564,7 +501,7 @@ class _WorkHistoryScreenState extends ConsumerState<WorkHistoryScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '$duration min',
+                              duration != null ? '$duration min' : '--',
                               style: OrbitTypography.tabularFigures(
                                 OrbitTypography.labelLarge.copyWith(
                                   color: palette.textPrimary,

@@ -151,7 +151,7 @@ void main() {
       expect(find.text('4:15 PM'), findsOneWidget);
     });
 
-    testWidgets('WorkHistoryScreen (My Shoots) renders tabs and filters jobs',
+    testWidgets('WorkHistoryScreen (My Shoots) renders empty state and filters real jobs',
         (WidgetTester tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -161,19 +161,54 @@ void main() {
           ),
         ),
       );
-
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pump(const Duration(milliseconds: 250));
-
+      await tester.pumpAndSettle();
       expect(find.text('My Shoots'), findsOneWidget);
       expect(find.text('UPCOMING'), findsOneWidget);
       expect(find.text('COMPLETED'), findsOneWidget);
       expect(find.text('CANCELED'), findsOneWidget);
-      expect(find.text('THE LOFT CAFE'), findsOneWidget);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: OrbitTheme.lightTheme,
+            home: const WorkHistoryScreen(
+              key: ValueKey('populated_jobs'),
+              initialJobs: [
+                {
+                  'id': 'job_1',
+                  'clientName': 'STUDIO ALPHA',
+                  'packageName': 'Quick Reel',
+                  'completedAt': 'TODAY, 4:15 PM',
+                  'address': 'MG Road',
+                  'period': 'Today',
+                  'durationMin': 30,
+                  'payout': 500,
+                  'rating': 4.8,
+                  'status': 'COMPLETED',
+                },
+                {
+                  'id': 'job_2',
+                  'clientName': 'STUDIO BETA',
+                  'packageName': 'Personalized',
+                  'completedAt': 'TODAY, 6:30 PM',
+                  'address': 'Park Street',
+                  'period': 'Today',
+                  'durationMin': 45,
+                  'payout': 800,
+                  'status': 'UPCOMING',
+                },
+              ],
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('STUDIO ALPHA'), findsOneWidget);
 
       await tester.tap(find.text('UPCOMING'));
       await tester.pump(const Duration(milliseconds: 250));
-      expect(find.text('BLU TOKAI ROASTERS'), findsOneWidget);
+      expect(find.text('STUDIO BETA'), findsOneWidget);
     });
 
     testWidgets('ActiveJobScreen renders YOU ARRIVED and AWESOME completion stages',

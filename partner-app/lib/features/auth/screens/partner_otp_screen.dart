@@ -197,7 +197,8 @@ class _PartnerOtpScreenState extends ConsumerState<PartnerOtpScreen> {
                     _otpController.text = '123456';
                     _verify('123456');
                   },
-                  icon: Icon(Icons.flash_on, size: 15, color: palette.accentText),
+                  icon:
+                      Icon(Icons.flash_on, size: 15, color: palette.accentText),
                   label: Text(
                     'Auto-Fill Master OTP (123456)',
                     style: OrbitTypography.labelMedium.copyWith(
@@ -221,8 +222,12 @@ class _PartnerOtpScreenState extends ConsumerState<PartnerOtpScreen> {
                               ? 'Resend code in ${countdown}s'
                               : (_isResending ? 'Resending...' : 'Resend code'),
                           style: OrbitTypography.bodyMedium.copyWith(
-                            color: countdown == 0 ? palette.accentText : palette.textSecondary,
-                            fontWeight: countdown == 0 ? FontWeight.w700 : FontWeight.w400,
+                            color: countdown == 0
+                                ? palette.accentText
+                                : palette.textSecondary,
+                            fontWeight: countdown == 0
+                                ? FontWeight.w700
+                                : FontWeight.w400,
                           ),
                         ),
                       ),

@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../analytics/analytics_service.dart';
 import '../../../core/api_client.dart';
+import '../../../services/media_upload_service.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../features/map/data/routing_service.dart';
 import '../../../services/location_service.dart';
@@ -43,7 +45,10 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
 
   // Upload progress state
   double _uploadProgress = 0.0;
-  Timer? _uploadTimer;
+  bool _isUploadingFiles = false;
+  String _uploadStatusText = 'Select shoot video clips to upload';
+  String? _uploadError;
+  List<UploadedClipResult> _uploadedClips = [];
 
   // Peak-End Review state ("AWESOME!" sheet)
   int _clientRating = 5;
@@ -103,7 +108,6 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
   void dispose() {
     partnerLocationService.setActiveBookingId(null);
     _shootTimer?.cancel();
-    _uploadTimer?.cancel();
     _feedbackCtrl.dispose();
     super.dispose();
   }
@@ -155,7 +159,6 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
           bookingId: widget.bookingId,
           durationMinutes: (_shootSeconds / 60).ceil(),
         );
-        _startSimulatedUpload();
       }
 
       await partnerApiClient.post(
@@ -176,24 +179,65 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
     }
   }
 
-  void _startSimulatedUpload() {
-    setState(() {
-      _uploadProgress = 0.1;
-    });
-    _uploadTimer?.cancel();
-    _uploadTimer = Timer.periodic(const Duration(milliseconds: 300), (t) {
-      if (_uploadProgress < 1.0) {
-        if (mounted) {
-          setState(() {
-            _uploadProgress += 0.12;
-            if (_uploadProgress >= 1.0) {
-              _uploadProgress = 1.0;
-              t.cancel();
-            }
-          });
+  Future<void> _pickAndUploadVideos({required bool fromCamera}) async {
+    if (_isUploadingFiles) return;
+    setState(() => _uploadError = null);
+
+    try {
+      final List<XFile> clips;
+      if (fromCamera) {
+        final single = await partnerMediaUploadService.pickVideoClip(
+          source: ImageSource.camera,
+        );
+        if (single == null) return;
+        clips = [single];
+      } else {
+        final multi = await partnerMediaUploadService.pickMultipleVideos();
+        if (multi.isNotEmpty) {
+          clips = multi;
+        } else {
+          final single = await partnerMediaUploadService.pickVideoClip(
+            source: ImageSource.gallery,
+          );
+          if (single == null) return;
+          clips = [single];
         }
       }
-    });
+
+      if (!mounted) return;
+      setState(() {
+        _isUploadingFiles = true;
+        _uploadProgress = 0.02;
+        _uploadStatusText = 'Starting upload of ${clips.length} clip(s)...';
+      });
+
+      final results = await partnerMediaUploadService.uploadClipsAndFinalize(
+        bookingId: widget.bookingId,
+        clips: clips,
+        onProgress: (progress, statusText) {
+          if (!mounted) return;
+          setState(() {
+            _uploadProgress = progress;
+            _uploadStatusText = statusText;
+          });
+        },
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _uploadedClips = results;
+        _uploadProgress = 1.0;
+        _isUploadingFiles = false;
+        _uploadStatusText =
+            'Uploaded ${results.length} clip(s) · Synced with Editor Studio';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isUploadingFiles = false;
+        _uploadError = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
   }
 
   String _formatTimer(int totalSeconds) {
@@ -250,11 +294,14 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
 
     final clientName = _booking?['client']?['name'] ??
         _booking?['user']?['name'] ??
-        'Aarav Mehta';
+        'ORBIT Client';
     final locationName =
-        _booking?['locationName'] ?? _booking?['address'] ?? 'The Loft Cafe';
-    final pkgName = _booking?['package']?['name'] ?? '1 Reel (30s vertical)';
-    final earning = _booking?['partnerSalary'] ?? _booking?['earning'] ?? 1400;
+        _booking?['locationName'] ?? _booking?['address'] ?? 'Confirmed Venue';
+    final pkgName = _booking?['package']?['name'] ?? 'Shoot Package';
+    final earning = _booking?['partnerSalary'] ??
+        _booking?['earning'] ??
+        _booking?['package']?['partnerPayout'] ??
+        0;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: OrbitTheme.systemUiFor(context),
@@ -270,8 +317,8 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
               activeBookingId: widget.bookingId,
               controlsBottomOffset: (stageIdx == 2 || isCompleted) ? 392 : 256,
               destination: LatLng(
-                (_booking?['latitude'] as num?)?.toDouble() ?? 18.5620,
-                (_booking?['longitude'] as num?)?.toDouble() ?? 73.7880,
+                (_booking?['latitude'] as num?)?.toDouble() ?? 20.5937,
+                (_booking?['longitude'] as num?)?.toDouble() ?? 78.9629,
               ),
               destinationAddress: locationName,
               onRouteUpdated: (route) {
@@ -776,7 +823,11 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Uploading Footage',
+                              _isUploadingFiles
+                                  ? 'Uploading Footage'
+                                  : (_uploadProgress >= 1.0
+                                      ? 'Footage Uploaded'
+                                      : 'Upload Raw Footage'),
                               style: OrbitTypography.titleLarge.copyWith(
                                 color: palette.textPrimary,
                               ),
@@ -794,11 +845,23 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '3 clips · Transferring master footage securely...',
+                          _uploadedClips.isNotEmpty
+                              ? '${_uploadedClips.length} clip(s) synced · $_uploadStatusText'
+                              : _uploadStatusText,
                           style: OrbitTypography.caption.copyWith(
                             color: palette.textSecondary,
                           ),
                         ),
+                        if (_uploadError != null) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            _uploadError!,
+                            style: OrbitTypography.caption.copyWith(
+                              color: palette.danger,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 14),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(6),
@@ -812,9 +875,35 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                           ),
                         ),
                         const SizedBox(height: 16),
+                        if (_uploadProgress < 1.0)
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OrbitSecondaryButton(
+                                  label: 'Record Video',
+                                  icon: Icons.videocam_outlined,
+                                  onPressed: _isUploadingFiles
+                                      ? null
+                                      : () => _pickAndUploadVideos(fromCamera: true),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: OrbitPrimaryButton(
+                                  label: 'Select Clips',
+                                  icon: Icons.video_library_outlined,
+                                  isLoading: _isUploadingFiles,
+                                  onPressed: _isUploadingFiles
+                                      ? null
+                                      : () => _pickAndUploadVideos(fromCamera: false),
+                                ),
+                              ),
+                            ],
+                          ),
                         if (_uploadProgress >= 1.0)
                           OrbitAcceptButton(
                             label: 'Complete & Claim Earnings',
+                            isLoading: _isActionRunning,
                             onPressed: () => _updateStatus('complete'),
                           ),
                       ]
@@ -967,11 +1056,26 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
 
                         OrbitPrimaryButton(
                           label: 'Submit & Return to Map',
-                          onPressed: () {
+                          onPressed: () async {
+                            try {
+                              await partnerApiClient.post(
+                                '/bookings/${widget.bookingId}/rating',
+                                data: {
+                                  'rating': _clientRating,
+                                  'feedback': _feedbackCtrl.text.trim(),
+                                  'tags': _selectedTags.toList(),
+                                },
+                              );
+                            } catch (_) {}
+                            if (!context.mounted) return;
+                            partnerAnalytics.trackJobCompleted(
+                              bookingId: widget.bookingId,
+                              payout: (earning is num) ? earning.toInt() : 0,
+                            );
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
+                              const SnackBar(
                                 content: Text(
-                                  'Shoot completed! ₹$earning credited to your Orbit wallet.',
+                                  'Shoot completed and sent to Editor Studio.',
                                 ),
                               ),
                             );

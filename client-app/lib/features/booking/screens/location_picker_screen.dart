@@ -27,7 +27,8 @@ class LocationPickerScreen extends StatefulWidget {
 
 class _LocationPickerScreenState extends State<LocationPickerScreen> {
   MapLibreMapController? _mapController;
-  LatLng _selectedLocation = const LatLng(28.6139, 77.2090);
+  LatLng _selectedLocation = const LatLng(20.5937, 78.9629);
+  bool _hasLocation = false;
   String _address = '';
   bool _isLocating = true;
   Symbol? _marker;
@@ -58,6 +59,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       if (!mounted) return;
       setState(() {
         _selectedLocation = LatLng(position!.latitude, position.longitude);
+        _hasLocation = true;
         _isLocating = false;
       });
 
@@ -104,6 +106,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   void _onMapClick(math.Point<double> point, LatLng coordinates) async {
     setState(() {
       _selectedLocation = coordinates;
+      _hasLocation = true;
       _address = 'Updating address...';
     });
     await _updateMarker(coordinates);
@@ -275,18 +278,21 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                           child: OrbitPrimaryButton(
                             label: 'Proceed',
                             height: OrbitSpacing.minTouchTarget,
-                            onPressed: () {
-                              OrbitMotion.lightTap();
-                              final confirmedAddress = _address.isNotEmpty && !_address.startsWith('Updating')
-                                  ? _address
-                                  : 'Connaught Place, New Delhi';
-                              context.push('/review', extra: {
-                                'packageId': widget.packageId,
-                                'latitude': _selectedLocation.latitude,
-                                'longitude': _selectedLocation.longitude,
-                                'address': confirmedAddress,
-                              });
-                            },
+                            onPressed: _hasLocation
+                                ? () {
+                                    OrbitMotion.lightTap();
+                                    final confirmedAddress = _address.isNotEmpty &&
+                                            !_address.startsWith('Updating')
+                                        ? _address
+                                        : '${_selectedLocation.latitude.toStringAsFixed(4)}, ${_selectedLocation.longitude.toStringAsFixed(4)}';
+                                    context.push('/review', extra: {
+                                      'packageId': widget.packageId,
+                                      'latitude': _selectedLocation.latitude,
+                                      'longitude': _selectedLocation.longitude,
+                                      'address': confirmedAddress,
+                                    });
+                                  }
+                                : null,
                           ),
                         ),
                       ],

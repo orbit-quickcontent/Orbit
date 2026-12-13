@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/api_client.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../shared/widgets/orbit_bottom_sheet.dart';
 import '../../../shared/widgets/orbit_button.dart';
@@ -25,9 +26,13 @@ class _PartnerOnboardingScreenState
   bool _stepGearDone = false;
   bool _stepPortfolioDone = false;
   bool _stepAadhaarDone = false;
+  String _aadhaarInput = '';
   bool _stepProfilePicDone = false;
   bool _stepBankDone = false;
   final bool _stepLanguageDone = true;
+  String _gearText = '';
+  String _portfolioUrl = '';
+  String _upiId = '';
 
   int get _completedStepsCount {
     int count = 0;
@@ -328,6 +333,21 @@ class _PartnerOnboardingScreenState
               onPressed: () async {
                 final nav = Navigator.of(ctx);
                 final router = GoRouter.of(context);
+                try {
+                  await partnerApiClient.put('/partner/profile', data: {
+                    'city': _selectedCity,
+                    'state': _selectedState,
+                    if (_gearText.trim().isNotEmpty)
+                      'equipment': [_gearText.trim()],
+                    if (_portfolioUrl.trim().isNotEmpty)
+                      'bio': _portfolioUrl.trim(),
+                  });
+                  if (_upiId.trim().contains('@')) {
+                    await partnerApiClient.put('/partner/bank-account', data: {
+                      'upiId': _upiId.trim(),
+                    });
+                  }
+                } catch (_) {}
                 await ref
                     .read(partnerAuthProvider.notifier)
                     .completedOnboarding();
@@ -578,9 +598,7 @@ class _PartnerOnboardingScreenState
                       isRecommended: !_stepGearDone,
                       palette: palette,
                       onTap: () {
-                        final gearCtrl = TextEditingController(
-                          text: 'iPhone 15 Pro Max + DJI Osmo Mobile 6',
-                        );
+                        final gearCtrl = TextEditingController(text: _gearText);
                         _openStepModal(
                           title: 'Camera Gear Details',
                           subtitle:
@@ -595,7 +613,10 @@ class _PartnerOnboardingScreenState
                               palette,
                             ),
                           ),
-                          onSave: () => setState(() => _stepGearDone = true),
+                          onSave: () => setState(() {
+                            _gearText = gearCtrl.text.trim();
+                            _stepGearDone = _gearText.isNotEmpty;
+                          }),
                         );
                       },
                     ),
@@ -609,9 +630,8 @@ class _PartnerOnboardingScreenState
                       isRecommended: false,
                       palette: palette,
                       onTap: () {
-                        final linkCtrl = TextEditingController(
-                          text: 'https://instagram.com/reels',
-                        );
+                        final linkCtrl =
+                            TextEditingController(text: _portfolioUrl);
                         _openStepModal(
                           title: 'Reels Portfolio Link',
                           subtitle:
@@ -626,8 +646,10 @@ class _PartnerOnboardingScreenState
                               palette,
                             ),
                           ),
-                          onSave: () =>
-                              setState(() => _stepPortfolioDone = true),
+                          onSave: () => setState(() {
+                            _portfolioUrl = linkCtrl.text.trim();
+                            _stepPortfolioDone = _portfolioUrl.isNotEmpty;
+                          }),
                         );
                       },
                     ),
@@ -642,22 +664,28 @@ class _PartnerOnboardingScreenState
                       palette: palette,
                       onTap: () {
                         final aadhaarCtrl =
-                            TextEditingController(text: 'XXXX-XXXX-9821');
+                            TextEditingController(text: _aadhaarInput);
                         _openStepModal(
                           title: 'Aadhaar Verification',
                           subtitle:
                               'Enter your 12-digit Aadhaar number for creator verification.',
                           content: TextField(
                             controller: aadhaarCtrl,
+                            keyboardType: TextInputType.number,
+                            maxLength: 14,
                             style: OrbitTypography.bodyLarge.copyWith(
                               color: palette.textPrimary,
                             ),
                             decoration: _modalInputDecoration(
-                              'Aadhaar Number',
+                              '12-digit Aadhaar Number',
                               palette,
                             ),
                           ),
-                          onSave: () => setState(() => _stepAadhaarDone = true),
+                          onSave: () => setState(() {
+                            _aadhaarInput = aadhaarCtrl.text.trim();
+                            _stepAadhaarDone =
+                                _aadhaarInput.replaceAll(RegExp(r'\D'), '').length == 12;
+                          }),
                         );
                       },
                     ),
@@ -715,9 +743,7 @@ class _PartnerOnboardingScreenState
                       isRecommended: false,
                       palette: palette,
                       onTap: () {
-                        final upiCtrl = TextEditingController(
-                          text: 'utkarsh@okhdfcbank',
-                        );
+                        final upiCtrl = TextEditingController(text: _upiId);
                         _openStepModal(
                           title: 'Payout Details',
                           subtitle:
@@ -732,7 +758,10 @@ class _PartnerOnboardingScreenState
                               palette,
                             ),
                           ),
-                          onSave: () => setState(() => _stepBankDone = true),
+                          onSave: () => setState(() {
+                            _upiId = upiCtrl.text.trim();
+                            _stepBankDone = _upiId.contains('@');
+                          }),
                         );
                       },
                     ),

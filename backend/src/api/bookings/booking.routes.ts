@@ -78,27 +78,16 @@ router.post('/', authenticate, authorize('CLIENT'), rateLimits.bookings, async (
   if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0].message }); return; }
 
   // Get package (authoritative price from DB — never trust client price)
-  let pkg = await prisma.package.findUnique({ where: { id: parsed.data.packageId, isActive: true } });
-  if (!pkg) {
-    pkg = await prisma.package.findFirst({ where: { isActive: true } });
-  }
+  const pkg = await prisma.package.findFirst({
+    where: {
+      isActive: true,
+      OR: [{ id: parsed.data.packageId }, { tier: parsed.data.packageId.toUpperCase() }],
+    },
+  });
 
   if (!pkg) {
-    // Auto-create default packages if DB has no packages
-    pkg = await prisma.package.create({
-      data: {
-        name: 'Quick Reel',
-        tier: 'QUICK',
-        price: 99900,
-        priceDisplay: 999,
-        partnerPayout: 400,
-        focus: '1 High-Impact 9:16 Reel',
-        deliveryTime: '60 min delivery',
-        features: ['1 Short-form Reel', 'Basic Color Grading', 'Trending Audio Sync'],
-        popular: false,
-        isActive: true,
-      },
-    });
+    res.status(404).json({ error: 'Selected package not found' });
+    return;
   }
 
   // Reverse geocode if no address
@@ -399,7 +388,22 @@ router.post('/:id/complete', authenticate, authorize('PARTNER'), async (req, res
   const booking = await prisma.booking.findUnique({
     where: { id: req.params.id, partnerId },
   });
-  if (!booking || !['ARRIVED', 'SHOOTING', 'UPLOADING'].includes(booking.status)) {
+  if (!booking) {
+    res.status(404).json({ error: 'Booking not found' });
+    return;
+  }
+
+  if (['SYNCED', 'EDITOR_AVAILABLE', 'EDITOR_ASSIGNED', 'EDITING', 'DELIVERED', 'PAYOUT_COMPLETED'].includes(booking.status)) {
+    await prisma.partner.update({
+      where: { id: partnerId },
+      data: { isAvailable: true },
+    });
+    await setPartnerAvailable(partnerId);
+    res.json({ success: true, status: booking.status });
+    return;
+  }
+
+  if (!['ARRIVED', 'SHOOTING', 'UPLOADING'].includes(booking.status)) {
     res.status(400).json({ error: 'Booking must be active before completion' });
     return;
   }
@@ -468,6 +472,65 @@ router.patch('/:id', authenticate, authorize('EDITOR', 'ADMIN', 'SUPER_ADMIN'), 
   emitToClient(existing.userId, SOCKET_EVENTS.BOOKING_STATUS_UPDATE, { bookingId: existing.id, status: parsed.data.status });
 
   res.json({ success: true, booking: updated });
+});
+
+// ── POST /api/bookings/:id/rating — Client or Partner submits real shoot rating ─
+router.post('/:id/rating', authenticate, async (req, res) => {
+  const schema = z.object({
+    rating: z.number().min(1).max(5),
+    feedback: z.string().max(1000).optional(),
+    tags: z.array(z.string()).max(10).optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0].message });
+    return;
+  }
+
+  const booking = await prisma.booking.findUnique({
+    where: { id: req.params.id },
+    include: { partner: { select: { id: true, rating: true, completedProjects: true } } },
+  });
+  if (!booking) {
+    res.status(404).json({ error: 'Booking not found' });
+    return;
+  }
+
+  const isClient = req.user!.role === 'CLIENT' && booking.userId === req.user!.id;
+  const isPartner = req.user!.role === 'PARTNER' && booking.partnerId === req.user!.partnerId;
+  if (!isClient && !isPartner) {
+    res.status(403).json({ error: 'Not authorized to rate this booking' });
+    return;
+  }
+
+  if (isClient && booking.partnerId && booking.partner) {
+    const prevCount = Math.max(0, (booking.partner.completedProjects || 1) - 1);
+    const prevRating = booking.partner.rating > 0 ? booking.partner.rating : parsed.data.rating;
+    const nextRating = Number(
+      ((prevRating * prevCount + parsed.data.rating) / (prevCount + 1)).toFixed(2)
+    );
+    await prisma.partner.update({
+      where: { id: booking.partnerId },
+      data: { rating: nextRating },
+    });
+  }
+
+  await prisma.bookingStatusHistory.create({
+    data: {
+      bookingId: booking.id,
+      fromStatus: booking.status,
+      toStatus: booking.status,
+      changedBy: req.user!.id,
+      reason: isClient ? 'CLIENT_RATING' : 'PARTNER_FEEDBACK',
+      metadata: {
+        rating: parsed.data.rating,
+        feedback: parsed.data.feedback || null,
+        tags: parsed.data.tags || [],
+      },
+    },
+  });
+
+  res.json({ success: true, rating: parsed.data.rating });
 });
 
 export default router;

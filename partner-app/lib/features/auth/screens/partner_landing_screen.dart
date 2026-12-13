@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,9 +8,6 @@ import '../../../core/theme/orbit_theme.dart';
 import '../../../shared/widgets/orbit_button.dart';
 import '../providers/partner_auth_provider.dart';
 import '../services/google_auth_helper.dart';
-
-const String _masterEmail = 'orbit.quickcontent@gmail.com';
-const String _masterPassword = '123456';
 
 class PartnerLandingScreen extends ConsumerStatefulWidget {
   const PartnerLandingScreen({super.key});
@@ -50,11 +48,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
     super.dispose();
   }
 
-  bool _isMasterLogin(String email, String password) {
-    return email.toLowerCase().trim() == _masterEmail &&
-        password.trim() == _masterPassword;
-  }
-
   Future<void> _executeLogin(
     String email,
     String name, {
@@ -78,24 +71,13 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
             })
           : await partnerApiClient.post('/auth/login', data: {
               'email': normalizedEmail,
-              'password': _existingPasswordCtrl.text.trim().isNotEmpty
-                  ? _existingPasswordCtrl.text.trim()
-                  : 'orbit_partner_pass',
+              'password': _existingPasswordCtrl.text.trim(),
               'role': 'PARTNER',
             });
 
       final data = res.data;
       if (data != null && data['accessToken'] != null) {
         final rawPartner = data['partner'] as Map<String, dynamic>?;
-        final partnerData = rawPartner ??
-            (skipOnboarding
-                ? {
-                    'id': 'p_${DateTime.now().millisecondsSinceEpoch}',
-                    'status': 'ACTIVE',
-                    'isOnline': true,
-                  }
-                : null);
-
         await ref.read(partnerAuthProvider.notifier).setAuthenticated(
               accessToken: data['accessToken'].toString(),
               refreshToken: data['refreshToken']?.toString() ?? '',
@@ -108,13 +90,13 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                       'role': 'PARTNER',
                     },
               ),
-              partner: partnerData != null
-                  ? Map<String, dynamic>.from(partnerData)
+              partner: rawPartner != null
+                  ? Map<String, dynamic>.from(rawPartner)
                   : null,
             );
 
         if (skipOnboarding ||
-            (partnerData != null && partnerData['status'] == 'ACTIVE')) {
+            (rawPartner != null && rawPartner['status'] == 'ACTIVE')) {
           await ref.read(partnerAuthProvider.notifier).completedOnboarding();
           router.go('/work');
         } else {
@@ -122,35 +104,35 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
         }
         return;
       }
-    } catch (_) {
-      // Offline / fallback path when backend is unreachable
-    }
 
-    await ref.read(partnerAuthProvider.notifier).setAuthenticated(
-          accessToken:
-              'partner_token_${DateTime.now().millisecondsSinceEpoch}',
-          refreshToken:
-              'refresh_token_${DateTime.now().millisecondsSinceEpoch}',
-          user: {
-            'id': 'partner_${DateTime.now().millisecondsSinceEpoch}',
-            'email': normalizedEmail,
-            'name': name,
-            'role': 'PARTNER',
-          },
-          partner: skipOnboarding
-              ? {
-                  'id': 'p_${DateTime.now().millisecondsSinceEpoch}',
-                  'status': 'ACTIVE',
-                  'isOnline': true,
-                }
-              : null,
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unexpected sign-in response. Please retry.'),
+          ),
         );
-
-    if (skipOnboarding) {
-      await ref.read(partnerAuthProvider.notifier).completedOnboarding();
-      router.go('/work');
-    } else {
-      router.go('/onboarding');
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        final msg = e.response?.data is Map
+            ? (e.response?.data['error'] ?? e.response?.data['message'])?.toString()
+            : null;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              msg ?? 'Unable to connect to server. Check your connection.',
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to sign in right now. Please try again.'),
+          ),
+        );
+      }
     }
   }
 
@@ -338,22 +320,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                             () => _loginError =
                                 'Please enter email and password.',
                           );
-                          return;
-                        }
-
-                        if (_isMasterLogin(email, pass)) {
-                          setModalState(() {
-                            _isLoading = true;
-                            _loginError = null;
-                          });
-                          HapticFeedback.mediumImpact();
-                          Navigator.of(ctx).pop();
-                          await _executeLogin(
-                            _masterEmail,
-                            'Orbit Admin',
-                            skipOnboarding: true,
-                          );
-                          if (mounted) setState(() => _isLoading = false);
                           return;
                         }
 
@@ -582,7 +548,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                 color: palette.textPrimary,
               ),
               decoration: _inputDecoration(
-                hint: 'Full Name (e.g. Utkarsh Sharma)',
+                hint: 'Full Name',
                 icon: Icons.person_outline,
                 palette: palette,
               ),
@@ -603,17 +569,21 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
             const SizedBox(height: 18),
 
             OrbitAcceptButton(
-              label: 'Submit Application',
+              label: 'Continue Registration',
               icon: Icons.arrow_forward_rounded,
               onPressed: () {
-                final n = nameCtrl.text.trim().isNotEmpty
-                    ? nameCtrl.text.trim()
-                    : 'Creator';
-                final e = emailCtrl.text.trim().isNotEmpty
-                    ? emailCtrl.text.trim()
-                    : 'creator@orbit.app';
+                final n = nameCtrl.text.trim();
+                final e = emailCtrl.text.trim();
+                if (n.isEmpty || !e.contains('@')) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(
+                      content: Text('Please enter your full name and valid email address.'),
+                    ),
+                  );
+                  return;
+                }
                 Navigator.of(ctx).pop();
-                _executeLogin(e, n, skipOnboarding: false);
+                context.go('/login');
               },
             ),
           ],

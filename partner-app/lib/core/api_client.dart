@@ -3,7 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 const String _kBase = String.fromEnvironment(
   'API_BASE_URL',
-  defaultValue: 'https://orbit-quickcontent-final.orbit-quickcontent.workers.dev/api',
+  defaultValue: 'https://orbit-pmfx.onrender.com/api',
 );
 const FlutterSecureStorage _storage = FlutterSecureStorage();
 
@@ -16,8 +16,8 @@ class PartnerApiClient {
   PartnerApiClient._internal() {
     _dio = Dio(BaseOptions(
       baseUrl: _kBase,
-      connectTimeout: const Duration(seconds: 5),
-      receiveTimeout: const Duration(seconds: 10),
+      connectTimeout: const Duration(seconds: 12),
+      receiveTimeout: const Duration(seconds: 25),
       headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
     ));
 

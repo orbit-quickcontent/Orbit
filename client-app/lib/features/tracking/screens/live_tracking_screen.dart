@@ -243,8 +243,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                     ? 'https://tiles.openfreemap.org/styles/dark'
                     : 'https://tiles.openfreemap.org/styles/liberty',
                 initialCameraPosition: CameraPosition(
-                  target: _clientLocation ?? const LatLng(28.6139, 77.2090),
-                  zoom: 14,
+                  target: _clientLocation ??
+                      _partnerLocation ??
+                      const LatLng(20.5937, 78.9629),
+                  zoom: (_clientLocation != null || _partnerLocation != null)
+                      ? 14
+                      : 4.5,
                 ),
                 onMapCreated: (controller) {
                   _mapController = controller;

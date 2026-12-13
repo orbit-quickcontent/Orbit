@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 import '../../../analytics/analytics_service.dart';
 import '../../../core/api_client.dart';
+import '../../../core/config/map_config.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../features/map/data/routing_service.dart';
 import '../../../shared/widgets/orbit_button.dart';
@@ -122,21 +123,21 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
     final booking =
         widget.dispatch['booking'] as Map<String, dynamic>? ?? widget.dispatch;
     final totalEarning =
-        (booking['earning'] ?? booking['partnerSalary'] ?? 500) as int;
-    final distanceKm = ((booking['distanceKm'] ?? 1.8) as num).toDouble();
-    final durationMin = (booking['shootDurationMin'] ?? 25) as int;
-    final locationName = booking['locationName']?.toString() ?? 'The Loft Cafe';
-    final address = booking['address']?.toString() ?? 'Baner High Street, Pune';
-    final clientName = booking['clientName']?.toString() ?? 'Arjun & Maya';
+        (booking['earning'] ?? booking['partnerSalary'] ?? 0) as num;
+    final rawDistance = booking['distanceKm'] as num?;
+    final distanceKm = rawDistance?.toDouble();
+    final durationMin = (booking['shootDurationMin'] as num?)?.toInt();
+    final address =
+        booking['address']?.toString() ?? 'Confirmed Shoot Venue';
+    final locationName = booking['locationName']?.toString() ?? address;
+    final clientName = booking['clientName']?.toString() ??
+        booking['user']?['name']?.toString() ??
+        'ORBIT Client';
     final shootType = booking['shootType']?.toString() ??
-        '1 Reel (30s vertical) · Color Grade';
+        booking['package']?['name']?.toString() ??
+        'Shoot Request';
 
-    final breakdown = booking['pricingBreakdown'] as Map<String, dynamic>? ??
-        {
-          'shoot': 400,
-          'distance': 50,
-          'surge': 50,
-        };
+    final breakdown = booking['pricingBreakdown'] as Map<String, dynamic>?;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: OrbitTheme.systemUiFor(context),
@@ -153,10 +154,10 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
               destination: LatLng(
                 (booking['latitude'] as num?)?.toDouble() ??
                     (booking['lat'] as num?)?.toDouble() ??
-                    18.5620,
+                    MapConfig.defaultLat,
                 (booking['longitude'] as num?)?.toDouble() ??
                     (booking['lng'] as num?)?.toDouble() ??
-                    73.7880,
+                    MapConfig.defaultLng,
               ),
               destinationAddress: locationName,
               onRouteUpdated: (route) {
@@ -320,13 +321,13 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
                         Row(
                           children: [
                             Icon(
-                              Icons.star_rounded,
-                              color: palette.ratingGold,
+                              Icons.person_outline_rounded,
+                              color: palette.primary,
                               size: 16,
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              '4.9 · $clientName',
+                              clientName,
                               style: OrbitTypography.labelMedium.copyWith(
                                 color: palette.textPrimary,
                               ),
@@ -395,7 +396,9 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
                           child: Text(
                             _liveRoute != null
                                 ? '${_liveRoute!.formattedDistance} · ${_liveRoute!.formattedDuration}'
-                                : '${distanceKm}km · ~$durationMin min',
+                                : (distanceKm != null && durationMin != null
+                                    ? '${distanceKm}km · ~$durationMin min'
+                                    : 'Live route'),
                             style: OrbitTypography.labelLarge.copyWith(
                               color: palette.textPrimary,
                               fontWeight: FontWeight.w700,
@@ -448,31 +451,36 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 6),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Shoot: ₹${breakdown['shoot'] ?? 400}',
-                                style: OrbitTypography.caption.copyWith(
-                                  color: palette.textSecondary,
+                          if (breakdown != null) ...[
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Shoot: ₹${breakdown['shoot'] ?? totalEarning}',
+                                  style: OrbitTypography.caption.copyWith(
+                                    color: palette.textSecondary,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                'Travel: ₹${breakdown['distance'] ?? 50}',
-                                style: OrbitTypography.caption.copyWith(
-                                  color: palette.textSecondary,
-                                ),
-                              ),
-                              Text(
-                                'Surge: +₹${breakdown['surge'] ?? 50}',
-                                style: OrbitTypography.caption.copyWith(
-                                  color: palette.success,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
+                                if (breakdown['distance'] != null)
+                                  Text(
+                                    'Travel: ₹${breakdown['distance']}',
+                                    style: OrbitTypography.caption.copyWith(
+                                      color: palette.textSecondary,
+                                    ),
+                                  ),
+                                if (breakdown['surge'] != null &&
+                                    (breakdown['surge'] as num) > 0)
+                                  Text(
+                                    'Surge: +₹${breakdown['surge']}',
+                                    style: OrbitTypography.caption.copyWith(
+                                      color: palette.success,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),

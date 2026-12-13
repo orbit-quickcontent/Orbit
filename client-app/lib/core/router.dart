@@ -84,24 +84,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/review',
-        builder: (ctx, state) => BookingReviewScreen(
-          params: (state.extra is Map<String, dynamic>)
-              ? state.extra as Map<String, dynamic>
-              : {
-                  'packageId': (state.extra is String ? state.extra as String : 'pkg_standard'),
-                  'latitude': 28.6139,
-                  'longitude': 77.2090,
-                  'address': 'Connaught Place, New Delhi',
-                },
-        ),
+        builder: (ctx, state) {
+          if (state.extra is Map<String, dynamic>) {
+            return BookingReviewScreen(params: state.extra as Map<String, dynamic>);
+          }
+          final pkgId = state.extra is String ? state.extra as String : 'PERSONALIZED';
+          return LocationPickerScreen(packageId: pkgId);
+        },
       ),
       GoRoute(
         path: '/payment',
-        builder: (ctx, state) => PaymentScreen(
-          params: (state.extra is Map<String, dynamic>)
-              ? state.extra as Map<String, dynamic>
-              : {'bookingId': 'bk_${DateTime.now().millisecondsSinceEpoch}'},
-        ),
+        builder: (ctx, state) {
+          if (state.extra is Map<String, dynamic>) {
+            return PaymentScreen(params: state.extra as Map<String, dynamic>);
+          }
+          return const HomeScreen();
+        },
       ),
       GoRoute(
         path: '/finding-partner',
@@ -109,16 +107,19 @@ final routerProvider = Provider<GoRouter>((ref) {
           final bId = (state.extra is String)
               ? state.extra as String
               : (state.extra is Map ? (state.extra as Map)['bookingId']?.toString() : null);
-          return FindingPartnerScreen(bookingId: bId ?? 'bk_${DateTime.now().millisecondsSinceEpoch}');
+          if (bId == null || bId.isEmpty) {
+            return const HomeScreen();
+          }
+          return FindingPartnerScreen(bookingId: bId);
         },
       ),
       GoRoute(
         path: '/booking/:id',
-        builder: (ctx, state) => BookingStatusScreen(bookingId: state.pathParameters['id'] ?? 'bk_default'),
+        builder: (ctx, state) => BookingStatusScreen(bookingId: state.pathParameters['id'] ?? ''),
       ),
       GoRoute(
         path: '/tracking/:id',
-        builder: (ctx, state) => LiveTrackingScreen(bookingId: state.pathParameters['id'] ?? 'bk_default'),
+        builder: (ctx, state) => LiveTrackingScreen(bookingId: state.pathParameters['id'] ?? ''),
       ),
     ],
     errorBuilder: (ctx, state) => const LoginScreen(),

@@ -13,10 +13,6 @@ import '../../../shared/widgets/orbit_card.dart';
 import '../providers/auth_provider.dart';
 import '../../../analytics/analytics_service.dart';
 
-// ── Master Login Credentials ─────────────────────────────────────────────────
-const String _masterEmail = 'orbit.quickcontent@gmail.com';
-const String _masterPassword = '123456';
-
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -78,28 +74,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       fallback: 'Guest',
     );
 
-    // ── Master login: bypass API, go straight to home ──
-    if (normalizedEmail == _masterEmail && password == _masterPassword) {
-      HapticFeedback.mediumImpact();
-      await ref.read(authStateProvider.notifier).setAuthenticated(
-        accessToken:
-            'master_client_token_${DateTime.now().millisecondsSinceEpoch}',
-        refreshToken: 'master_client_refresh',
-        user: {
-          'id': 'client_master_admin',
-          'email': _masterEmail,
-          'name': 'Orbit Admin',
-          'role': 'CLIENT',
-        },
-      );
-      analytics.trackButtonClick('master_login_success', screen: 'login');
-      if (mounted) {
-        setState(() => _isLoading = false);
-        context.go('/home');
-      }
-      return;
-    }
-
     try {
       final endpoint = _isSignUp ? '/auth/register' : '/auth/login';
       final payload = _isSignUp
@@ -109,7 +83,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               'name': displayName,
               'role': 'CLIENT',
             }
-          : {'email': identifier, 'password': password};
+          : {'email': identifier, 'password': password, 'role': 'CLIENT'};
 
       final res = await apiClient.post(endpoint, data: payload);
 
@@ -135,46 +109,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         if (mounted) context.go('/home');
         return;
       }
+
+      if (mounted) {
+        setState(() => _error = 'Unexpected response from server. Please try again.');
+      }
+    } on DioException catch (e) {
+      if (mounted) {
+        final msg = e.response?.data is Map
+            ? (e.response?.data['error'] ?? e.response?.data['message'])?.toString()
+            : null;
+        setState(() => _error = msg ?? 'Unable to connect to server. Please try again.');
+      }
     } catch (_) {
-      // Fallback local auth
-      await ref.read(authStateProvider.notifier).setAuthenticated(
-        accessToken:
-            'mock_jwt_access_token_${DateTime.now().millisecondsSinceEpoch}',
-        refreshToken: 'mock_jwt_refresh_token',
-        user: {
-          'id': 'client_${DateTime.now().millisecondsSinceEpoch}',
-          'email': normalizedEmail,
-          'name': displayName,
-          'role': 'CLIENT',
-        },
-      );
-      OrbitMotion.successHaptic();
-      if (mounted) context.go('/home');
-      return;
+      if (mounted) {
+        setState(() => _error = 'Unable to sign in right now. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _quickGuestLogin() async {
-    setState(() => _isLoading = true);
-    final rawName = _nameController.text.trim();
-    final enteredName =
-        OrbitFormat.capitalizeName(rawName.isNotEmpty ? rawName : 'Utkarsh');
-    await ref.read(authStateProvider.notifier).setAuthenticated(
-      accessToken: 'demo_token_${DateTime.now().millisecondsSinceEpoch}',
-      refreshToken: 'demo_refresh_token',
-      user: {
-        'id': 'client_demo_${DateTime.now().millisecondsSinceEpoch}',
-        'email': 'utkarsh@orbit-quickcontent.com',
-        'name': enteredName,
-        'role': 'CLIENT',
-      },
-    );
-    OrbitMotion.successHaptic();
-    if (mounted) {
-      setState(() => _isLoading = false);
-      context.go('/home');
     }
   }
 
@@ -281,21 +232,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         if (mounted) context.go('/home');
         return;
       }
+    } on DioException catch (e) {
+      if (mounted) {
+        final msg = e.response?.data is Map
+            ? (e.response?.data['error'] ?? e.response?.data['message'])?.toString()
+            : null;
+        setState(() => _error = msg ?? 'Social sign-in failed. Please check your connection.');
+      }
     } catch (_) {
-      await ref.read(authStateProvider.notifier).setAuthenticated(
-        accessToken:
-            'oauth_token_${provider}_${DateTime.now().millisecondsSinceEpoch}',
-        refreshToken: 'oauth_refresh_token',
-        user: {
-          'id': 'oauth_${provider}_${DateTime.now().millisecondsSinceEpoch}',
-          'email': email,
-          'name': formattedName,
-          'role': 'CLIENT',
-        },
-      );
-      OrbitMotion.successHaptic();
-      if (mounted) context.go('/home');
-      return;
+      if (mounted) {
+        setState(() => _error = 'Social sign-in failed right now. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -479,7 +426,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           decoration: InputDecoration(
                             filled: true,
                             fillColor: palette.surfaceContainerLowest,
-                            hintText: 'Utkarsh Sharma',
+                            hintText: 'Enter your full name',
                             prefixIcon: Icon(LucideIcons.user,
                                 size: 18, color: palette.textSecondary),
                           ),
@@ -574,14 +521,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 ),
 
                 const SizedBox(height: OrbitSpacing.space12),
-
-                OrbitSecondaryButton(
-                  label: 'Continue as guest',
-                  height: OrbitSpacing.minTouchTarget,
-                  onPressed: _isLoading ? null : _quickGuestLogin,
-                ),
-
-                const SizedBox(height: OrbitSpacing.space8),
 
                 Center(
                   child: TextButton(

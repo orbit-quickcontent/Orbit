@@ -29,102 +29,18 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
   Timer? _liveRefreshTimer;
   Map<String, dynamic>? _activeJob;
   bool _isOnline = true;
-  final int _todayEarnings = 2450;
-  final int _completedToday = 3;
+  int _todayEarnings = 0;
+  int _completedToday = 0;
+  int _completedProjects = 0;
+  double _rating = 0.0;
   final int _targetToday = 5;
-  final int _bonusAmount = 300;
 
   List<Map<String, dynamic>> _nearbyJobs = [];
   List<Map<String, dynamic>> _clientPins = [];
 
-  final List<Map<String, dynamic>> _defaultSeedJobs = [
-    {
-      'id': 'job_loft_01',
-      'clientName': 'The Loft Cafe',
-      'category': 'Fashion & Cafe',
-      'shootType': '1 Reel (30–60s) · Color Grade',
-      'price': 1999,
-      'payout': 1400,
-      'distanceKm': 1.8,
-      'etaMin': 4,
-      'address': 'Baner High Street, Pune',
-      'urgency': 'Urgent',
-      'surgeBonus': 150,
-      'isLiveClient': false,
-      'xRatio': 0.20,
-      'yRatio': 0.34,
-    },
-    {
-      'id': 'job_aura_02',
-      'clientName': 'Aura Luxury Salon',
-      'category': 'Beauty & Lifestyle',
-      'shootType': '3 UGC Commercial Reels',
-      'price': 4999,
-      'payout': 3500,
-      'distanceKm': 3.2,
-      'etaMin': 8,
-      'address': 'Koregaon Park, Lane 7',
-      'urgency': 'High Payout',
-      'surgeBonus': 200,
-      'isLiveClient': false,
-      'xRatio': 0.80,
-      'yRatio': 0.34,
-    },
-    {
-      'id': 'job_brew_03',
-      'clientName': 'Urban Brewery & Kitchen',
-      'category': 'Nightlife & Events',
-      'shootType': 'Live DJ & Event Video',
-      'price': 2999,
-      'payout': 2100,
-      'distanceKm': 2.1,
-      'etaMin': 6,
-      'address': 'Balewadi High St, Pune',
-      'urgency': 'Popular',
-      'surgeBonus': 100,
-      'isLiveClient': false,
-      'xRatio': 0.80,
-      'yRatio': 0.62,
-    },
-    {
-      'id': 'job_cross_04',
-      'clientName': 'CrossFit Studio',
-      'category': 'Fitness & Sports',
-      'shootType': 'HIIT Workout Promo Reel',
-      'price': 999,
-      'payout': 750,
-      'distanceKm': 4.5,
-      'etaMin': 12,
-      'address': 'Aundh Main Road, Pune',
-      'urgency': 'Quick Shoot',
-      'surgeBonus': 50,
-      'isLiveClient': false,
-      'xRatio': 0.18,
-      'yRatio': 0.62,
-    },
-    {
-      'id': 'job_prism_05',
-      'clientName': 'Prism Luxury Real Estate',
-      'category': 'Commercial & Ads',
-      'shootType': '5 4K Master Video Ads',
-      'price': 8999,
-      'payout': 6300,
-      'distanceKm': 5.8,
-      'etaMin': 15,
-      'address': 'Senapati Bapat Road, Pune',
-      'urgency': 'Premium Tier',
-      'surgeBonus': 500,
-      'isLiveClient': false,
-      'xRatio': 0.50,
-      'yRatio': 0.22,
-    },
-  ];
-
   @override
   void initState() {
     super.initState();
-    _nearbyJobs = List.from(_defaultSeedJobs);
-    _buildClientPinsFromJobs();
     partnerAnalytics.trackScreenView('partner_home_map');
     _loadDashboardData();
     _startRealtimePolling();
@@ -145,25 +61,19 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
   }
 
   void _buildClientPinsFromJobs() {
-    final anchor = partnerLocationService.lastKnownLocation?.position ??
-        const ll.LatLng(MapConfig.defaultLat, MapConfig.defaultLng);
     final List<Map<String, dynamic>> pins = [];
 
     for (final job in _nearbyJobs) {
-      final explicitLat = (job['latitude'] as num?)?.toDouble() ??
+      final lat = (job['latitude'] as num?)?.toDouble() ??
           (job['lat'] as num?)?.toDouble();
-      final explicitLng = (job['longitude'] as num?)?.toDouble() ??
+      final lng = (job['longitude'] as num?)?.toDouble() ??
           (job['lng'] as num?)?.toDouble();
-      final xR = (job['xRatio'] as num?)?.toDouble() ?? 0.5;
-      final yR = (job['yRatio'] as num?)?.toDouble() ?? 0.5;
-
-      final lat = explicitLat ?? (anchor.latitude + (xR - 0.5) * 0.032);
-      final lng = explicitLng ?? (anchor.longitude + (yR - 0.5) * 0.032);
+      if (lat == null || lng == null) continue;
 
       pins.add({
-        'name': job['clientName'] ?? 'Client',
-        'clientName': job['clientName'] ?? 'Client',
-        'pkg': '₹${job['price'] ?? 1999}',
+        'name': job['clientName'] ?? 'ORBIT Client',
+        'clientName': job['clientName'] ?? 'ORBIT Client',
+        'pkg': '₹${job['price'] ?? job['payout'] ?? 0}',
         'price': job['price'],
         'lat': lat,
         'lng': lng,
@@ -180,31 +90,18 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
   }
 
   List<DemandZone> _buildDynamicDemandZones() {
-    final anchor = partnerLocationService.lastKnownLocation?.position ??
-        const ll.LatLng(MapConfig.defaultLat, MapConfig.defaultLng);
-    return [
-      DemandZone(
-        name: 'Core Demand Hub',
-        center: ll.LatLng(anchor.latitude + 0.006, anchor.longitude + 0.004),
-        multiplier: 1.8,
-        radiusMeters: 450,
+    return _clientPins.map((pin) {
+      return DemandZone(
+        name: pin['name']?.toString() ?? 'Live Request',
+        center: ll.LatLng(
+          (pin['lat'] as num).toDouble(),
+          (pin['lng'] as num).toDouble(),
+        ),
+        multiplier: 1.0,
+        radiusMeters: 350,
         color: const Color(0xFFFF7100),
-      ),
-      DemandZone(
-        name: 'Creator Hotzone',
-        center: ll.LatLng(anchor.latitude - 0.005, anchor.longitude - 0.004),
-        multiplier: 1.4,
-        radiusMeters: 380,
-        color: const Color(0xFFB45309),
-      ),
-      DemandZone(
-        name: 'Evening Surge Zone',
-        center: ll.LatLng(anchor.latitude + 0.008, anchor.longitude - 0.007),
-        multiplier: 1.6,
-        radiusMeters: 400,
-        color: const Color(0xFFF59E0B),
-      ),
-    ];
+      );
+    }).toList();
   }
 
   void _startRealtimePolling() {
@@ -232,8 +129,8 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
     final palette = OrbitPartnerPalette.of(context);
     final packageName = offer['packageName'] ?? 'Shoot Package';
     final clientArea =
-        offer['clientArea'] ?? offer['address'] ?? 'Nearby Client';
-    final earning = offer['earning'] ?? offer['partnerSalary'] ?? 1400;
+        offer['clientArea'] ?? offer['address'] ?? 'Confirmed Client Venue';
+    final earning = offer['earning'] ?? offer['partnerSalary'] ?? 0;
     final etaMinutes = offer['etaMinutes'] ?? 5;
 
     showModalBottomSheet(
@@ -398,97 +295,53 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
       final anchor = partnerLocationService.lastKnownLocation?.position ??
           const ll.LatLng(MapConfig.defaultLat, MapConfig.defaultLng);
 
-      final res = await partnerApiClient.get('/partner/available-jobs');
-      final data = res.data;
+      final results = await Future.wait([
+        partnerApiClient.get('/partner/available-jobs'),
+        partnerApiClient.get('/partner/earnings/summary'),
+      ]);
 
-      final bookingsRes =
-          await partnerApiClient.get('/bookings', params: {'limit': '10'});
-      final rawBookings =
-          List<Map<String, dynamic>>.from(bookingsRes.data['bookings'] ?? []);
+      final jobsData = results[0].data as Map<String, dynamic>? ?? {};
+      final earningsData = results[1].data as Map<String, dynamic>? ?? {};
+      final rawJobs = List<Map<String, dynamic>>.from(jobsData['jobs'] ?? []);
 
-      final liveClientJobs = <Map<String, dynamic>>[];
-      int xIdx = 0;
-      final coords = [
-        [0.22, 0.32],
-        [0.78, 0.32],
-        [0.24, 0.65],
-        [0.76, 0.65],
-        [0.50, 0.20],
-      ];
-
-      for (final bk in rawBookings) {
-        final status = bk['status'] as String? ?? '';
-        if ([
-          'PAID',
-          'DISPATCHING',
-          'PARTNER_OFFERED',
-          'PARTNER_ASSIGNED',
-          'EN_ROUTE',
-          'ARRIVED',
-          'SHOOTING',
-        ].contains(status)) {
-          final pkg = bk['package'] as Map<String, dynamic>? ?? {};
-          final coord = coords[xIdx % coords.length];
-          xIdx++;
-
-          final bkLat = (bk['latitude'] as num?)?.toDouble();
-          final bkLng = (bk['longitude'] as num?)?.toDouble();
-          final targetLatLng = (bkLat != null && bkLng != null)
-              ? ll.LatLng(bkLat, bkLng)
-              : ll.LatLng(
-                  anchor.latitude + (coord[0] - 0.5) * 0.03,
-                  anchor.longitude + (coord[1] - 0.5) * 0.03,
-                );
-          final distMeters =
-              RoutingService.distanceMetersBetween(anchor, targetLatLng);
-          final distKm = double.parse((distMeters / 1000.0).toStringAsFixed(1));
-          final etaMin = RoutingService.estimateEtaMinutes(distMeters);
-
-          liveClientJobs.add({
-            'id': bk['id'] ?? 'bk_live',
-            'clientName': bk['user']?['name'] ??
-                'Orbit Client (${bk['address']?.toString().split(',')[0] ?? 'Live'})',
-            'category': 'Live Client Shoot',
-            'shootType': pkg['name'] ?? 'Cinematic Shoot',
-            'price': pkg['price'] ?? 1999,
-            'payout': pkg['partnerPayout'] ?? 1400,
-            'distanceKm': distKm,
-            'etaMin': etaMin,
-            'address': bk['address'] ?? 'Nearby Location',
-            'latitude': targetLatLng.latitude,
-            'longitude': targetLatLng.longitude,
-            'urgency': 'Live Request',
-            'surgeBonus': 200,
-            'isLiveClient': true,
-            'xRatio': coord[0],
-            'yRatio': coord[1],
-          });
+      final liveClientJobs = rawJobs.map((job) {
+        final bkLat = (job['latitude'] as num?)?.toDouble();
+        final bkLng = (job['longitude'] as num?)?.toDouble();
+        final double distKm;
+        final int etaMin;
+        if (bkLat != null && bkLng != null) {
+          final distMeters = RoutingService.distanceMetersBetween(
+            anchor,
+            ll.LatLng(bkLat, bkLng),
+          );
+          distKm = double.parse((distMeters / 1000.0).toStringAsFixed(1));
+          etaMin = RoutingService.estimateEtaMinutes(distMeters);
+        } else {
+          distKm = (job['distanceKm'] as num?)?.toDouble() ?? 0.0;
+          etaMin = (job['etaMin'] as num?)?.toInt() ?? 5;
         }
-      }
+
+        return {
+          ...job,
+          'distanceKm': distKm,
+          'etaMin': etaMin,
+          'isLiveClient': true,
+        };
+      }).toList();
 
       if (mounted) {
         setState(() {
-          if (data != null && data['activeJob'] != null) {
-            _activeJob = data['activeJob'];
-          } else {
-            _activeJob = null;
-          }
-
-          final combined = <Map<String, dynamic>>[...liveClientJobs];
-          for (final sj in _defaultSeedJobs) {
-            if (!combined.any((j) => j['clientName'] == sj['clientName'])) {
-              final xR = (sj['xRatio'] as num?)?.toDouble() ?? 0.5;
-              final yR = (sj['yRatio'] as num?)?.toDouble() ?? 0.5;
-              final sjLat = anchor.latitude + (xR - 0.5) * 0.032;
-              final sjLng = anchor.longitude + (yR - 0.5) * 0.032;
-              combined.add({
-                ...sj,
-                'latitude': sjLat,
-                'longitude': sjLng,
-              });
-            }
-          }
-          _nearbyJobs = combined;
+          _activeJob = jobsData['activeJob'] as Map<String, dynamic>?;
+          _nearbyJobs = liveClientJobs;
+          _todayEarnings =
+              (earningsData['todayEarnings'] as num?)?.toInt() ?? _todayEarnings;
+          _completedToday =
+              (earningsData['completedToday'] as num?)?.toInt() ??
+                  _completedToday;
+          _completedProjects =
+              (earningsData['completedProjects'] as num?)?.toInt() ??
+                  _completedProjects;
+          _rating = (earningsData['rating'] as num?)?.toDouble() ?? _rating;
           _buildClientPinsFromJobs();
         });
       }
@@ -680,13 +533,24 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
               ),
               const SizedBox(height: 16),
               Expanded(
-                child: ListView.separated(
-                  controller: scrollController,
-                  itemCount: _nearbyJobs.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) =>
-                      _buildJobCard(_nearbyJobs[index], ctx, palette),
-                ),
+                child: _nearbyJobs.isEmpty
+                    ? Center(
+                        child: Text(
+                          'No live client shoot requests nearby right now.\nStay online to receive incoming dispatches.',
+                          textAlign: TextAlign.center,
+                          style: OrbitTypography.bodyMedium.copyWith(
+                            color: palette.textSecondary,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        controller: scrollController,
+                        itemCount: _nearbyJobs.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: 12),
+                        itemBuilder: (context, index) =>
+                            _buildJobCard(_nearbyJobs[index], ctx, palette),
+                      ),
               ),
             ],
           ),
@@ -847,9 +711,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
       'shootType': job['shootType'],
       'clientName': job['clientName'],
       'pricingBreakdown': {
-        'shoot': (job['payout'] as int) - 100,
-        'distance': 50,
-        'surge': job['surgeBonus'] ?? 50,
+        'shoot': (job['payout'] as num?)?.toInt() ?? 0,
       },
     });
   }
@@ -857,7 +719,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
   Widget _buildPartnerDrawer(OrbitPartnerPalette palette) {
     final auth = ref.watch(partnerAuthProvider);
     final partnerName =
-        auth.name?.isNotEmpty == true ? auth.name! : 'Utkarsh P';
+        auth.name?.isNotEmpty == true ? auth.name! : 'Creator Partner';
     final initials = partnerName.isNotEmpty
         ? partnerName
             .trim()
@@ -1019,8 +881,8 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
                           color: palette.divider,
                         ),
                         _buildDrawerStat(
-                          '$_completedToday/$_targetToday',
-                          'Shoots Done',
+                          '$_completedProjects',
+                          'Total Shoots',
                           palette,
                         ),
                         Container(
@@ -1028,7 +890,11 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
                           height: 26,
                           color: palette.divider,
                         ),
-                        _buildDrawerStat('98%', 'Accept Rate', palette),
+                        _buildDrawerStat(
+                          _rating > 0 ? '${_rating.toStringAsFixed(1)}★' : 'New',
+                          'Rating',
+                          palette,
+                        ),
                       ],
                     ),
                   ),
@@ -1204,7 +1070,8 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
   Widget build(BuildContext context) {
     final palette = OrbitPartnerPalette.of(context);
     final auth = ref.watch(partnerAuthProvider);
-    final partnerName = auth.name?.isNotEmpty == true ? auth.name! : 'UP';
+    final partnerName =
+        auth.name?.isNotEmpty == true ? auth.name! : 'Creator';
     final initials = partnerName
         .trim()
         .split(RegExp(r'\s+'))
@@ -1531,7 +1398,9 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
                                 Flexible(
                                   child: Text(
                                     _isOnline
-                                        ? 'High demand · ${_nearbyJobs.length} shoots nearby'
+                                        ? (_nearbyJobs.isEmpty
+                                            ? 'Online · Waiting for live shoots'
+                                            : '${_nearbyJobs.length} live shoot(s) nearby')
                                         : 'Dispatch paused · Tap Online to start',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1687,9 +1556,9 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Expanded(
+                                  Expanded(
                                       child: Text(
-                                        'Earn ₹$_bonusAmount bonus after $_targetToday completed shoots',
+                                        'Completed $_completedToday of $_targetToday daily shoots · Total completed: $_completedProjects',
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: OrbitTypography.caption.copyWith(

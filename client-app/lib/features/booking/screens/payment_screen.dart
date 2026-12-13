@@ -34,7 +34,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
       context.pushReplacement('/finding-partner', extra: bookingId);
     } catch (_) {
       if (mounted) {
-        context.pushReplacement('/finding-partner', extra: bookingId);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not confirm booking payment. Please try again.'),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _isConfirming = false);

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,46 +18,142 @@ class EarningsScreen extends ConsumerStatefulWidget {
 }
 
 class _EarningsScreenState extends ConsumerState<EarningsScreen> {
-  int _todayTotal = 2450;
-  final int _netFare = 2000;
-  final int _promotions = 350;
-  final int _tips = 100;
-  final String _onlineTime = '2 h 53 m';
-  int _completedTrips = 6;
-  int _selectedDayIndex = 0;
+  int _todayTotal = 0;
+  int _availableBalance = 0;
+  int _totalEarned = 0;
+  int _totalWithdrawn = 0;
+  int _completedProjects = 0;
+  double _rating = 0.0;
+  String? _bankAccountId;
+  String? _payoutLabel;
+  bool _isWithdrawing = false;
+  bool _hasError = false;
+  int _selectedDayIndex = 6;
 
-  final List<Map<String, dynamic>> _weekDays = [
-    {'day': 'Mon', 'date': '29', 'amount': 2450, 'ratio': 0.95},
-    {'day': 'Tue', 'date': '30', 'amount': 0, 'ratio': 0.0},
-    {'day': 'Wed', 'date': '31', 'amount': 0, 'ratio': 0.0},
-    {'day': 'Thu', 'date': '1', 'amount': 1600, 'ratio': 0.65},
-    {'day': 'Fri', 'date': '2', 'amount': 0, 'ratio': 0.0},
-    {'day': 'Sat', 'date': '3', 'amount': 0, 'ratio': 0.0},
-    {'day': 'Sun', 'date': '4', 'amount': 0, 'ratio': 0.0},
-  ];
+  late List<Map<String, dynamic>> _weekDays;
 
   @override
   void initState() {
     super.initState();
+    _weekDays = _buildEmptyWeekDays();
     partnerAnalytics.trackScreenView('partner_earnings_dashboard');
     _loadEarnings();
+  }
+
+  List<Map<String, dynamic>> _buildEmptyWeekDays() {
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final now = DateTime.now();
+    return List.generate(7, (i) {
+      final d = now.subtract(Duration(days: 6 - i));
+      return {
+        'day': names[d.weekday - 1],
+        'date': '${d.day}',
+        'amount': 0,
+        'ratio': 0.0,
+      };
+    });
   }
 
   Future<void> _loadEarnings() async {
     try {
       final res = await partnerApiClient.get('/partner/earnings/summary');
-      if (mounted && res.data != null) {
-        setState(() {
-          final t = res.data['todayEarnings'];
-          if (t != null && t is int && t > 0) {
-            _todayTotal = t;
-            _weekDays[0]['amount'] = t;
+      final data = res.data;
+      if (mounted && data is Map) {
+        final rawWeek = data['weeklyEarnings'] as List?;
+        final parsedWeek = _buildEmptyWeekDays();
+        if (rawWeek != null && rawWeek.isNotEmpty) {
+          int maxAmt = 1;
+          for (final item in rawWeek) {
+            final amt = (item['amount'] as num?)?.toInt() ?? 0;
+            if (amt > maxAmt) maxAmt = amt;
           }
-          final c = res.data['completedToday'];
-          if (c != null && c is int && c > 0) _completedTrips = c;
+          for (int i = 0; i < rawWeek.length && i < 7; i++) {
+            final item = rawWeek[i] as Map;
+            final amt = (item['amount'] as num?)?.toInt() ?? 0;
+            parsedWeek[i] = {
+              'day': item['day']?.toString() ?? parsedWeek[i]['day'],
+              'date': item['date']?.toString() ?? parsedWeek[i]['date'],
+              'amount': amt,
+              'ratio': amt > 0 ? (amt / maxAmt).clamp(0.12, 1.0) : 0.0,
+            };
+          }
+        }
+
+        final bank = data['bankAccount'] as Map?;
+        final upi = bank?['upiId']?.toString() ?? '';
+        final masked = bank?['maskedAccount']?.toString() ?? '';
+        final bankName = bank?['bankName']?.toString() ?? '';
+
+        setState(() {
+          _todayTotal = (data['todayEarnings'] as num?)?.toInt() ?? 0;
+          _availableBalance = (data['availableBalance'] as num?)?.toInt() ?? 0;
+          _totalEarned = (data['totalEarned'] as num?)?.toInt() ?? 0;
+          _totalWithdrawn = (data['totalWithdrawn'] as num?)?.toInt() ?? 0;
+          _completedProjects = (data['completedProjects'] as num?)?.toInt() ?? 0;
+          _rating = (data['rating'] as num?)?.toDouble() ?? 0.0;
+          _bankAccountId = bank?['id']?.toString();
+          _payoutLabel = upi.isNotEmpty
+              ? 'UPI: $upi'
+              : (masked.isNotEmpty ? '$bankName ($masked)' : null);
+          _weekDays = parsedWeek;
+          _selectedDayIndex = parsedWeek.length - 1;
+          _hasError = false;
         });
       }
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) {
+        setState(() => _hasError = true);
+      }
+    }
+  }
+
+  Future<void> _submitWithdrawal(BuildContext modalCtx) async {
+    if (_isWithdrawing) return;
+    if (_bankAccountId == null || _bankAccountId!.isEmpty) {
+      Navigator.pop(modalCtx);
+      context.push('/profile');
+      return;
+    }
+    if (_availableBalance < 100) {
+      Navigator.pop(modalCtx);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Minimum ₹100 available balance required for withdrawal.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isWithdrawing = true);
+    try {
+      final res = await partnerApiClient.post('/wallet/withdraw', data: {
+        'amount': _availableBalance,
+        'bankAccountId': _bankAccountId,
+      });
+      if (!mounted) return;
+      if (modalCtx.mounted) Navigator.pop(modalCtx);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            res.data?['message']?.toString() ??
+                '₹$_availableBalance withdrawal initiated to $_payoutLabel.',
+          ),
+        ),
+      );
+      await _loadEarnings();
+    } on DioException catch (e) {
+      if (mounted) {
+        if (modalCtx.mounted) Navigator.pop(modalCtx);
+        final msg = e.response?.data is Map
+            ? (e.response?.data['message'] ?? e.response?.data['error'])?.toString()
+            : null;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg ?? 'Withdrawal request failed. Please retry.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isWithdrawing = false);
+    }
   }
 
   void _showWithdrawModal() {
@@ -66,97 +163,95 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
     OrbitBottomSheet.show(
       context: context,
       title: 'Instant Payout Withdrawal',
-      subtitle: 'Transfer settled shoot payouts directly to your UPI ID.',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: palette.surfaceElevated,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: palette.borderSubtle),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Withdrawable Balance',
-                      style: OrbitTypography.caption.copyWith(
-                        color: palette.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '₹$_todayTotal',
-                      style: OrbitTypography.tabularFigures(
-                        OrbitTypography.headlineSmall.copyWith(
-                          color: palette.success,
-                          fontWeight: FontWeight.w700,
+      subtitle: 'Transfer settled shoot payouts directly to your linked payout account.',
+      child: Builder(
+        builder: (modalCtx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: palette.surfaceElevated,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: palette.borderSubtle),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Withdrawable Balance',
+                        style: OrbitTypography.caption.copyWith(
+                          color: palette.textSecondary,
                         ),
                       ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '₹$_availableBalance',
+                        style: OrbitTypography.tabularFigures(
+                          OrbitTypography.headlineSmall.copyWith(
+                            color: palette.success,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
                     ),
-                  ],
+                    decoration: BoxDecoration(
+                      color: palette.successSurface,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      'Instant IMPS / UPI',
+                      style: OrbitTypography.caption.copyWith(
+                        color: palette.success,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Icon(
+                  _bankAccountId != null
+                      ? Icons.verified_outlined
+                      : Icons.info_outline_rounded,
+                  color: palette.primary,
+                  size: 18,
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.successSurface,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
+                const SizedBox(width: 8),
+                Expanded(
                   child: Text(
-                    'Instant IMPS / UPI',
-                    style: OrbitTypography.caption.copyWith(
-                      color: palette.success,
-                      fontWeight: FontWeight.w700,
+                    _payoutLabel ?? 'No Bank or UPI ID linked yet. Add details in Profile.',
+                    style: OrbitTypography.bodyMedium.copyWith(
+                      color: palette.textSecondary,
                     ),
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Icon(
-                Icons.verified_outlined,
-                color: palette.primary,
-                size: 18,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Verified UPI ID: utkarsh@okhdfcbank',
-                  style: OrbitTypography.bodyMedium.copyWith(
-                    color: palette.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          OrbitAcceptButton(
-            label: 'Confirm Instant Transfer',
-            icon: Icons.bolt_rounded,
-            onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    '₹$_todayTotal payout initiated to your bank account via instant IMPS.',
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
+            const SizedBox(height: 20),
+            OrbitAcceptButton(
+              label: _bankAccountId == null
+                  ? 'Add Bank / UPI in Profile'
+                  : 'Confirm Instant Transfer',
+              icon: _bankAccountId == null ? Icons.settings_outlined : Icons.bolt_rounded,
+              isLoading: _isWithdrawing,
+              onPressed: () => _submitWithdrawal(modalCtx),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -165,8 +260,7 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
   Widget build(BuildContext context) {
     final palette = OrbitPartnerPalette.of(context);
     final selectedDay = _weekDays[_selectedDayIndex];
-    final displayedAmount =
-        _selectedDayIndex == 0 ? _todayTotal : (selectedDay['amount'] as int);
+    final displayedAmount = (selectedDay['amount'] as int?) ?? 0;
     final selectedLabel = '${selectedDay['day']}, ${selectedDay['date']}';
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -394,28 +488,33 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _buildStatCol('Online Time', _onlineTime, palette),
+                      _buildStatCol('Available', '₹$_availableBalance', palette),
                       Container(
                         width: 1,
                         height: 32,
                         color: palette.divider,
                       ),
-                      _buildStatCol('Shoots', '$_completedTrips', palette),
+                      _buildStatCol('Shoots', '$_completedProjects', palette),
                       Container(
                         width: 1,
                         height: 32,
                         color: palette.divider,
                       ),
-                      _buildStatCol('Rating', '4.9 ★', palette, goldStar: true),
+                      _buildStatCol(
+                        'Rating',
+                        _rating > 0 ? '${_rating.toStringAsFixed(1)} ★' : 'New',
+                        palette,
+                        goldStar: _rating > 0,
+                      ),
                     ],
                   ),
                 ),
 
                 const SizedBox(height: 20),
 
-                // ── Itemized Breakdown ───────────────────────────────────────
+                // ── Wallet & Summary Breakdown ──────────────────────────────
                 Text(
-                  'Breakdown',
+                  _hasError ? 'Wallet Summary (Offline)' : 'Wallet Breakdown',
                   style: OrbitTypography.titleLarge.copyWith(
                     color: palette.textPrimary,
                   ),
@@ -426,20 +525,20 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                   child: Column(
                     children: [
                       _buildBreakdownRow(
-                        'Net Fare / Base Shoots',
-                        '₹$_netFare',
+                        'Today\'s Earnings',
+                        '₹$_todayTotal',
                         palette,
                       ),
                       Divider(color: palette.divider, height: 24),
                       _buildBreakdownRow(
-                        'Promotions & Surge',
-                        '₹$_promotions',
+                        'Withdrawable Balance',
+                        '₹$_availableBalance',
                         palette,
                       ),
                       Divider(color: palette.divider, height: 24),
                       _buildBreakdownRow(
-                        'Client Tips',
-                        '₹$_tips',
+                        'Total Withdrawn',
+                        '₹$_totalWithdrawn',
                         palette,
                       ),
                       Divider(
@@ -451,13 +550,13 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Total Earnings',
+                            'Lifetime Earned',
                             style: OrbitTypography.titleMedium.copyWith(
                               color: palette.textPrimary,
                             ),
                           ),
                           Text(
-                            '₹$_todayTotal',
+                            '₹$_totalEarned',
                             style: OrbitTypography.tabularFigures(
                               OrbitTypography.headlineSmall.copyWith(
                                 color: palette.success,

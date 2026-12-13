@@ -19,11 +19,14 @@ class PartnerProfileScreen extends ConsumerStatefulWidget {
 
 class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
   Map<String, dynamic>? _profile;
-  String _displayName = 'Utkarsh P';
-  String _phone = '+91 98765 43210';
-  String _upiId = 'partner@okhdfcbank';
-  String _bankName = 'HDFC Bank (A/C •••• 4921)';
-  String _operatingCity = 'Mumbai, Maharashtra';
+  String _displayName = '';
+  String _phone = '';
+  String _upiId = '';
+  String _bankName = '';
+  String _bankAccountId = '';
+  String _ifscCode = '';
+  String _operatingCity = '';
+  String _equipmentText = '';
   bool _instantPayoutEnabled = true;
   bool _soundAlerts = true;
   bool _hapticFeedback = true;
@@ -37,17 +40,36 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
   Future<void> _loadProfile() async {
     try {
       final res = await partnerApiClient.get('/partner/profile');
-      if (mounted) {
+      if (mounted && res.data is Map) {
+        final data = Map<String, dynamic>.from(res.data as Map);
+        final user = data['user'] as Map? ?? {};
+        final bank = data['bankAccount'] as Map?;
+        final rawEq = data['equipment'];
+        String parsedEq = _equipmentText;
+        if (rawEq is String && rawEq.trim().isNotEmpty) {
+          parsedEq = rawEq.replaceAll(RegExp(r'[\[\]"]'), '');
+        } else if (rawEq is List && rawEq.isNotEmpty) {
+          parsedEq = rawEq.join(', ');
+        }
+
         setState(() {
-          _profile = res.data;
-          final user = _profile?['user'] ?? {};
-          if (_profile?['displayName'] != null) {
-            _displayName = _profile!['displayName'];
+          _profile = data;
+          _displayName = data['displayName']?.toString() ??
+              user['name']?.toString() ??
+              _displayName;
+          _phone = data['phone']?.toString() ??
+              user['phone']?.toString() ??
+              _phone;
+          _operatingCity = data['city']?.toString() ?? _operatingCity;
+          _equipmentText = parsedEq;
+          if (bank != null) {
+            _bankAccountId = bank['id']?.toString() ?? _bankAccountId;
+            _upiId = bank['upiId']?.toString() ??
+                bank['maskedAccount']?.toString() ??
+                _upiId;
+            _bankName = bank['bankName']?.toString() ?? _bankName;
+            _ifscCode = bank['ifscCode']?.toString() ?? _ifscCode;
           }
-          if (user['name'] != null) _displayName = user['name'];
-          if (_profile?['phone'] != null) _phone = _profile!['phone'];
-          if (_profile?['upiId'] != null) _upiId = _profile!['upiId'];
-          if (_profile?['city'] != null) _operatingCity = _profile!['city'];
         });
       }
     } catch (_) {}
@@ -60,7 +82,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
     final phoneCtrl = TextEditingController(text: _phone);
     final cityCtrl = TextEditingController(text: _operatingCity);
     final gearCtrl =
-        TextEditingController(text: 'Sony FX3 + 24-70mm GM II, DJI RS3, DJI Mic 2');
+        TextEditingController(text: _equipmentText);
 
     OrbitBottomSheet.show(
       context: context,
@@ -84,7 +106,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
           _buildFieldLabel('Primary Operating City / Zone', palette),
           _buildTextField(
             cityCtrl,
-            'e.g. Mumbai / Bandra & South Mumbai',
+            'Enter primary operating city',
             palette,
           ),
           const SizedBox(height: 14),
@@ -98,24 +120,45 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
           const SizedBox(height: 22),
           OrbitPrimaryButton(
             label: 'Save Changes',
-            onPressed: () {
-              setState(() {
-                _displayName = nameCtrl.text.trim().isNotEmpty
-                    ? nameCtrl.text.trim()
-                    : _displayName;
-                _phone = phoneCtrl.text.trim().isNotEmpty
-                    ? phoneCtrl.text.trim()
-                    : _phone;
-                _operatingCity = cityCtrl.text.trim().isNotEmpty
-                    ? cityCtrl.text.trim()
-                    : _operatingCity;
-              });
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Personal information updated successfully!'),
-                ),
-              );
+            onPressed: () async {
+              final nextName = nameCtrl.text.trim();
+              final nextPhone = phoneCtrl.text.trim();
+              final nextCity = cityCtrl.text.trim();
+              final nextGear = gearCtrl.text.trim();
+              try {
+                await partnerApiClient.put('/partner/profile', data: {
+                  if (nextName.isNotEmpty) 'displayName': nextName,
+                  if (nextPhone.isNotEmpty) 'phone': nextPhone,
+                  if (nextCity.isNotEmpty) 'city': nextCity,
+                  if (nextGear.isNotEmpty)
+                    'equipment': nextGear
+                        .split(',')
+                        .map((e) => e.trim())
+                        .where((e) => e.isNotEmpty)
+                        .toList(),
+                });
+                if (!mounted) return;
+                setState(() {
+                  if (nextName.isNotEmpty) _displayName = nextName;
+                  if (nextPhone.isNotEmpty) _phone = nextPhone;
+                  if (nextCity.isNotEmpty) _operatingCity = nextCity;
+                  if (nextGear.isNotEmpty) _equipmentText = nextGear;
+                });
+                if (context.mounted) Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Personal information saved to Orbit.'),
+                  ),
+                );
+              } catch (_) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Could not save profile changes. Please retry.'),
+                    ),
+                  );
+                }
+              }
             },
           ),
         ],
@@ -128,7 +171,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
     final palette = OrbitPartnerPalette.of(context);
     final upiCtrl = TextEditingController(text: _upiId);
     final bankCtrl = TextEditingController(text: _bankName);
-    final ifscCtrl = TextEditingController(text: 'HDFC0001234');
+    final ifscCtrl = TextEditingController(text: _ifscCode);
     bool tempInstant = _instantPayoutEnabled;
 
     showModalBottomSheet(
@@ -179,17 +222,17 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                 ),
                 const SizedBox(height: 14),
                 _buildFieldLabel('Primary UPI ID (Instant Payouts)', palette),
-                _buildTextField(upiCtrl, 'e.g. partner@okhdfcbank', palette),
+                _buildTextField(upiCtrl, 'yourname@bank', palette),
                 const SizedBox(height: 14),
                 _buildFieldLabel('Bank Name & Account', palette),
                 _buildTextField(
                   bankCtrl,
-                  'e.g. HDFC Bank (A/C •••• 4921)',
+                  'Bank Name / Account Label',
                   palette,
                 ),
                 const SizedBox(height: 14),
                 _buildFieldLabel('IFSC Code', palette),
-                _buildTextField(ifscCtrl, 'e.g. HDFC0001234', palette),
+                _buildTextField(ifscCtrl, '11-character IFSC', palette),
                 const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -236,23 +279,55 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                 const SizedBox(height: 20),
                 OrbitAcceptButton(
                   label: 'Update Payout Settings',
-                  onPressed: () {
-                    setState(() {
-                      _upiId = upiCtrl.text.trim().isNotEmpty
-                          ? upiCtrl.text.trim()
-                          : _upiId;
-                      _bankName = bankCtrl.text.trim().isNotEmpty
-                          ? bankCtrl.text.trim()
-                          : _bankName;
-                      _instantPayoutEnabled = tempInstant;
-                    });
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content:
-                            Text('Payout details saved! Instant transfers active.'),
-                      ),
-                    );
+                  onPressed: () async {
+                    final upi = upiCtrl.text.trim();
+                    final bankLabel = bankCtrl.text.trim();
+                    final ifsc = ifscCtrl.text.trim().toUpperCase();
+                    if (upi.isEmpty || !upi.contains('@')) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Enter a valid UPI ID (e.g. name@bank).'),
+                        ),
+                      );
+                      return;
+                    }
+                    try {
+                      final res = await partnerApiClient.put(
+                        '/partner/bank-account',
+                        data: {
+                          'upiId': upi,
+                          if (bankLabel.isNotEmpty) 'bankName': bankLabel,
+                          if (ifsc.isNotEmpty) 'ifscCode': ifsc,
+                          'accountHolderName': _displayName.isNotEmpty
+                              ? _displayName
+                              : (ref.read(partnerAuthProvider).name ?? 'ORBIT Partner'),
+                        },
+                      );
+                      final saved = res.data?['bankAccount'] as Map?;
+                      if (!mounted) return;
+                      setState(() {
+                        _upiId = saved?['upiId']?.toString() ?? upi;
+                        _bankName = saved?['bankName']?.toString() ??
+                            (bankLabel.isNotEmpty ? bankLabel : 'UPI Instant Transfer');
+                        _ifscCode = saved?['ifscCode']?.toString() ?? ifsc;
+                        _bankAccountId = saved?['id']?.toString() ?? _bankAccountId;
+                        _instantPayoutEnabled = tempInstant;
+                      });
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Payout details saved to your Orbit account.'),
+                        ),
+                      );
+                    } catch (_) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Could not save payout details. Check format & connection.'),
+                          ),
+                        );
+                      }
+                    }
                   },
                 ),
               ],
@@ -651,10 +726,16 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
     final name = _displayName.isNotEmpty
         ? _displayName
         : (user['name'] ?? auth.name ?? 'Creator Partner');
-    final email = user['email'] ?? auth.email ?? 'partner@orbit.app';
-    final rating = _profile?['rating']?.toString() ?? '4.9';
-    final partnerId =
-        _profile?['id']?.toString().substring(0, 8).toUpperCase() ?? 'PTR-8829';
+    final email = user['email'] ?? auth.email ?? 'Not provided';
+    final rawRating = _profile?['rating'];
+    final rating = (rawRating is num && rawRating > 0)
+        ? rawRating.toStringAsFixed(1)
+        : 'New';
+    final rawId = _profile?['id']?.toString() ?? auth.partnerId ?? '';
+    final partnerId = rawId.isNotEmpty
+        ? rawId.substring(0, rawId.length >= 8 ? 8 : rawId.length).toUpperCase()
+        : 'UNLINKED';
+    final cityLabel = _operatingCity.isNotEmpty ? _operatingCity : 'Set base city';
 
     final initials = name.isNotEmpty
         ? name
@@ -764,7 +845,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                               const SizedBox(width: 3),
                               Expanded(
                                 child: Text(
-                                  '$rating · $partnerId · $_operatingCity',
+                                  '$rating · $partnerId · $cityLabel',
                                   style: OrbitTypography.caption.copyWith(
                                     color: palette.textSecondary,
                                     fontWeight: FontWeight.w600,
@@ -847,14 +928,16 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                     _ProfileSettingRow(
                       icon: Icons.person_outline_rounded,
                       title: 'Personal Information',
-                      subtitle: '$name · $_phone',
+                      subtitle: _phone.isNotEmpty ? '$name · $_phone' : name,
                       onTap: _showPersonalInfoModal,
                     ),
                     Divider(color: palette.divider, height: 1),
                     _ProfileSettingRow(
                       icon: Icons.account_balance_outlined,
                       title: 'Bank & UPI Details',
-                      subtitle: '$_upiId · $_bankName',
+                      subtitle: _upiId.isNotEmpty
+                          ? '$_upiId${_bankName.isNotEmpty ? ' · $_bankName' : ''}'
+                          : 'Add UPI ID or bank account',
                       onTap: _showBankDetailsModal,
                     ),
                     Divider(color: palette.divider, height: 1),

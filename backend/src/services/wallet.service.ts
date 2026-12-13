@@ -21,6 +21,13 @@ export async function creditPartnerEarning(bookingId: string, partnerId: string)
     return { success: true, alreadyCredited: true };
   }
 
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: { package: { select: { partnerPayout: true } } },
+  });
+  const payoutInr = booking?.package?.partnerPayout || PARTNER_EARNING_PAISE / 100;
+  const creditPaise = payoutInr * 100;
+
   // Get or create wallet
   let wallet = await prisma.partnerWallet.findUnique({ where: { partnerId } });
   if (!wallet) {
@@ -34,8 +41,8 @@ export async function creditPartnerEarning(bookingId: string, partnerId: string)
     const updatedWallet = await tx.partnerWallet.update({
       where: { partnerId },
       data: {
-        available: { increment: PARTNER_EARNING_PAISE },
-        totalEarned: { increment: PARTNER_EARNING_PAISE },
+        available: { increment: creditPaise },
+        totalEarned: { increment: creditPaise },
       },
     });
 
@@ -45,7 +52,7 @@ export async function creditPartnerEarning(bookingId: string, partnerId: string)
         walletId: wallet!.id,
         bookingId,
         type: 'EARNING',
-        amount: PARTNER_EARNING_PAISE,
+        amount: creditPaise,
         balanceAfter: updatedWallet.available,
         status: 'COMPLETED',
         description: `Booking #${bookingId} completion earning`,
@@ -61,7 +68,7 @@ export async function creditPartnerEarning(bookingId: string, partnerId: string)
 
   // Notify partner
   emitToPartner(partnerId, SOCKET_EVENTS.WALLET_CREDITED, {
-    amount: PARTNER_EARNING_PAISE / 100,
+    amount: payoutInr,
     bookingId,
   });
 
@@ -71,13 +78,13 @@ export async function creditPartnerEarning(bookingId: string, partnerId: string)
   });
   if (partner?.fcmToken) {
     await sendBookingNotification(partner.fcmToken, {
-      title: '💰 ₹500 Credited!',
-      body: 'Your earnings from the completed booking have been credited to your ORBIT wallet.',
-      data: { type: 'WALLET_CREDITED', bookingId, amount: '500' },
+      title: `₹${payoutInr} Credited`,
+      body: 'Your earnings from the completed shoot have been credited to your ORBIT wallet.',
+      data: { type: 'WALLET_CREDITED', bookingId, amount: String(payoutInr) },
     });
   }
 
-  logger.info({ bookingId, partnerId, amount: PARTNER_EARNING_PAISE }, '✅ Partner earning credited');
+  logger.info({ bookingId, partnerId, amount: creditPaise }, '✅ Partner earning credited');
   return { success: true };
 }
 

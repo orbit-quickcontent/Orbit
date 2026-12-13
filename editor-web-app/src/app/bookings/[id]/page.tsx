@@ -286,7 +286,7 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
 
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
     const storageKey = `reels/${bookingId}_${Date.now()}_${safeName}`;
-    const uploadUrl = `${getEditorApiBase()}/api/upload/mock-s3?key=${encodeURIComponent(storageKey)}`;
+    const uploadUrl = `${getEditorApiBase()}/api/upload/direct?key=${encodeURIComponent(storageKey)}`;
 
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", uploadUrl);

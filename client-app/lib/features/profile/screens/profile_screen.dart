@@ -233,10 +233,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final palette = OrbitPalette.of(context);
     final themeMode = ref.watch(themeModeProvider);
     final auth = ref.watch(authStateProvider);
-    final rawName = _profile?['name']?.toString() ?? auth.name ?? 'Guest';
-    final displayName = OrbitFormat.capitalizeName(rawName, fallback: 'Guest');
-    final email = _profile?['email']?.toString() ?? auth.email ?? 'test@example.com';
-    final phone = _profile?['phone']?.toString() ?? '+91 9876543210';
+    final rawName = _profile?['name']?.toString() ?? auth.name ?? 'User';
+    final displayName = OrbitFormat.capitalizeName(rawName, fallback: 'User');
+    final email = (_profile?['email']?.toString().trim().isNotEmpty == true)
+        ? _profile!['email'].toString().trim()
+        : (auth.email ?? 'Not provided');
+    final rawPhone = _profile?['phone']?.toString().trim() ?? '';
+    final phone = rawPhone.isNotEmpty ? rawPhone : 'Not added';
     final initials = OrbitFormat.initials(displayName, fallback: 'U');
     final bottomBarClearance = 124 + MediaQuery.paddingOf(context).bottom;
 

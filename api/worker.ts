@@ -90,42 +90,9 @@ const bookings = new Map<string, BookingRecord>();
 const realtimeEvents: RealtimeEvent[] = [];
 const tokens = new Map<string, string>(); // token -> userId
 
-// ── Seed Default Data ────────────────────────────────────────────────────────
+// No static mock user/partner seed — real accounts are created dynamically via Auth routes.
 function ensureSeeded() {
-  if (users.size > 0) return;
-
-  // Default partner user
-  const partnerUserId = 'user_partner_default';
-  const partnerId = 'partner_default_1';
-
-  users.set(partnerUserId, {
-    id: partnerUserId,
-    email: 'utkarshssg2608@gmail.com',
-    name: 'utkarsh gupta',
-    role: 'PARTNER',
-    partnerId,
-    createdAt: new Date().toISOString(),
-  });
-
-  partners.set(partnerId, {
-    id: partnerId,
-    userId: partnerUserId,
-    displayName: 'utkarsh gupta',
-    status: 'ACTIVE',
-    verificationStatus: 'VERIFIED',
-    isOnline: false,
-    isAvailable: true,
-    canAcceptBookings: true,
-    latitude: 18.5596,
-    longitude: 73.7857,
-    rating: 5.0,
-    completedProjects: 12,
-    activeProjects: 0,
-    walletBalance: 8400,
-    totalEarned: 8400,
-    monthEarned: 2800,
-    weekEarned: 1400,
-  });
+  // Intentionally empty: avoid fabricated test balances or hardcoded identities.
 }
 
 // ── Packages ─────────────────────────────────────────────────────────────────

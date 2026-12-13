@@ -12,7 +12,7 @@ import editorRouter from '../api/editor/editor.routes';
 import adminRouter from '../api/admin/admin.routes';
 import { authenticate, authorize } from '../middleware/auth.middleware';
 import { pollChannelEvents } from '../services/socket.service';
-import { uploadBufferToStorage } from '../services/storage.service';
+import { uploadBufferToStorage, resolveSignedReadUrl } from '../services/storage.service';
 import prisma from '../lib/prisma';
 
 const LOCAL_UPLOAD_DIR = process.env.LOCAL_UPLOAD_DIR || path.join(os.tmpdir(), 'orbit-uploads');
@@ -114,45 +114,66 @@ router.get('/packages', async (_req, res) => {
 
     res.json(packages);
   } catch (err) {
-    // Fallback static JSON if database connection has temporary issue
-    res.json([
-      {
-        id: 'pkg_quick',
-        name: 'Quick Reel',
-        tier: 'QUICK',
-        price: 99900,
-        priceDisplay: 999,
-        focus: '1 High-Impact 9:16 Reel',
-        deliveryTime: '60 min delivery',
-        features: ['1 Short-form Reel', 'Basic Color Grading', 'Trending Audio Sync'],
-        popular: false,
-        isActive: true,
+    res.status(503).json({ error: 'Unable to load packages right now. Please retry.' });
+  }
+});
+
+// ── Real Delivered Showcase Reels ─────────────────────────────────────────────
+router.get('/showcase', async (_req, res) => {
+  try {
+    const delivered = await prisma.booking.findMany({
+      where: {
+        status: { in: ['DELIVERED', 'PAYOUT_COMPLETED'] },
+        masterReelUrl: { not: null },
       },
-      {
-        id: 'pkg_standard',
-        name: 'Creator Standard',
-        tier: 'PERSONALIZED',
-        price: 199900,
-        priceDisplay: 1999,
-        focus: '3 Polished Reels + B-Roll',
-        deliveryTime: '120 min delivery',
-        features: ['3 Short-form Reels', 'Advanced Color Grading', 'Motion Captions'],
-        popular: true,
-        isActive: true,
+      include: {
+        package: { select: { name: true, focus: true, deliveryTime: true } },
+        partner: {
+          select: {
+            displayName: true,
+            rating: true,
+            user: { select: { name: true } },
+          },
+        },
+        mediaAssets: {
+          where: { type: { in: ['FINAL_REEL', 'THUMBNAIL'] } },
+          orderBy: { createdAt: 'desc' },
+          take: 2,
+        },
       },
-      {
-        id: 'pkg_premium',
-        name: 'Brand Premium',
-        tier: 'PROFESSIONAL',
-        price: 499900,
-        priceDisplay: 4999,
-        focus: '6 Cinematic Reels + Brand Kit',
-        deliveryTime: 'Same Day delivery',
-        features: ['6 Master Reels', 'Motion Graphics', 'Sound Design'],
-        popular: false,
-        isActive: true,
-      },
-    ]);
+      orderBy: { deliveredAt: 'desc' },
+      take: 12,
+    });
+
+    const reels = await Promise.all(
+      delivered.map(async (bk) => {
+        const videoAsset = bk.mediaAssets.find((a) => a.type === 'FINAL_REEL');
+        const thumbAsset = bk.mediaAssets.find((a) => a.type === 'THUMBNAIL');
+        const masterUrl =
+          (await resolveSignedReadUrl(bk.masterReelUrl, videoAsset?.key)) || bk.masterReelUrl;
+        const thumbnailUrl = thumbAsset
+          ? (await resolveSignedReadUrl(thumbAsset.url, thumbAsset.key)) || thumbAsset.url
+          : null;
+
+        return {
+          id: bk.id,
+          title: bk.package.focus || bk.package.name,
+          category: bk.package.name,
+          duration: videoAsset?.duration
+            ? `0:${String(videoAsset.duration).padStart(2, '0')}`
+            : bk.package.deliveryTime,
+          rating: bk.partner?.rating && bk.partner.rating > 0 ? bk.partner.rating : null,
+          creatorName: bk.partner?.user?.name || bk.partner?.displayName || 'Verified Creator',
+          videoUrl: masterUrl,
+          thumbnailUrl,
+          deliveredAt: bk.deliveredAt,
+        };
+      })
+    );
+
+    res.json({ reels });
+  } catch {
+    res.json({ reels: [] });
   }
 });
 
@@ -200,7 +221,7 @@ router.get('/events/poll/partner/:id', async (req, res) => {
 
 // ── Media Upload Endpoint (R2 when configured, local disk fallback otherwise) ─
 router.put(
-  '/upload/mock-s3',
+  ['/upload/mock-s3', '/upload/direct'],
   authenticate,
   authorize('EDITOR', 'PARTNER', 'ADMIN', 'SUPER_ADMIN'),
   express.raw({ type: '*/*', limit: '250mb' }),

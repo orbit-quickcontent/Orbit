@@ -40,10 +40,7 @@
     "node_modules",
     "examples",
     "mini-services",
-    "functions",
-    "src/cleanup-packages.ts",
-    "src/inspect-packages.ts",
-    "src/lib/test_flow.ts"
+    "functions"
   ]
 }
 

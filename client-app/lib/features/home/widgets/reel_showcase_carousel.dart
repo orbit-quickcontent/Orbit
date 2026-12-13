@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../shared/widgets/orbit_button.dart';
 import '../../../shared/widgets/orbit_card.dart';
@@ -10,81 +11,43 @@ class SampleReelItem {
   final String title;
   final String category;
   final String duration;
-  final String views;
-  final double rating;
+  final double? rating;
   final String creatorName;
-  final String imageAsset;
+  final String? imageAsset;
+  final String? thumbnailUrl;
+  final String? videoUrl;
 
   const SampleReelItem({
     required this.id,
     required this.title,
     required this.category,
     required this.duration,
-    required this.views,
-    required this.rating,
+    this.rating,
     required this.creatorName,
-    required this.imageAsset,
+    this.imageAsset,
+    this.thumbnailUrl,
+    this.videoUrl,
   });
+
+  factory SampleReelItem.fromJson(Map<String, dynamic> json) {
+    final rawRating = json['rating'];
+    return SampleReelItem(
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? 'Delivered Reel',
+      category: json['category']?.toString() ?? 'Reels',
+      duration: json['duration']?.toString() ?? '0:45',
+      rating: rawRating is num && rawRating > 0 ? rawRating.toDouble() : null,
+      creatorName: json['creatorName']?.toString() ?? 'Verified Creator',
+      imageAsset: json['imageAsset']?.toString(),
+      thumbnailUrl: json['thumbnailUrl']?.toString(),
+      videoUrl: json['videoUrl']?.toString(),
+    );
+  }
 }
 
-const List<SampleReelItem> defaultSampleReels = [
-  SampleReelItem(
-    id: 'reel_1',
-    title: 'Summer Fashion & Streetwear',
-    category: 'Fashion & Style',
-    duration: '0:30',
-    views: '18.4K',
-    rating: 4.9,
-    creatorName: 'Arjun K. (Pro Creator)',
-    imageAsset: 'assets/images/reel_fashion.jpg',
-  ),
-  SampleReelItem(
-    id: 'reel_2',
-    title: 'Artisan Cafe & Gourmet Brew',
-    category: 'Food & Dining',
-    duration: '0:45',
-    views: '24.1K',
-    rating: 5.0,
-    creatorName: 'Neha S. (Food Cinematographer)',
-    imageAsset: 'assets/images/reel_food.jpg',
-  ),
-  SampleReelItem(
-    id: 'reel_3',
-    title: 'High-Energy HIIT & Gym Promo',
-    category: 'Fitness & Sports',
-    duration: '0:35',
-    views: '31.2K',
-    rating: 4.9,
-    creatorName: 'Vikram R. (Action Filmmaker)',
-    imageAsset: 'assets/images/reel_fitness.jpg',
-  ),
-  SampleReelItem(
-    id: 'reel_4',
-    title: 'Luxury Property & Architecture',
-    category: 'Real Estate',
-    duration: '0:60',
-    views: '15.8K',
-    rating: 4.8,
-    creatorName: 'Rohan D. (Drone & Arch)',
-    imageAsset: 'assets/images/reel_realestate.jpg',
-  ),
-  SampleReelItem(
-    id: 'reel_5',
-    title: 'Minimalist Tech Unboxing 4K',
-    category: 'Tech & Products',
-    duration: '0:40',
-    views: '42.0K',
-    rating: 5.0,
-    creatorName: 'Priya M. (Product Specialist)',
-    imageAsset: 'assets/images/reel_tech.jpg',
-  ),
-];
+const List<SampleReelItem> defaultSampleReels = [];
 
-/// Existing categories derived directly from the showcase catalogue.
-List<String> get defaultReelCategories => [
-      'All',
-      ...defaultSampleReels.map((r) => r.category),
-    ];
+List<String> get defaultReelCategories => const ['All'];
 
 class OrbitReelShowcaseCarousel extends StatelessWidget {
   final List<SampleReelItem> reels;
@@ -97,6 +60,43 @@ class OrbitReelShowcaseCarousel extends StatelessWidget {
     this.isLoading = false,
     this.onBookNow,
   });
+
+Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
+    Widget fallback() => Container(
+          color: palette.surfaceMuted,
+          child: Center(
+            child: Icon(
+              LucideIcons.film,
+              size: 28,
+              color: palette.textSecondary,
+            ),
+          ),
+        );
+
+    if (reel.thumbnailUrl != null && reel.thumbnailUrl!.isNotEmpty) {
+      return Image.network(
+        reel.thumbnailUrl!,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    }
+    if (reel.imageAsset != null && reel.imageAsset!.isNotEmpty) {
+      return Image.asset(
+        reel.imageAsset!,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    }
+    return fallback();
+  }
+
+  Future<void> _openVideoUrl(String? rawUrl) async {
+    if (rawUrl == null || rawUrl.trim().isEmpty) return;
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri != null && (uri.isScheme('http') || uri.isScheme('https'))) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
 
   void _openReelModal(BuildContext context, SampleReelItem reel) {
     OrbitMotion.lightTap();
@@ -142,20 +142,7 @@ class OrbitReelShowcaseCarousel extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.asset(
-                          reel.imageAsset,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            color: palette.surfaceMuted,
-                            child: Center(
-                              child: Icon(
-                                LucideIcons.film,
-                                size: 32,
-                                color: palette.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ),
+                        _buildReelBackdrop(reel, palette),
                         const DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
@@ -215,11 +202,15 @@ class OrbitReelShowcaseCarousel extends StatelessWidget {
                 const SizedBox(height: OrbitSpacing.space8),
                 Row(
                   children: [
-                    Icon(LucideIcons.star, size: 16, color: palette.textPrimary),
-                    const SizedBox(width: OrbitSpacing.space4),
+                    if (reel.rating != null) ...[
+                      Icon(LucideIcons.star, size: 16, color: palette.textPrimary),
+                      const SizedBox(width: OrbitSpacing.space4),
+                    ],
                     Expanded(
                       child: Text(
-                        '${reel.rating} · Shot by ${reel.creatorName}',
+                        reel.rating != null
+                            ? '${reel.rating!.toStringAsFixed(1)} · Shot by ${reel.creatorName}'
+                            : 'Shot by ${reel.creatorName}',
                         style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -228,6 +219,14 @@ class OrbitReelShowcaseCarousel extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: OrbitSpacing.space24),
+                if (reel.videoUrl != null && reel.videoUrl!.isNotEmpty) ...[
+                  OrbitSecondaryButton(
+                    label: 'Watch reel',
+                    icon: LucideIcons.play,
+                    onPressed: () => _openVideoUrl(reel.videoUrl),
+                  ),
+                  const SizedBox(height: OrbitSpacing.space12),
+                ],
                 OrbitPrimaryButton(
                   label: 'Book a shoot in this style',
                   icon: LucideIcons.video,
@@ -284,7 +283,9 @@ class OrbitReelShowcaseCarousel extends StatelessWidget {
           child: SizedBox(
             width: double.infinity,
             child: Text(
-              'No reels in this category yet.',
+              reels.isEmpty
+                  ? 'Delivered reels from shoots near you will appear here.'
+                  : 'No reels in this category yet.',
               style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
               textAlign: TextAlign.center,
             ),
@@ -321,20 +322,7 @@ class OrbitReelShowcaseCarousel extends StatelessWidget {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          Image.asset(
-                            reel.imageAsset,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Container(
-                              color: palette.surfaceMuted,
-                              child: Center(
-                                child: Icon(
-                                  LucideIcons.film,
-                                  size: 28,
-                                  color: palette.textSecondary,
-                                ),
-                              ),
-                            ),
-                          ),
+                          _buildReelBackdrop(reel, palette),
                           const Positioned(
                             left: 0,
                             right: 0,
@@ -390,33 +378,34 @@ class OrbitReelShowcaseCarousel extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: OrbitSpacing.space8,
-                                    vertical: OrbitSpacing.space4,
-                                  ),
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xCC04061B),
-                                    borderRadius: OrbitRadius.pill,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        LucideIcons.star,
-                                        size: 12,
-                                        color: palette.textOnDark,
-                                      ),
-                                      const SizedBox(width: OrbitSpacing.space4),
-                                      Text(
-                                        '${reel.rating}',
-                                        style: OrbitTypography.captionSemiBold.copyWith(
+                                if (reel.rating != null)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: OrbitSpacing.space8,
+                                      vertical: OrbitSpacing.space4,
+                                    ),
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xCC04061B),
+                                      borderRadius: OrbitRadius.pill,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          LucideIcons.star,
+                                          size: 12,
                                           color: palette.textOnDark,
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: OrbitSpacing.space4),
+                                        Text(
+                                          reel.rating!.toStringAsFixed(1),
+                                          style: OrbitTypography.captionSemiBold.copyWith(
+                                            color: palette.textOnDark,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
                               ],
                             ),
                           ),

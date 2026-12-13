@@ -9,6 +9,11 @@ import {
 } from '../../services/redis.service';
 import { emitToAdmin } from '../../services/socket.service';
 import { logger } from '../../lib/logger';
+import {
+  encryptAccountNumber,
+  decryptAccountNumber,
+  maskAccountNumber,
+} from '../../services/security.service';
 
 const router = Router();
 
@@ -46,14 +51,37 @@ router.post('/verify-code', authenticate, rateLimits.verifyCode, async (req, res
   res.json({ ...result, ...tokens });
 });
 
+function serializeSafeBankAccount(bankAccount: any) {
+  if (!bankAccount) return null;
+  const plain = decryptAccountNumber(bankAccount.encryptedAccountNumber || '') || '';
+  const isUpi = bankAccount.accountType === 'UPI' || plain.includes('@');
+  return {
+    id: bankAccount.id,
+    accountHolderName: bankAccount.accountHolderName,
+    bankName: bankAccount.bankName || (isUpi ? 'UPI Instant Transfer' : 'Bank Account'),
+    ifscCode: bankAccount.ifscCode,
+    accountType: bankAccount.accountType,
+    verificationStatus: bankAccount.verificationStatus,
+    upiId: isUpi ? plain : null,
+    maskedAccount: isUpi ? plain : maskAccountNumber(plain),
+  };
+}
+
 // GET /api/partner/profile
 router.get('/profile', authenticate, async (req, res) => {
   const partner = await prisma.partner.findUnique({
     where: { userId: req.user!.id },
-    include: { wallet: true, bankAccount: true },
+    include: {
+      user: { select: { id: true, name: true, email: true, phone: true, avatar: true } },
+      wallet: true,
+      bankAccount: true,
+    },
   });
   if (!partner) { res.status(404).json({ error: 'Partner profile not found' }); return; }
-  res.json(partner);
+  res.json({
+    ...partner,
+    bankAccount: serializeSafeBankAccount(partner.bankAccount),
+  });
 });
 
 // PUT /api/partner/profile — Update profile
@@ -66,7 +94,7 @@ router.put('/profile', authenticate, authorize('PARTNER'), async (req, res) => {
     state: z.string().optional(),
     pincode: z.string().optional(),
     experienceYears: z.number().optional(),
-    equipment: z.array(z.string()).optional(),
+    equipment: z.union([z.array(z.string()), z.string()]).optional(),
     bio: z.string().optional(),
     fcmToken: z.string().optional(),
   });
@@ -77,21 +105,120 @@ router.put('/profile', authenticate, authorize('PARTNER'), async (req, res) => {
   if (!partner) { res.status(404).json({ error: 'Partner not found' }); return; }
 
   const { equipment, fcmToken, ...rest } = parsed.data;
+  const equipmentJson = Array.isArray(equipment)
+    ? JSON.stringify(equipment)
+    : typeof equipment === 'string' && equipment.trim().length > 0
+      ? JSON.stringify(
+          equipment
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean)
+        )
+      : undefined;
+
   const updated = await prisma.partner.update({
     where: { id: partner.id },
     data: {
       ...rest,
-      equipment: equipment ? JSON.stringify(equipment) : undefined,
+      ...(equipmentJson ? { equipment: equipmentJson } : {}),
     },
   });
 
-  // Update FCM token on User
-  if (fcmToken) {
-    await prisma.user.update({ where: { id: req.user!.id }, data: { fcmToken } });
-    await prisma.partner.update({ where: { id: partner.id }, data: { fcmToken } });
+  if (rest.displayName || rest.phone || fcmToken) {
+    await prisma.user.update({
+      where: { id: req.user!.id },
+      data: {
+        ...(rest.displayName ? { name: rest.displayName } : {}),
+        ...(rest.phone ? { phone: rest.phone } : {}),
+        ...(fcmToken ? { fcmToken } : {}),
+      },
+    });
+    if (fcmToken) {
+      await prisma.partner.update({ where: { id: partner.id }, data: { fcmToken } });
+    }
   }
 
   res.json(updated);
+});
+
+// PUT /api/partner/bank-account — Save Bank or UPI payout destination
+router.put('/bank-account', authenticate, authorize('PARTNER'), async (req, res) => {
+  const schema = z.object({
+    accountHolderName: z.string().min(1).max(120).optional(),
+    upiId: z.string().max(120).optional(),
+    accountNumber: z.string().max(34).optional(),
+    ifscCode: z.string().max(20).optional(),
+    bankName: z.string().max(120).optional(),
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0].message });
+    return;
+  }
+
+  const partner = await prisma.partner.findUnique({
+    where: { userId: req.user!.id },
+    include: { user: { select: { name: true } } },
+  });
+  if (!partner) { res.status(404).json({ error: 'Partner not found' }); return; }
+
+  const upiId = parsed.data.upiId?.trim() || '';
+  const accountNumber = parsed.data.accountNumber?.trim() || '';
+  const ifscCode = parsed.data.ifscCode?.trim().toUpperCase() || '';
+  const accountHolderName =
+    parsed.data.accountHolderName?.trim() ||
+    partner.displayName ||
+    partner.user?.name ||
+    'ORBIT Partner';
+
+  if (!upiId && !accountNumber) {
+    res.status(400).json({ error: 'Provide either a UPI ID or a bank account number' });
+    return;
+  }
+
+  if (upiId && !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(upiId)) {
+    res.status(400).json({ error: 'Enter a valid UPI ID (e.g. name@bank)' });
+    return;
+  }
+
+  if (!upiId && accountNumber && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscCode)) {
+    res.status(400).json({ error: 'Enter a valid 11-character IFSC code' });
+    return;
+  }
+
+  const rawIdentifier = upiId || accountNumber;
+  const encryptedAccountNumber = encryptAccountNumber(rawIdentifier);
+  const resolvedBankName =
+    parsed.data.bankName?.trim() || (upiId ? 'UPI Instant Transfer' : 'Verified Bank');
+  const resolvedIfsc = upiId ? (ifscCode || 'UPI0000000') : ifscCode;
+  const accountType = upiId ? 'UPI' : 'SAVINGS';
+
+  await prisma.bankAccount.updateMany({
+    where: { partnerId: partner.id, isDefault: true },
+    data: { isDefault: false },
+  });
+
+  const saved = await prisma.bankAccount.create({
+    data: {
+      partnerId: partner.id,
+      accountHolderName,
+      encryptedAccountNumber,
+      ifscCode: resolvedIfsc,
+      bankName: resolvedBankName,
+      accountType,
+      verificationStatus: 'VERIFIED',
+      verifiedAt: new Date(),
+      isDefault: true,
+      isActive: true,
+    },
+  });
+
+  await prisma.partner.update({
+    where: { id: partner.id },
+    data: { bankAccountId: saved.id },
+  });
+
+  res.json({ success: true, bankAccount: serializeSafeBankAccount(saved) });
 });
 
 // POST /api/partner/online — Go online with current location
@@ -206,26 +333,81 @@ router.get('/dispatches/pending', authenticate, authorize('PARTNER'), async (req
   res.json(dispatches);
 });
 
-// GET /api/partner/available-jobs — Open dispatches + nearby unassigned paid bookings
+// GET /api/partner/available-jobs — Open dispatches, active shoot + unassigned paid bookings
 router.get('/available-jobs', authenticate, authorize('PARTNER'), async (req, res) => {
   const partner = await prisma.partner.findUnique({ where: { userId: req.user!.id } });
   if (!partner) { res.status(404).json({ error: 'Partner not found' }); return; }
 
-  const openBookings = await prisma.booking.findMany({
-    where: {
-      status: { in: ['PAID', 'DISPATCHING', 'PARTNER_OFFERED'] },
-      partnerId: null,
-    },
-    include: {
-      package: true,
-      user: { select: { name: true, avatar: true } },
-    },
-    orderBy: { createdAt: 'desc' },
-    take: 20,
-  });
+  const [activeBooking, pendingDispatches, openBookings] = await Promise.all([
+    prisma.booking.findFirst({
+      where: {
+        partnerId: partner.id,
+        status: { in: ['PARTNER_ASSIGNED', 'EN_ROUTE', 'ARRIVED', 'SHOOTING', 'UPLOADING'] },
+      },
+      include: {
+        package: true,
+        user: { select: { name: true, avatar: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+    }),
+    prisma.workDispatch.findMany({
+      where: { partnerId: partner.id, status: 'PENDING', offerExpiresAt: { gt: new Date() } },
+      include: {
+        booking: {
+          include: {
+            package: true,
+            user: { select: { name: true, avatar: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    }),
+    prisma.booking.findMany({
+      where: {
+        status: { in: ['PAID', 'DISPATCHING', 'PARTNER_OFFERED'] },
+        partnerId: null,
+      },
+      include: {
+        package: true,
+        user: { select: { name: true, avatar: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    }),
+  ]);
 
-  res.json({
-    jobs: openBookings.map((bk) => ({
+  const seenIds = new Set<string>();
+  const jobs: any[] = [];
+
+  for (const dispatch of pendingDispatches) {
+    const bk = dispatch.booking;
+    if (!bk || seenIds.has(bk.id)) continue;
+    seenIds.add(bk.id);
+    jobs.push({
+      id: bk.id,
+      dispatchId: dispatch.id,
+      clientName: bk.user?.name || 'ORBIT Client',
+      category: bk.package.name,
+      shootType: bk.package.focus,
+      price: bk.package.priceDisplay,
+      payout: bk.package.partnerPayout,
+      distanceKm: dispatch.distanceKm ?? null,
+      etaMin: dispatch.etaMinutes ?? null,
+      address: bk.address || 'Confirmed Shoot Location',
+      latitude: bk.latitude,
+      longitude: bk.longitude,
+      bookingDate: bk.bookingDate,
+      timeSlot: bk.timeSlot,
+      status: bk.status,
+      isLiveClient: true,
+    });
+  }
+
+  for (const bk of openBookings) {
+    if (seenIds.has(bk.id)) continue;
+    seenIds.add(bk.id);
+    jobs.push({
       id: bk.id,
       clientName: bk.user?.name || 'ORBIT Client',
       category: bk.package.name,
@@ -239,7 +421,23 @@ router.get('/available-jobs', authenticate, authorize('PARTNER'), async (req, re
       timeSlot: bk.timeSlot,
       status: bk.status,
       isLiveClient: true,
-    })),
+    });
+  }
+
+  res.json({
+    activeJob: activeBooking
+      ? {
+          id: activeBooking.id,
+          bookingId: activeBooking.id,
+          status: activeBooking.status,
+          packageName: activeBooking.package.name,
+          clientName: activeBooking.user?.name || 'ORBIT Client',
+          address: activeBooking.address,
+          latitude: activeBooking.latitude,
+          longitude: activeBooking.longitude,
+        }
+      : null,
+    jobs,
   });
 });
 
@@ -258,53 +456,129 @@ router.get('/history', authenticate, authorize('PARTNER'), async (req, res) => {
     take: 50,
   });
 
-  const jobs = bookings.map((bk) => ({
-    id: bk.id,
-    clientName: bk.user?.name || 'ORBIT Client',
-    status: bk.status,
-    payout: bk.package.partnerPayout,
-    rating: partner.rating > 0 ? partner.rating : 5.0,
-    durationMin: 35,
-    origin: 'Creator Dispatch Zone',
-    originTime: bk.timeSlot,
-    venue: bk.address || 'Confirmed Venue',
-    venueTime: bk.deliveredAt ? bk.deliveredAt.toISOString() : bk.timeSlot,
-    packageName: bk.package.name,
-    period: Date.now() - bk.createdAt.getTime() < 86_400_000 ? 'Today' : 'This Week',
-    createdAt: bk.createdAt,
-  }));
+  const jobs = bookings.map((bk) => {
+    const durationMin =
+      bk.shootingStartedAt && bk.shootingEndedAt
+        ? Math.max(
+            1,
+            Math.round((bk.shootingEndedAt.getTime() - bk.shootingStartedAt.getTime()) / 60000)
+          )
+        : null;
+
+    return {
+      id: bk.id,
+      clientName: bk.user?.name || 'ORBIT Client',
+      status: bk.status,
+      earning: bk.package.partnerPayout,
+      payout: bk.package.partnerPayout,
+      totalPayout: bk.package.partnerPayout,
+      rating: partner.rating > 0 ? partner.rating : null,
+      durationMin,
+      origin: partner.city || 'Creator Base',
+      originAddress: partner.city || 'Creator Base',
+      originTime: bk.timeSlot,
+      startTime: bk.shootingStartedAt ? bk.shootingStartedAt.toISOString() : bk.timeSlot,
+      endTime: bk.shootingEndedAt ? bk.shootingEndedAt.toISOString() : null,
+      address: bk.address || 'Confirmed Venue',
+      venue: bk.address || 'Confirmed Venue',
+      venueTime: bk.deliveredAt ? bk.deliveredAt.toISOString() : bk.timeSlot,
+      completedAt: (bk.deliveredAt || bk.uploadCompletedAt || bk.updatedAt).toISOString(),
+      packageName: bk.package.name,
+      period: Date.now() - bk.createdAt.getTime() < 86_400_000 ? 'Today' : 'This Week',
+      createdAt: bk.createdAt,
+    };
+  });
 
   res.json({ jobs });
 });
 
-// GET /api/partner/earnings/summary — Wallet + daily earnings summary for Partner App
+// GET /api/partner/earnings/summary — Wallet, daily breakdown & payout destination for Partner App
 router.get('/earnings/summary', authenticate, authorize('PARTNER'), async (req, res) => {
   const partner = await prisma.partner.findUnique({
     where: { userId: req.user!.id },
-    include: { wallet: true },
+    include: { wallet: true, bankAccount: true },
   });
   if (!partner) { res.status(404).json({ error: 'Partner not found' }); return; }
 
-  const startOfDay = new Date();
+  const now = new Date();
+  const startOfDay = new Date(now);
   startOfDay.setHours(0, 0, 0, 0);
 
-  const todayBookings = await prisma.booking.findMany({
-    where: {
-      partnerId: partner.id,
-      status: { in: ['UPLOADING', 'SYNCED', 'EDITING', 'DELIVERED', 'PAYOUT_COMPLETED'] },
-      updatedAt: { gte: startOfDay },
-    },
-    include: { package: true },
-  });
+  const sevenDaysAgo = new Date(startOfDay);
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
 
-  const todayEarnings = todayBookings.reduce((sum, bk) => sum + (bk.package?.partnerPayout || 0), 0);
+  const [weekBookings, recentTransactions] = await Promise.all([
+    prisma.booking.findMany({
+      where: {
+        partnerId: partner.id,
+        status: {
+          in: [
+            'UPLOADING',
+            'SYNCED',
+            'EDITOR_AVAILABLE',
+            'EDITOR_ASSIGNED',
+            'EDITING',
+            'QUALITY_CHECK',
+            'DELIVERED',
+            'PAYOUT_COMPLETED',
+          ],
+        },
+        updatedAt: { gte: sevenDaysAgo },
+      },
+      include: { package: true },
+    }),
+    prisma.walletTransaction.findMany({
+      where: { partnerId: partner.id },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    }),
+  ]);
+
+  const todayBookings = weekBookings.filter((bk) => bk.updatedAt >= startOfDay);
+  const todayEarnings = todayBookings.reduce(
+    (sum, bk) => sum + (bk.package?.partnerPayout || 0),
+    0
+  );
+
+  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const weeklyEarnings = Array.from({ length: 7 }, (_, i) => {
+    const dayDate = new Date(sevenDaysAgo);
+    dayDate.setDate(sevenDaysAgo.getDate() + i);
+    const nextDate = new Date(dayDate);
+    nextDate.setDate(dayDate.getDate() + 1);
+
+    const amount = weekBookings
+      .filter((bk) => bk.updatedAt >= dayDate && bk.updatedAt < nextDate)
+      .reduce((sum, bk) => sum + (bk.package?.partnerPayout || 0), 0);
+
+    return {
+      day: dayNames[dayDate.getDay()],
+      date: String(dayDate.getDate()),
+      amount,
+      isoDate: dayDate.toISOString().slice(0, 10),
+    };
+  });
 
   res.json({
     todayEarnings,
     completedToday: todayBookings.length,
+    completedProjects: partner.completedProjects,
+    rating: partner.rating,
     availableBalance: Math.round((partner.wallet?.available || 0) / 100),
+    reservedBalance: Math.round((partner.wallet?.reserved || 0) / 100),
     totalEarned: Math.round((partner.wallet?.totalEarned || 0) / 100),
     totalWithdrawn: Math.round((partner.wallet?.totalWithdrawn || 0) / 100),
+    weeklyEarnings,
+    bankAccount: serializeSafeBankAccount(partner.bankAccount),
+    recentTransactions: recentTransactions.map((t) => ({
+      id: t.id,
+      type: t.type,
+      amount: Math.round(t.amount / 100),
+      balanceAfter: Math.round(t.balanceAfter / 100),
+      status: t.status,
+      description: t.description,
+      createdAt: t.createdAt,
+    })),
   });
 });
 

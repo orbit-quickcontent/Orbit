@@ -182,23 +182,6 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                         onChanged: (_) => setState(() => _error = null),
                         onCompleted: _verifyOtp,
                       ),
-                      const SizedBox(height: OrbitSpacing.space12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: OrbitSpacing.space12,
-                          vertical: OrbitSpacing.space8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: palette.surfaceMuted,
-                          borderRadius: OrbitRadius.input,
-                        ),
-                        child: Text(
-                          'Test code: 123456',
-                          textAlign: TextAlign.center,
-                          style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -221,16 +204,6 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   label: 'Verify code',
                   onPressed: _isVerifying ? null : () => _verifyOtp(_otpController.text),
                   isLoading: _isVerifying,
-                ),
-                const SizedBox(height: OrbitSpacing.space12),
-                OrbitSecondaryButton(
-                  label: 'Auto-fill test code (123456)',
-                  icon: LucideIcons.zap,
-                  height: OrbitSpacing.minTouchTarget,
-                  onPressed: () {
-                    _otpController.text = '123456';
-                    _verifyOtp('123456');
-                  },
                 ),
                 const SizedBox(height: OrbitSpacing.space16),
                 Center(
