@@ -59,9 +59,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         return;
       }
 
-      final position = await Geolocator.getCurrentPosition(
+      Position? position = await Geolocator.getLastKnownPosition(
+        forceAndroidLocationManager: true,
+      );
+
+      position ??= await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.medium,
-        timeLimit: const Duration(seconds: 6),
+        timeLimit: const Duration(seconds: 4),
+        forceAndroidLocationManager: true,
       );
 
       final placemarks = await placemarkFromCoordinates(
@@ -240,10 +245,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           borderRadius: OrbitRadius.input,
                           child: InkWell(
                             borderRadius: OrbitRadius.input,
-                            onTap: () => context.push('/location-picker',
-                                extra: _packages.isNotEmpty
-                                    ? _packages.first['id']?.toString() ?? 'PERSONALIZED'
-                                    : 'PERSONALIZED'),
+                            onTap: () async {
+                              final result = await context.push<Map<String, dynamic>>(
+                                '/location-picker',
+                                extra: {
+                                  'packageId': _packages.isNotEmpty
+                                      ? _packages.first['id']?.toString() ?? 'PERSONALIZED'
+                                      : 'PERSONALIZED',
+                                  'pickerOnly': true,
+                                  'initialAddress': _currentLocation,
+                                },
+                              );
+                              if (result != null && mounted) {
+                                final addr = result['address']?.toString();
+                                if (addr != null && addr.trim().isNotEmpty) {
+                                  setState(() => _currentLocation = addr.trim());
+                                }
+                              }
+                            },
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(
                                   minHeight: OrbitSpacing.minTouchTarget),
@@ -279,9 +298,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         const SizedBox(
                                             width: OrbitSpacing.space4),
                                         Icon(
-                                          LucideIcons.chevronDown,
-                                          size: 16,
-                                          color: palette.textPrimary,
+                                          LucideIcons.pencil,
+                                          size: 14,
+                                          color: palette.accent,
                                         ),
                                       ],
                                     ),
@@ -327,19 +346,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(
                       horizontal: OrbitSpacing.sidePadding),
-                  child: ClipRRect(
-                    borderRadius: OrbitRadius.card,
-                    child: SizedBox(
-                      height: 360,
-                      width: double.infinity,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.asset(
-                            'assets/images/hero_creator.jpg',
-                            fit: BoxFit.cover,
-                            alignment: Alignment.topCenter,
-                            errorBuilder: (_, __, ___) => Container(
+                  child: RepaintBoundary(
+                    child: ClipRRect(
+                      borderRadius: OrbitRadius.card,
+                      child: SizedBox(
+                        height: 360,
+                        width: double.infinity,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Image.asset(
+                              'assets/images/hero_creator.jpg',
+                              fit: BoxFit.cover,
+                              alignment: Alignment.topCenter,
+                              cacheWidth: 900,
+                              filterQuality: FilterQuality.medium,
+                              errorBuilder: (_, __, ___) => Container(
                               color: palette.surfaceMuted,
                               child: Center(
                                 child: Icon(
@@ -399,6 +421,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                   ),
+                ),
                 ),
 
                 const SizedBox(height: OrbitSpacing.sectionGap),

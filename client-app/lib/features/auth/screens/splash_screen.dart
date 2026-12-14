@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/api_client.dart';
 import '../../../core/theme/orbit_theme.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -17,11 +18,12 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
+    apiClient.warmUp();
     _navigate();
   }
 
   Future<void> _navigate() async {
-    await Future.delayed(const Duration(milliseconds: 600));
+    await Future.delayed(const Duration(milliseconds: 250));
     final prefs = await SharedPreferences.getInstance();
     final hasSeenPermissions = prefs.getBool('has_seen_permissions') ?? false;
 

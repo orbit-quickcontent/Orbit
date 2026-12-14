@@ -80,11 +80,39 @@ final routerProvider = Provider<GoRouter>((ref) {
       // Booking flow
       GoRoute(
         path: '/location',
-        builder: (ctx, state) => LocationPickerScreen(packageId: (state.extra is String ? state.extra as String : (state.extra as Map?)?['packageId']?.toString()) ?? 'pkg_standard'),
+        builder: (ctx, state) {
+          final extra = state.extra;
+          if (extra is Map<String, dynamic>) {
+            return LocationPickerScreen(
+              packageId: extra['packageId']?.toString() ?? 'pkg_standard',
+              pickerOnly: extra['pickerOnly'] == true,
+              initialAddress: extra['initialAddress']?.toString(),
+              initialLatitude: (extra['initialLatitude'] as num?)?.toDouble(),
+              initialLongitude: (extra['initialLongitude'] as num?)?.toDouble(),
+            );
+          }
+          return LocationPickerScreen(
+            packageId: extra is String ? extra : 'pkg_standard',
+          );
+        },
       ),
       GoRoute(
         path: '/location-picker',
-        builder: (ctx, state) => LocationPickerScreen(packageId: (state.extra is String ? state.extra as String : (state.extra as Map?)?['packageId']?.toString()) ?? 'pkg_standard'),
+        builder: (ctx, state) {
+          final extra = state.extra;
+          if (extra is Map<String, dynamic>) {
+            return LocationPickerScreen(
+              packageId: extra['packageId']?.toString() ?? 'pkg_standard',
+              pickerOnly: extra['pickerOnly'] == true,
+              initialAddress: extra['initialAddress']?.toString(),
+              initialLatitude: (extra['initialLatitude'] as num?)?.toDouble(),
+              initialLongitude: (extra['initialLongitude'] as num?)?.toDouble(),
+            );
+          }
+          return LocationPickerScreen(
+            packageId: extra is String ? extra : 'pkg_standard',
+          );
+        },
       ),
       GoRoute(
         path: '/review',

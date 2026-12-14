@@ -89,9 +89,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       }
     } on DioException catch (e) {
       if (mounted) {
-        setState(() => _error = e.response?.data['message'] ??
-            e.response?.data['error'] ??
-            'Verification failed');
+        final data = e.response?.data;
+        final msg = data is Map
+            ? (data['message'] ?? data['error'])?.toString()
+            : null;
+        setState(() => _error = msg ?? 'Verification failed. Please try again.');
       }
     } catch (_) {
       if (mounted) {

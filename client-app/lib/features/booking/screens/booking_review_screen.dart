@@ -91,6 +91,9 @@ class _ReviewBody extends StatefulWidget {
 
 class _ReviewBodyState extends State<_ReviewBody> {
   Map<String, dynamic>? _package;
+  late double _latitude;
+  late double _longitude;
+  late String _address;
   DateTime _selectedDate = DateTime.now();
   String _selectedSlot = 'Immediate (15 min)';
   bool _isCustomTime = false;
@@ -108,8 +111,35 @@ class _ReviewBodyState extends State<_ReviewBody> {
   @override
   void initState() {
     super.initState();
+    _latitude = widget.latitude;
+    _longitude = widget.longitude;
+    _address = widget.address;
     _package = widget.initialPackage ?? _defaultPackageSummary(widget.packageId);
     _loadPackage();
+  }
+
+  Future<void> _editLocation() async {
+    OrbitMotion.lightTap();
+    final result = await context.push<Map<String, dynamic>>(
+      '/location-picker',
+      extra: {
+        'packageId': widget.packageId,
+        'pickerOnly': true,
+        'initialAddress': _address,
+        'initialLatitude': _latitude,
+        'initialLongitude': _longitude,
+      },
+    );
+    if (result != null && mounted) {
+      setState(() {
+        _latitude = (result['latitude'] as num?)?.toDouble() ?? _latitude;
+        _longitude = (result['longitude'] as num?)?.toDouble() ?? _longitude;
+        final newAddr = result['address']?.toString();
+        if (newAddr != null && newAddr.trim().isNotEmpty) {
+          _address = newAddr.trim();
+        }
+      });
+    }
   }
 
   Map<String, dynamic> _defaultPackageSummary(String packageId) {
@@ -280,9 +310,9 @@ class _ReviewBodyState extends State<_ReviewBody> {
         '/bookings',
         data: {
           'packageId': targetPackageId,
-          'latitude': widget.latitude,
-          'longitude': widget.longitude,
-          'address': widget.address,
+          'latitude': _latitude,
+          'longitude': _longitude,
+          'address': _address,
           'bookingDate': scheduledDateTime.toUtc().toIso8601String(),
           'timeSlot': _selectedSlot,
         },
@@ -429,10 +459,31 @@ class _ReviewBodyState extends State<_ReviewBody> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Shoot location',
-                          style: OrbitTypography.captionSemiBold
-                              .copyWith(color: palette.textSecondary),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Shoot location',
+                              style: OrbitTypography.captionSemiBold
+                                  .copyWith(color: palette.textSecondary),
+                            ),
+                            GestureDetector(
+                              onTap: _editLocation,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(LucideIcons.pencil,
+                                      size: 13, color: palette.accent),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Edit',
+                                    style: OrbitTypography.captionSemiBold
+                                        .copyWith(color: palette.accent),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: OrbitSpacing.space8),
                         Row(
@@ -446,7 +497,7 @@ class _ReviewBodyState extends State<_ReviewBody> {
                             const SizedBox(width: OrbitSpacing.space8),
                             Expanded(
                               child: Text(
-                                widget.address,
+                                _address,
                                 style: OrbitTypography.body
                                     .copyWith(color: palette.textPrimary),
                               ),

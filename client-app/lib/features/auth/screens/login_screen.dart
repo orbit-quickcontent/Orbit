@@ -31,6 +31,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    apiClient.warmUp();
+  }
+
+  String _extractDioError(DioException e, String fallback) {
+    if (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout ||
+        e.type == DioExceptionType.sendTimeout) {
+      return 'Server is waking up and took too long to respond. Please try again.';
+    }
+    final data = e.response?.data;
+    if (data is Map) {
+      final msg = (data['error'] ?? data['message'])?.toString();
+      if (msg != null && msg.trim().isNotEmpty) return msg;
+    }
+    return fallback;
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
@@ -117,12 +137,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
     } on DioException catch (e) {
       if (mounted) {
-        final msg = e.response?.data is Map
-            ? (e.response?.data['error'] ?? e.response?.data['message'])
-                ?.toString()
-            : null;
-        setState(() =>
-            _error = msg ?? 'Unable to connect to server. Please try again.');
+        setState(() => _error = _extractDioError(
+            e, 'Unable to connect to server. Please try again.'));
       }
     } catch (_) {
       if (mounted) {
@@ -239,12 +255,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
     } on DioException catch (e) {
       if (mounted) {
-        final msg = e.response?.data is Map
-            ? (e.response?.data['error'] ?? e.response?.data['message'])
-                ?.toString()
-            : null;
-        setState(() => _error =
-            msg ?? 'Social sign-in failed. Please check your connection.');
+        setState(() => _error = _extractDioError(
+            e, 'Social sign-in failed. Please check your connection.'));
       }
     } catch (_) {
       if (mounted) {
@@ -286,9 +298,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } on DioException catch (e) {
       if (mounted) {
         setState(
-          () => _error = e.response?.data?['message'] ??
-              e.response?.data?['error'] ??
-              'Network error. Please try again.',
+          () => _error =
+              _extractDioError(e, 'Network error. Please try again.'),
         );
       }
     } catch (_) {

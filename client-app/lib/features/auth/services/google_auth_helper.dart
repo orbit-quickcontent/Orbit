@@ -32,7 +32,7 @@ String formatGoogleSignInError(Object error) {
   if (error is PlatformException) {
     final combined = '${error.code} ${error.message ?? ''} ${error.details ?? ''}';
     if (combined.contains('10') || combined.contains('DEVELOPER_ERROR')) {
-      return 'Google Sign-In config error (code 10): APK signing SHA-1 does not match Firebase OAuth client. Re-sign with orbit.keystore or register the build SHA-1 in Firebase.';
+      return 'Google Sign-In is unavailable on this APK build (SHA-1 mismatch). Please sign in with Email/Password or Email OTP below.';
     }
     if (combined.contains('12500')) {
       return 'Google Sign-In blocked by Google OAuth Consent Screen (code 12500): publish OAuth app or add this Google account under Test Users.';

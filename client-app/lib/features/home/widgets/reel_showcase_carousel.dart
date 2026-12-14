@@ -77,6 +77,8 @@ class OrbitReelShowcaseCarousel extends StatelessWidget {
       return Image.network(
         reel.thumbnailUrl!,
         fit: BoxFit.cover,
+        cacheWidth: 720,
+        filterQuality: FilterQuality.medium,
         errorBuilder: (_, __, ___) => fallback(),
       );
     }
@@ -84,6 +86,8 @@ class OrbitReelShowcaseCarousel extends StatelessWidget {
       return Image.asset(
         reel.imageAsset!,
         fit: BoxFit.cover,
+        cacheWidth: 720,
+        filterQuality: FilterQuality.medium,
         errorBuilder: (_, __, ___) => fallback(),
       );
     }
