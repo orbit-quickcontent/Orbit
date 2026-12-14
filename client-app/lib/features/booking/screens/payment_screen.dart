@@ -36,7 +36,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not confirm booking payment. Please try again.'),
+            content:
+                Text('Could not confirm booking payment. Please try again.'),
           ),
         );
       }
@@ -61,12 +62,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
           elevation: 0,
           scrolledUnderElevation: 0,
           leading: IconButton(
-            icon: Icon(LucideIcons.arrowLeft, size: 20, color: palette.textPrimary),
+            icon: Icon(LucideIcons.arrowLeft,
+                size: 20, color: palette.textPrimary),
             onPressed: () => context.pop(),
           ),
           title: Text(
             'Confirm booking',
-            style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+            style: OrbitTypography.sectionTitle
+                .copyWith(color: palette.textPrimary),
           ),
         ),
         body: SafeArea(
@@ -86,24 +89,28 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           color: palette.accent,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(LucideIcons.check, size: 26, color: palette.onAccent),
+                        child: Icon(LucideIcons.check,
+                            size: 26, color: palette.onAccent),
                       ),
                       const SizedBox(height: OrbitSpacing.space16),
                       Text(
                         'Booking confirmation',
-                        style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                        style: OrbitTypography.sectionTitle
+                            .copyWith(color: palette.textPrimary),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: OrbitSpacing.space4),
                       Text(
                         '$packageName package',
-                        style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                        style: OrbitTypography.bodySecondary
+                            .copyWith(color: palette.textSecondary),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: OrbitSpacing.space20),
                       Text(
                         '₹$priceDisplay',
-                        style: OrbitTypography.headline.copyWith(color: palette.textPrimary),
+                        style: OrbitTypography.headline
+                            .copyWith(color: palette.textPrimary),
                       ),
                       const SizedBox(height: OrbitSpacing.space20),
                       Container(
@@ -118,13 +125,15 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.shieldCheck, size: 14, color: palette.success),
+                            Icon(LucideIcons.shieldCheck,
+                                size: 14, color: palette.success),
                             const SizedBox(width: OrbitSpacing.space8),
                             Flexible(
                               child: Text(
                                 'Direct instant booking enabled',
                                 textAlign: TextAlign.center,
-                                style: OrbitTypography.captionSemiBold.copyWith(color: palette.success),
+                                style: OrbitTypography.captionSemiBold
+                                    .copyWith(color: palette.success),
                               ),
                             ),
                           ],
@@ -142,7 +151,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 const SizedBox(height: OrbitSpacing.space16),
                 Text(
                   'By confirming you agree to ORBIT\'s Terms & Privacy Policy.',
-                  style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                  style: OrbitTypography.caption
+                      .copyWith(color: palette.textSecondary),
                   textAlign: TextAlign.center,
                 ),
               ],

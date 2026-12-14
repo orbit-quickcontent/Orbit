@@ -89,17 +89,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             children: [
               Text(
                 'Theme',
-                style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                style: OrbitTypography.bodyBold
+                    .copyWith(color: palette.textPrimary),
               ),
               const SizedBox(height: OrbitSpacing.space4),
               Text(
                 'Choose between Black and Off-White appearance.',
-                style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                style: OrbitTypography.caption
+                    .copyWith(color: palette.textSecondary),
               ),
               const SizedBox(height: OrbitSpacing.space12),
               _ThemeSegmentedSelector(
                 currentMode: mode,
-                onChanged: (next) => modalRef.read(themeModeProvider.notifier).setThemeMode(next),
+                onChanged: (next) => modalRef
+                    .read(themeModeProvider.notifier)
+                    .setThemeMode(next),
               ),
               const SizedBox(height: OrbitSpacing.space20),
               Divider(color: palette.borderSubtle, height: 1),
@@ -110,11 +114,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 activeThumbColor: palette.onAccent,
                 title: Text(
                   'Booking updates',
-                  style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
+                  style: OrbitTypography.bodySemiBold
+                      .copyWith(color: palette.textPrimary),
                 ),
                 subtitle: Text(
                   'Arrival and edit-ready alerts',
-                  style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                  style: OrbitTypography.caption
+                      .copyWith(color: palette.textSecondary),
                 ),
                 value: _notificationsEnabled,
                 onChanged: (val) => _setPreference(_kPushNotificationsKey, val),
@@ -125,11 +131,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 activeThumbColor: palette.onAccent,
                 title: Text(
                   'Sound cues',
-                  style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
+                  style: OrbitTypography.bodySemiBold
+                      .copyWith(color: palette.textPrimary),
                 ),
                 subtitle: Text(
                   'Subtle confirmation chimes',
-                  style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                  style: OrbitTypography.caption
+                      .copyWith(color: palette.textSecondary),
                 ),
                 value: _soundEffectsEnabled,
                 onChanged: (val) => _setPreference(_kSoundEffectsKey, val),
@@ -154,12 +162,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             children: [
               Text(
                 'Your location is only shared with your assigned creator while a shoot is active.',
-                style: OrbitTypography.body.copyWith(color: palette.textPrimary),
+                style:
+                    OrbitTypography.body.copyWith(color: palette.textPrimary),
               ),
               const SizedBox(height: OrbitSpacing.space12),
               Text(
                 'Signed-in sessions use encrypted token storage on your device.',
-                style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                style: OrbitTypography.bodySecondary
+                    .copyWith(color: palette.textSecondary),
               ),
               const SizedBox(height: OrbitSpacing.space20),
               OrbitPrimaryButton(
@@ -187,12 +197,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             children: [
               Text(
                 'Need help with a booking or reel edit?',
-                style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                style: OrbitTypography.bodyBold
+                    .copyWith(color: palette.textPrimary),
               ),
               const SizedBox(height: OrbitSpacing.space8),
               Text(
                 'Creators typically arrive within 15 minutes of dispatch confirmation, and edits are delivered the same day.',
-                style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                style: OrbitTypography.bodySecondary
+                    .copyWith(color: palette.textSecondary),
               ),
               const SizedBox(height: OrbitSpacing.space16),
               Container(
@@ -204,12 +216,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(LucideIcons.mail, size: 18, color: palette.textPrimary),
+                    Icon(LucideIcons.mail,
+                        size: 18, color: palette.textPrimary),
                     const SizedBox(width: OrbitSpacing.space12),
                     Expanded(
                       child: Text(
                         'support@orbit-quickcontent.com',
-                        style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
+                        style: OrbitTypography.bodySemiBold
+                            .copyWith(color: palette.textPrimary),
                       ),
                     ),
                   ],
@@ -263,7 +277,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   Expanded(
                     child: Text(
                       'Profile',
-                      style: OrbitTypography.headline.copyWith(color: palette.textPrimary),
+                      style: OrbitTypography.headline
+                          .copyWith(color: palette.textPrimary),
                     ),
                   ),
                   Tooltip(
@@ -317,7 +332,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             color: palette.navBar,
                             shape: BoxShape.circle,
                             border: palette.navBarBorder != null
-                                ? Border.all(color: palette.navBarBorder!, width: 1)
+                                ? Border.all(
+                                    color: palette.navBarBorder!, width: 1)
                                 : null,
                           ),
                           child: Center(
@@ -336,14 +352,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             children: [
                               Text(
                                 displayName,
-                                style: OrbitTypography.cardTitle.copyWith(color: palette.textPrimary),
+                                style: OrbitTypography.cardTitle
+                                    .copyWith(color: palette.textPrimary),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 email,
-                                style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                                style: OrbitTypography.bodySecondary
+                                    .copyWith(color: palette.textSecondary),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -367,7 +385,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               // ── Settings Section ─────────────────────────────────────────────
               Text(
                 'Settings',
-                style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                style: OrbitTypography.sectionTitle
+                    .copyWith(color: palette.textPrimary),
               ),
               const SizedBox(height: OrbitSpacing.cardGap),
 
@@ -399,12 +418,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             children: [
                               Text(
                                 'Theme',
-                                style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                                style: OrbitTypography.bodyBold
+                                    .copyWith(color: palette.textPrimary),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 _themeLabel(themeMode),
-                                style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                                style: OrbitTypography.caption
+                                    .copyWith(color: palette.textSecondary),
                               ),
                             ],
                           ),
@@ -414,8 +435,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     const SizedBox(height: OrbitSpacing.space12),
                     _ThemeSegmentedSelector(
                       currentMode: themeMode,
-                      onChanged: (next) =>
-                          ref.read(themeModeProvider.notifier).setThemeMode(next),
+                      onChanged: (next) => ref
+                          .read(themeModeProvider.notifier)
+                          .setThemeMode(next),
                     ),
                   ],
                 ),
@@ -425,7 +447,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
               // ── Preferences & Support Links ──────────────────────────────────
               OrbitCard(
-                padding: const EdgeInsets.symmetric(vertical: OrbitSpacing.space4),
+                padding:
+                    const EdgeInsets.symmetric(vertical: OrbitSpacing.space4),
                 child: Column(
                   children: [
                     _SettingsTile(
@@ -572,7 +595,8 @@ class _ThemeOptionPill extends StatelessWidget {
             customBorder: const StadiumBorder(),
             onTap: onTap,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: OrbitSpacing.minTouchTarget),
+              constraints:
+                  const BoxConstraints(minHeight: OrbitSpacing.minTouchTarget),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: OrbitSpacing.space8,
@@ -589,7 +613,10 @@ class _ThemeOptionPill extends StatelessWidget {
                         label,
                         maxLines: 1,
                         softWrap: false,
-                        style: (isSelected ? OrbitTypography.captionBold : OrbitTypography.captionSemiBold).copyWith(
+                        style: (isSelected
+                                ? OrbitTypography.captionBold
+                                : OrbitTypography.captionSemiBold)
+                            .copyWith(
                           color: fg,
                         ),
                       ),
@@ -619,13 +646,15 @@ class _InfoRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+            style: OrbitTypography.bodySecondary
+                .copyWith(color: palette.textSecondary),
           ),
         ),
         const SizedBox(width: OrbitSpacing.space12),
         Text(
           value,
-          style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
+          style:
+              OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
         ),
       ],
     );
@@ -680,17 +709,20 @@ class _SettingsTile extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                        style: OrbitTypography.bodyBold
+                            .copyWith(color: palette.textPrimary),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         subtitle,
-                        style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                        style: OrbitTypography.caption
+                            .copyWith(color: palette.textSecondary),
                       ),
                     ],
                   ),
                 ),
-                Icon(LucideIcons.chevronRight, size: 18, color: palette.textSecondary),
+                Icon(LucideIcons.chevronRight,
+                    size: 18, color: palette.textSecondary),
               ],
             ),
           ),

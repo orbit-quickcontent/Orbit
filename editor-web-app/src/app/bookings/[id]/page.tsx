@@ -476,10 +476,10 @@ export default function BookingStudio({ params }: { params: Promise<{ id: string
   const activeStepIndex = stageInfo.isCompleted
     ? 3
     : (booking.status || "").toUpperCase() === "EDITING" || (booking.status || "").toUpperCase() === "QUALITY_CHECK"
-    ? 2
-    : (booking.status || "").toUpperCase() === "EDITOR_ASSIGNED"
-    ? 1
-    : 0;
+      ? 2
+      : (booking.status || "").toUpperCase() === "EDITOR_ASSIGNED"
+        ? 1
+        : 0;
 
   return (
     <div

@@ -27,7 +27,10 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
   int _userRating = 5;
   bool _ratingSubmitted = false;
   Timer? _eventPollingTimer;
-  String _lastEventSince = DateTime.now().subtract(const Duration(minutes: 5)).toUtc().toIso8601String();
+  String _lastEventSince = DateTime.now()
+      .subtract(const Duration(minutes: 5))
+      .toUtc()
+      .toIso8601String();
 
   @override
   void initState() {
@@ -88,7 +91,8 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
     final rawUrl = _booking?['masterReelUrl']?.toString().trim() ?? '';
     final uri = Uri.tryParse(rawUrl);
     if (uri != null && (uri.isScheme('http') || uri.isScheme('https'))) {
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (launched) return;
     }
     if (!mounted) return;
@@ -138,19 +142,23 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
             Expanded(
               child: Text(
                 'Cancel shoot?',
-                style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                style: OrbitTypography.sectionTitle
+                    .copyWith(color: palette.textPrimary),
               ),
             ),
           ],
         ),
         content: Text(
           'Are you sure you want to cancel this booking? A full refund will be processed to your original payment method.',
-          style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+          style: OrbitTypography.bodySecondary
+              .copyWith(color: palette.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Keep booking', style: OrbitTypography.bodySemiBold.copyWith(color: palette.textSecondary)),
+            child: Text('Keep booking',
+                style: OrbitTypography.bodySemiBold
+                    .copyWith(color: palette.textSecondary)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -164,7 +172,8 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
             },
             child: Text(
               'Yes, cancel',
-              style: OrbitTypography.bodyBold.copyWith(color: palette.textOnDark),
+              style:
+                  OrbitTypography.bodyBold.copyWith(color: palette.textOnDark),
             ),
           ),
         ],
@@ -181,7 +190,8 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
       OrbitMotion.successHaptic();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Shoot cancelled. Refund initiated to your wallet/card.'),
+          content:
+              Text('Shoot cancelled. Refund initiated to your wallet/card.'),
         ),
       );
       context.go('/home');
@@ -211,8 +221,10 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
     final pkg = _booking?['package'] as Map<String, dynamic>? ?? {};
     final partner = _booking?['partner'] as Map<String, dynamic>? ?? {};
     final partnerUser = partner['user'] as Map<String, dynamic>? ?? {};
-    final rawCreatorName = partnerUser['name']?.toString() ?? partner['displayName']?.toString();
-    final creatorName = OrbitFormat.capitalizeName(rawCreatorName, fallback: 'Assigned Creator');
+    final rawCreatorName =
+        partnerUser['name']?.toString() ?? partner['displayName']?.toString();
+    final creatorName = OrbitFormat.capitalizeName(rawCreatorName,
+        fallback: 'Assigned Creator');
 
     if (status == 'DELIVERED' || status == 'COMPLETED') {
       return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -229,7 +241,8 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
             ),
             title: Text(
               'Reel delivered',
-              style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+              style: OrbitTypography.sectionTitle
+                  .copyWith(color: palette.textPrimary),
             ),
           ),
           body: SafeArea(
@@ -257,17 +270,20 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                                     color: palette.accent,
                                     shape: BoxShape.circle,
                                   ),
-                                  child: Icon(LucideIcons.play, color: palette.onAccent, size: 28),
+                                  child: Icon(LucideIcons.play,
+                                      color: palette.onAccent, size: 28),
                                 ),
                                 const SizedBox(height: OrbitSpacing.space16),
                                 Text(
                                   'Tap to preview 9:16 reel',
-                                  style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                                  style: OrbitTypography.bodyBold
+                                      .copyWith(color: palette.textPrimary),
                                 ),
                                 const SizedBox(height: OrbitSpacing.space4),
                                 Text(
                                   '1080×1920 · 60 FPS · Master export',
-                                  style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                                  style: OrbitTypography.caption
+                                      .copyWith(color: palette.textSecondary),
                                 ),
                               ],
                             ),
@@ -276,12 +292,14 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                         const SizedBox(height: OrbitSpacing.space24),
                         Text(
                           'Your reel is ready.',
-                          style: OrbitTypography.headline.copyWith(color: palette.textPrimary),
+                          style: OrbitTypography.headline
+                              .copyWith(color: palette.textPrimary),
                         ),
                         const SizedBox(height: OrbitSpacing.space4),
                         Text(
                           'Edited with color grading and motion graphics.',
-                          style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                          style: OrbitTypography.bodySecondary
+                              .copyWith(color: palette.textSecondary),
                         ),
                         const SizedBox(height: OrbitSpacing.space24),
                         OrbitCard(
@@ -291,7 +309,8 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                                 _ratingSubmitted
                                     ? 'Rating submitted'
                                     : 'How was your experience with $creatorName?',
-                                style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                                style: OrbitTypography.bodyBold
+                                    .copyWith(color: palette.textPrimary),
                                 textAlign: TextAlign.center,
                               ),
                               const SizedBox(height: OrbitSpacing.space12),
@@ -303,7 +322,9 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                                   return IconButton(
                                     icon: Icon(
                                       LucideIcons.star,
-                                      color: filled ? palette.accent : palette.textDisabled,
+                                      color: filled
+                                          ? palette.accent
+                                          : palette.textDisabled,
                                       size: 28,
                                     ),
                                     onPressed: () => _submitRating(starNum),
@@ -343,12 +364,14 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
           elevation: 0,
           scrolledUnderElevation: 0,
           leading: IconButton(
-            icon: Icon(LucideIcons.arrowLeft, size: 20, color: palette.textPrimary),
+            icon: Icon(LucideIcons.arrowLeft,
+                size: 20, color: palette.textPrimary),
             onPressed: () => context.go('/home'),
           ),
           title: Text(
             'Booking status',
-            style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+            style: OrbitTypography.sectionTitle
+                .copyWith(color: palette.textPrimary),
           ),
           actions: [
             if (['PARTNER_ASSIGNED', 'EN_ROUTE'].contains(status))
@@ -379,7 +402,8 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                                 Expanded(
                                   child: Text(
                                     pkg['name'] ?? 'Reel shoot',
-                                    style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                                    style: OrbitTypography.sectionTitle
+                                        .copyWith(color: palette.textPrimary),
                                   ),
                                 ),
                                 const SizedBox(width: OrbitSpacing.space8),
@@ -389,10 +413,13 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                             const SizedBox(height: OrbitSpacing.space8),
                             Text(
                               _booking?['address'] ?? 'Confirmed location',
-                              style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                              style: OrbitTypography.bodySecondary
+                                  .copyWith(color: palette.textSecondary),
                             ),
                             if (partner.isNotEmpty) ...[
-                              Divider(color: palette.borderSubtle, height: OrbitSpacing.space20),
+                              Divider(
+                                  color: palette.borderSubtle,
+                                  height: OrbitSpacing.space20),
                               Row(
                                 children: [
                                   Container(
@@ -402,20 +429,26 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                                       color: palette.navBar,
                                       shape: BoxShape.circle,
                                     ),
-                                    child: Icon(LucideIcons.user, color: palette.textOnDark, size: 18),
+                                    child: Icon(LucideIcons.user,
+                                        color: palette.textOnDark, size: 18),
                                   ),
                                   const SizedBox(width: OrbitSpacing.space12),
                                   Expanded(
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Text(
                                           creatorName,
-                                          style: OrbitTypography.bodyBold.copyWith(color: palette.textPrimary),
+                                          style: OrbitTypography.bodyBold
+                                              .copyWith(
+                                                  color: palette.textPrimary),
                                         ),
                                         Text(
                                           'Assigned creator',
-                                          style: OrbitTypography.caption.copyWith(color: palette.textSecondary),
+                                          style: OrbitTypography.caption
+                                              .copyWith(
+                                                  color: palette.textSecondary),
                                         ),
                                       ],
                                     ),
@@ -429,7 +462,8 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                       const SizedBox(height: OrbitSpacing.space24),
                       Text(
                         'Shoot progression',
-                        style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                        style: OrbitTypography.sectionTitle
+                            .copyWith(color: palette.textPrimary),
                       ),
                       const SizedBox(height: OrbitSpacing.space12),
                       OrbitCard(
@@ -443,7 +477,8 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                   OrbitPrimaryButton(
                     label: 'Track creator live',
                     icon: LucideIcons.navigation,
-                    onPressed: () => context.push('/tracking/${widget.bookingId}'),
+                    onPressed: () =>
+                        context.push('/tracking/${widget.bookingId}'),
                   ),
                   const SizedBox(height: OrbitSpacing.space8),
                   OrbitSecondaryButton(
@@ -453,7 +488,8 @@ class _BookingStatusScreenState extends State<BookingStatusScreen> {
                     height: OrbitSpacing.minTouchTarget,
                     onPressed: _confirmCancelBooking,
                   ),
-                ] else if (['PENDING', 'DISPATCHING', 'CONFIRMED'].contains(status)) ...[
+                ] else if (['PENDING', 'DISPATCHING', 'CONFIRMED']
+                    .contains(status)) ...[
                   OrbitPrimaryButton(
                     label: 'Cancel shoot',
                     icon: LucideIcons.xCircle,

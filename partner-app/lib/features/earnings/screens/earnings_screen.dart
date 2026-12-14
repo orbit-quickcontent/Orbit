@@ -89,7 +89,8 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
           _availableBalance = (data['availableBalance'] as num?)?.toInt() ?? 0;
           _totalEarned = (data['totalEarned'] as num?)?.toInt() ?? 0;
           _totalWithdrawn = (data['totalWithdrawn'] as num?)?.toInt() ?? 0;
-          _completedProjects = (data['completedProjects'] as num?)?.toInt() ?? 0;
+          _completedProjects =
+              (data['completedProjects'] as num?)?.toInt() ?? 0;
           _rating = (data['rating'] as num?)?.toDouble() ?? 0.0;
           _bankAccountId = bank?['id']?.toString();
           _payoutLabel = upi.isNotEmpty
@@ -118,7 +119,8 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
       Navigator.pop(modalCtx);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Minimum ₹100 available balance required for withdrawal.'),
+          content:
+              Text('Minimum ₹100 available balance required for withdrawal.'),
         ),
       );
       return;
@@ -145,10 +147,12 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
       if (mounted) {
         if (modalCtx.mounted) Navigator.pop(modalCtx);
         final msg = e.response?.data is Map
-            ? (e.response?.data['message'] ?? e.response?.data['error'])?.toString()
+            ? (e.response?.data['message'] ?? e.response?.data['error'])
+                ?.toString()
             : null;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg ?? 'Withdrawal request failed. Please retry.')),
+          SnackBar(
+              content: Text(msg ?? 'Withdrawal request failed. Please retry.')),
         );
       }
     } finally {
@@ -163,7 +167,8 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
     OrbitBottomSheet.show(
       context: context,
       title: 'Instant Payout Withdrawal',
-      subtitle: 'Transfer settled shoot payouts directly to your linked payout account.',
+      subtitle:
+          'Transfer settled shoot payouts directly to your linked payout account.',
       child: Builder(
         builder: (modalCtx) => Column(
           mainAxisSize: MainAxisSize.min,
@@ -233,7 +238,8 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    _payoutLabel ?? 'No Bank or UPI ID linked yet. Add details in Profile.',
+                    _payoutLabel ??
+                        'No Bank or UPI ID linked yet. Add details in Profile.',
                     style: OrbitTypography.bodyMedium.copyWith(
                       color: palette.textSecondary,
                     ),
@@ -246,7 +252,9 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
               label: _bankAccountId == null
                   ? 'Add Bank / UPI in Profile'
                   : 'Confirm Instant Transfer',
-              icon: _bankAccountId == null ? Icons.settings_outlined : Icons.bolt_rounded,
+              icon: _bankAccountId == null
+                  ? Icons.settings_outlined
+                  : Icons.bolt_rounded,
               isLoading: _isWithdrawing,
               onPressed: () => _submitWithdrawal(modalCtx),
             ),
@@ -488,7 +496,8 @@ class _EarningsScreenState extends ConsumerState<EarningsScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _buildStatCol('Available', '₹$_availableBalance', palette),
+                      _buildStatCol(
+                          'Available', '₹$_availableBalance', palette),
                       Container(
                         width: 1,
                         height: 32,

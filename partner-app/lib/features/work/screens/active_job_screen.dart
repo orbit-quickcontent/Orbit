@@ -884,7 +884,8 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                                   icon: Icons.videocam_outlined,
                                   onPressed: _isUploadingFiles
                                       ? null
-                                      : () => _pickAndUploadVideos(fromCamera: true),
+                                      : () => _pickAndUploadVideos(
+                                          fromCamera: true),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -895,7 +896,8 @@ class _ActiveJobScreenState extends State<ActiveJobScreen> {
                                   isLoading: _isUploadingFiles,
                                   onPressed: _isUploadingFiles
                                       ? null
-                                      : () => _pickAndUploadVideos(fromCamera: false),
+                                      : () => _pickAndUploadVideos(
+                                          fromCamera: false),
                                 ),
                               ),
                             ],

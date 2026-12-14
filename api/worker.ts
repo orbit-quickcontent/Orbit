@@ -347,7 +347,7 @@ export default {
     const p = path.startsWith('/api/') ? path.substring(4) : path;
     let body: any = {};
     if (['POST', 'PUT', 'PATCH'].includes(method)) {
-      try { body = await request.json(); } catch (_) {}
+      try { body = await request.json(); } catch (_) { }
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -755,7 +755,7 @@ export default {
 
       for (const [, bk] of bookings) {
         if (partnerId && bk.partnerId === partnerId &&
-            ['PARTNER_ASSIGNED', 'EN_ROUTE', 'ARRIVED', 'SHOOTING', 'UPLOADING'].includes(bk.status)) {
+          ['PARTNER_ASSIGNED', 'EN_ROUTE', 'ARRIVED', 'SHOOTING', 'UPLOADING'].includes(bk.status)) {
           const pkg = PACKAGES.find(pk => pk.id === bk.packageId) || PACKAGES[0];
           activeJob = {
             bookingId: bk.id,
@@ -769,7 +769,7 @@ export default {
         }
 
         if (bk.status === 'PARTNER_OFFERED' && !bk.partnerId &&
-            !(partnerId && bk.declinedBy.includes(partnerId))) {
+          !(partnerId && bk.declinedBy.includes(partnerId))) {
           const pkg = PACKAGES.find(pk => pk.id === bk.packageId) || PACKAGES[0];
           pendingOffers.push({
             bookingId: bk.id,
@@ -1299,7 +1299,7 @@ export default {
             });
           }
         }
-      } catch (_) {}
+      } catch (_) { }
 
       const distanceKm = haversineKm(originLat, originLng, destLat, destLng);
       const distanceMeters = Math.round(distanceKm * 1000);
@@ -1334,7 +1334,7 @@ export default {
           const nomData: any = await nomRes.json();
           return json({ address: nomData?.display_name || `${lat.toFixed(4)}, ${lng.toFixed(4)}` });
         }
-      } catch (_) {}
+      } catch (_) { }
       return json({ address: `${lat.toFixed(4)}, ${lng.toFixed(4)}` });
     }
 
@@ -1351,7 +1351,7 @@ export default {
           const results: any = await nomRes.json();
           return json({ results: Array.isArray(results) ? results : [] });
         }
-      } catch (_) {}
+      } catch (_) { }
       return json({ results: [] });
     }
 

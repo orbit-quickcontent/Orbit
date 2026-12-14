@@ -107,14 +107,17 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
       }
 
       if (mounted) {
-        setState(() => _error = 'Unexpected response from server. Please retry.');
+        setState(
+            () => _error = 'Unexpected response from server. Please retry.');
       }
     } on DioException catch (e) {
       if (mounted) {
         final msg = e.response?.data is Map
-            ? (e.response?.data['error'] ?? e.response?.data['message'])?.toString()
+            ? (e.response?.data['error'] ?? e.response?.data['message'])
+                ?.toString()
             : null;
-        setState(() => _error = msg ?? 'Unable to connect to server. Please retry.');
+        setState(
+            () => _error = msg ?? 'Unable to connect to server. Please retry.');
       }
     } catch (_) {
       if (mounted) {
@@ -238,13 +241,15 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
     } on DioException catch (e) {
       if (mounted) {
         final msg = e.response?.data is Map
-            ? (e.response?.data['error'] ?? e.response?.data['message'])?.toString()
+            ? (e.response?.data['error'] ?? e.response?.data['message'])
+                ?.toString()
             : null;
         setState(() => _error = msg ?? 'Social sign-in failed. Please retry.');
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Social sign-in failed right now. Please try again.');
+        setState(() =>
+            _error = 'Social sign-in failed right now. Please try again.');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);

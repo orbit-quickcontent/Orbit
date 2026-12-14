@@ -71,16 +71,18 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       final data = res.data;
       if (data['accessToken'] != null) {
         await ref.read(authStateProvider.notifier).setAuthenticated(
-          accessToken: data['accessToken'],
-          refreshToken: data['refreshToken'],
-          user: data['user'],
-        );
+              accessToken: data['accessToken'],
+              refreshToken: data['refreshToken'],
+              user: data['user'],
+            );
         if (mounted) context.go('/personal-info');
       } else {
         setState(() => _error = data['message'] ?? 'Invalid verification code');
       }
     } on DioException catch (e) {
-      setState(() => _error = e.response?.data['message'] ?? e.response?.data['error'] ?? 'Verification failed');
+      setState(() => _error = e.response?.data['message'] ??
+          e.response?.data['error'] ??
+          'Verification failed');
     } finally {
       if (mounted) setState(() => _isVerifying = false);
     }
@@ -102,7 +104,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         );
       }
     } on DioException catch (e) {
-      setState(() => _error = e.response?.data['message'] ?? 'Failed to resend code');
+      setState(() =>
+          _error = e.response?.data['message'] ?? 'Failed to resend code');
     } finally {
       if (mounted) setState(() => _isResending = false);
     }
@@ -121,7 +124,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
           elevation: 0,
           scrolledUnderElevation: 0,
           leading: IconButton(
-            icon: Icon(LucideIcons.arrowLeft, size: 20, color: palette.textPrimary),
+            icon: Icon(LucideIcons.arrowLeft,
+                size: 20, color: palette.textPrimary),
             onPressed: () => context.pop(),
           ),
         ),
@@ -141,17 +145,20 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                     color: palette.accent,
                     borderRadius: OrbitRadius.input,
                   ),
-                  child: Icon(LucideIcons.mailCheck, color: palette.onAccent, size: 24),
+                  child: Icon(LucideIcons.mailCheck,
+                      color: palette.onAccent, size: 24),
                 ),
                 const SizedBox(height: OrbitSpacing.space20),
                 Text(
                   'Verify your email',
-                  style: OrbitTypography.headline.copyWith(color: palette.textPrimary),
+                  style: OrbitTypography.headline
+                      .copyWith(color: palette.textPrimary),
                 ),
                 const SizedBox(height: OrbitSpacing.space8),
                 Text(
                   'Enter the 6-digit code sent to ${widget.email}',
-                  style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                  style: OrbitTypography.bodySecondary
+                      .copyWith(color: palette.textSecondary),
                 ),
                 const SizedBox(height: OrbitSpacing.space24),
                 OrbitCard(
@@ -178,7 +185,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                         ),
                         enableActiveFill: true,
                         cursorColor: palette.textPrimary,
-                        textStyle: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                        textStyle: OrbitTypography.sectionTitle
+                            .copyWith(color: palette.textPrimary),
                         onChanged: (_) => setState(() => _error = null),
                         onCompleted: _verifyOtp,
                       ),
@@ -195,14 +203,17 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                     ),
                     child: Text(
                       _error!,
-                      style: OrbitTypography.captionSemiBold.copyWith(color: palette.danger),
+                      style: OrbitTypography.captionSemiBold
+                          .copyWith(color: palette.danger),
                     ),
                   ),
                 ],
                 const SizedBox(height: OrbitSpacing.space24),
                 OrbitPrimaryButton(
                   label: 'Verify code',
-                  onPressed: _isVerifying ? null : () => _verifyOtp(_otpController.text),
+                  onPressed: _isVerifying
+                      ? null
+                      : () => _verifyOtp(_otpController.text),
                   isLoading: _isVerifying,
                 ),
                 const SizedBox(height: OrbitSpacing.space16),
@@ -211,13 +222,16 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                     valueListenable: _resendCountdown,
                     builder: (context, countdown, _) {
                       return TextButton(
-                        onPressed: countdown == 0 && !_isResending ? _resendOtp : null,
+                        onPressed:
+                            countdown == 0 && !_isResending ? _resendOtp : null,
                         child: Text(
                           countdown > 0
                               ? 'Resend code in ${countdown}s'
                               : (_isResending ? 'Resending...' : 'Resend code'),
                           style: OrbitTypography.bodySemiBold.copyWith(
-                            color: countdown == 0 ? palette.textPrimary : palette.textSecondary,
+                            color: countdown == 0
+                                ? palette.textPrimary
+                                : palette.textSecondary,
                           ),
                         ),
                       );

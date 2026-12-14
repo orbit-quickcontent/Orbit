@@ -16,9 +16,12 @@ class PartnerApiClient {
   PartnerApiClient._internal() {
     _dio = Dio(BaseOptions(
       baseUrl: _kBase,
-      connectTimeout: const Duration(seconds: 12),
-      receiveTimeout: const Duration(seconds: 25),
-      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+      connectTimeout: const Duration(seconds: 20),
+      receiveTimeout: const Duration(seconds: 45),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
     ));
 
     _dio.interceptors.add(InterceptorsWrapper(
@@ -36,8 +39,13 @@ class PartnerApiClient {
           final refresh = await _storage.read(key: 'orbit_partner_refresh');
           if (refresh != null) {
             try {
-              final refreshDio = Dio(BaseOptions(baseUrl: _kBase));
-              final res = await refreshDio.post('/auth/refresh', data: {'refreshToken': refresh});
+              final refreshDio = Dio(BaseOptions(
+                baseUrl: _kBase,
+                connectTimeout: const Duration(seconds: 20),
+                receiveTimeout: const Duration(seconds: 45),
+              ));
+              final res = await refreshDio
+                  .post('/auth/refresh', data: {'refreshToken': refresh});
               final newToken = res.data['accessToken'];
               await _storage.write(key: 'orbit_partner_token', value: newToken);
               err.requestOptions.headers['Authorization'] = 'Bearer $newToken';
@@ -65,8 +73,10 @@ class PartnerApiClient {
     return await _dio.post(path, data: data);
   }
 
-  Future<Response> put(String path, {dynamic data}) => _dio.put(path, data: data);
-  Future<Response> patch(String path, {dynamic data}) => _dio.patch(path, data: data);
+  Future<Response> put(String path, {dynamic data}) =>
+      _dio.put(path, data: data);
+  Future<Response> patch(String path, {dynamic data}) =>
+      _dio.patch(path, data: data);
   Future<Response> delete(String path) => _dio.delete(path);
 }
 

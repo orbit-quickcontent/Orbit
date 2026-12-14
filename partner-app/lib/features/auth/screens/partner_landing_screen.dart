@@ -115,7 +115,8 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
     } on DioException catch (e) {
       if (mounted) {
         final msg = e.response?.data is Map
-            ? (e.response?.data['error'] ?? e.response?.data['message'])?.toString()
+            ? (e.response?.data['error'] ?? e.response?.data['message'])
+                ?.toString()
             : null;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -160,8 +161,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
           ),
           decoration: BoxDecoration(
             color: palette.surface,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(28)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             boxShadow: palette.sheetShadow,
           ),
           child: Column(
@@ -217,7 +217,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                 ],
               ),
               const SizedBox(height: 20),
-
               if (_loginError != null) ...[
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -250,7 +249,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                 ),
                 const SizedBox(height: 14),
               ],
-
               Text(
                 'Email',
                 style: OrbitTypography.labelMedium.copyWith(
@@ -271,7 +269,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                 ),
               ),
               const SizedBox(height: 14),
-
               Text(
                 'Password',
                 style: OrbitTypography.labelMedium.copyWith(
@@ -304,7 +301,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                 ),
               ),
               const SizedBox(height: 22),
-
               OrbitPrimaryButton(
                 label: 'Sign In',
                 icon: Icons.arrow_forward_rounded,
@@ -473,7 +469,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
               ],
             ),
             const SizedBox(height: 20),
-
             SizedBox(
               width: double.infinity,
               height: 50,
@@ -522,7 +517,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
               ),
             ),
             const SizedBox(height: 16),
-
             Row(
               children: [
                 Expanded(child: Divider(color: palette.divider)),
@@ -541,7 +535,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
               ],
             ),
             const SizedBox(height: 16),
-
             TextField(
               controller: nameCtrl,
               style: OrbitTypography.bodyLarge.copyWith(
@@ -567,7 +560,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
               ),
             ),
             const SizedBox(height: 18),
-
             OrbitAcceptButton(
               label: 'Continue Registration',
               icon: Icons.arrow_forward_rounded,
@@ -577,7 +569,8 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                 if (n.isEmpty || !e.contains('@')) {
                   ScaffoldMessenger.of(ctx).showSnackBar(
                     const SnackBar(
-                      content: Text('Please enter your full name and valid email address.'),
+                      content: Text(
+                          'Please enter your full name and valid email address.'),
                     ),
                   );
                   return;
@@ -787,7 +780,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                       ),
                     ),
                     const SizedBox(height: 18),
-
                     OrbitPrimaryButton(
                       label: 'Sign In as Partner',
                       icon: Icons.login_rounded,
@@ -801,7 +793,6 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                       onPressed: _showApplyModal,
                     ),
                     const SizedBox(height: 8),
-
                     Center(
                       child: TextButton(
                         onPressed: () {
@@ -953,7 +944,8 @@ class _CreatorScenePainter extends CustomPainter {
 
     // Destination Shoot Pin (Midnight Ink square badge)
     final destRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset(w * 0.74, h * 0.34), width: 26, height: 26),
+      Rect.fromCenter(
+          center: Offset(w * 0.74, h * 0.34), width: 26, height: 26),
       const Radius.circular(8),
     );
     canvas.drawRRect(destRect, Paint()..color = const Color(0xFF04061B));

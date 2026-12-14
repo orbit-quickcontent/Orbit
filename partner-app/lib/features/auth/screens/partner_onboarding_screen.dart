@@ -683,8 +683,10 @@ class _PartnerOnboardingScreenState
                           ),
                           onSave: () => setState(() {
                             _aadhaarInput = aadhaarCtrl.text.trim();
-                            _stepAadhaarDone =
-                                _aadhaarInput.replaceAll(RegExp(r'\D'), '').length == 12;
+                            _stepAadhaarDone = _aadhaarInput
+                                    .replaceAll(RegExp(r'\D'), '')
+                                    .length ==
+                                12;
                           }),
                         );
                       },

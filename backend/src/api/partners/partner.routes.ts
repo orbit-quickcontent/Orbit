@@ -109,11 +109,11 @@ router.put('/profile', authenticate, authorize('PARTNER'), async (req, res) => {
     ? JSON.stringify(equipment)
     : typeof equipment === 'string' && equipment.trim().length > 0
       ? JSON.stringify(
-          equipment
-            .split(',')
-            .map((item) => item.trim())
-            .filter(Boolean)
-        )
+        equipment
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean)
+      )
       : undefined;
 
   const updated = await prisma.partner.update({
@@ -427,15 +427,15 @@ router.get('/available-jobs', authenticate, authorize('PARTNER'), async (req, re
   res.json({
     activeJob: activeBooking
       ? {
-          id: activeBooking.id,
-          bookingId: activeBooking.id,
-          status: activeBooking.status,
-          packageName: activeBooking.package.name,
-          clientName: activeBooking.user?.name || 'ORBIT Client',
-          address: activeBooking.address,
-          latitude: activeBooking.latitude,
-          longitude: activeBooking.longitude,
-        }
+        id: activeBooking.id,
+        bookingId: activeBooking.id,
+        status: activeBooking.status,
+        packageName: activeBooking.package.name,
+        clientName: activeBooking.user?.name || 'ORBIT Client',
+        address: activeBooking.address,
+        latitude: activeBooking.latitude,
+        longitude: activeBooking.longitude,
+      }
       : null,
     jobs,
   });
@@ -460,9 +460,9 @@ router.get('/history', authenticate, authorize('PARTNER'), async (req, res) => {
     const durationMin =
       bk.shootingStartedAt && bk.shootingEndedAt
         ? Math.max(
-            1,
-            Math.round((bk.shootingEndedAt.getTime() - bk.shootingStartedAt.getTime()) / 60000)
-          )
+          1,
+          Math.round((bk.shootingEndedAt.getTime() - bk.shootingStartedAt.getTime()) / 60000)
+        )
         : null;
 
     return {

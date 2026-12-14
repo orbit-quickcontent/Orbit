@@ -57,9 +57,8 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
           _displayName = data['displayName']?.toString() ??
               user['name']?.toString() ??
               _displayName;
-          _phone = data['phone']?.toString() ??
-              user['phone']?.toString() ??
-              _phone;
+          _phone =
+              data['phone']?.toString() ?? user['phone']?.toString() ?? _phone;
           _operatingCity = data['city']?.toString() ?? _operatingCity;
           _equipmentText = parsedEq;
           if (bank != null) {
@@ -81,8 +80,7 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
     final nameCtrl = TextEditingController(text: _displayName);
     final phoneCtrl = TextEditingController(text: _phone);
     final cityCtrl = TextEditingController(text: _operatingCity);
-    final gearCtrl =
-        TextEditingController(text: _equipmentText);
+    final gearCtrl = TextEditingController(text: _equipmentText);
 
     OrbitBottomSheet.show(
       context: context,
@@ -154,7 +152,8 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Could not save profile changes. Please retry.'),
+                      content:
+                          Text('Could not save profile changes. Please retry.'),
                     ),
                   );
                 }
@@ -216,7 +215,8 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                     ),
                     IconButton(
                       onPressed: () => Navigator.pop(ctx),
-                      icon: Icon(Icons.close_rounded, color: palette.textSecondary),
+                      icon: Icon(Icons.close_rounded,
+                          color: palette.textSecondary),
                     ),
                   ],
                 ),
@@ -286,7 +286,8 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                     if (upi.isEmpty || !upi.contains('@')) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Enter a valid UPI ID (e.g. name@bank).'),
+                          content:
+                              Text('Enter a valid UPI ID (e.g. name@bank).'),
                         ),
                       );
                       return;
@@ -300,7 +301,8 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                           if (ifsc.isNotEmpty) 'ifscCode': ifsc,
                           'accountHolderName': _displayName.isNotEmpty
                               ? _displayName
-                              : (ref.read(partnerAuthProvider).name ?? 'ORBIT Partner'),
+                              : (ref.read(partnerAuthProvider).name ??
+                                  'ORBIT Partner'),
                         },
                       );
                       final saved = res.data?['bankAccount'] as Map?;
@@ -308,22 +310,27 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                       setState(() {
                         _upiId = saved?['upiId']?.toString() ?? upi;
                         _bankName = saved?['bankName']?.toString() ??
-                            (bankLabel.isNotEmpty ? bankLabel : 'UPI Instant Transfer');
+                            (bankLabel.isNotEmpty
+                                ? bankLabel
+                                : 'UPI Instant Transfer');
                         _ifscCode = saved?['ifscCode']?.toString() ?? ifsc;
-                        _bankAccountId = saved?['id']?.toString() ?? _bankAccountId;
+                        _bankAccountId =
+                            saved?['id']?.toString() ?? _bankAccountId;
                         _instantPayoutEnabled = tempInstant;
                       });
                       if (ctx.mounted) Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Payout details saved to your Orbit account.'),
+                          content: Text(
+                              'Payout details saved to your Orbit account.'),
                         ),
                       );
                     } catch (_) {
                       if (mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Could not save payout details. Check format & connection.'),
+                            content: Text(
+                                'Could not save payout details. Check format & connection.'),
                           ),
                         );
                       }
@@ -440,7 +447,8 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(ctx),
-                    icon: Icon(Icons.close_rounded, color: palette.textSecondary),
+                    icon:
+                        Icon(Icons.close_rounded, color: palette.textSecondary),
                   ),
                 ],
               ),
@@ -735,7 +743,8 @@ class _PartnerProfileScreenState extends ConsumerState<PartnerProfileScreen> {
     final partnerId = rawId.isNotEmpty
         ? rawId.substring(0, rawId.length >= 8 ? 8 : rawId.length).toUpperCase()
         : 'UNLINKED';
-    final cityLabel = _operatingCity.isNotEmpty ? _operatingCity : 'Set base city';
+    final cityLabel =
+        _operatingCity.isNotEmpty ? _operatingCity : 'Set base city';
 
     final initials = name.isNotEmpty
         ? name

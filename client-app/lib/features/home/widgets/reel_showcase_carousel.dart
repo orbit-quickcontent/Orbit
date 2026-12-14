@@ -61,7 +61,7 @@ class OrbitReelShowcaseCarousel extends StatelessWidget {
     this.onBookNow,
   });
 
-Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
+  Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
     Widget fallback() => Container(
           color: palette.surfaceMuted,
           child: Center(
@@ -105,10 +105,12 @@ Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
     showModalBottomSheet(
       context: context,
       useRootNavigator: true,
-      backgroundColor: palette.isDark ? palette.surfaceElevated : palette.surface,
+      backgroundColor:
+          palette.isDark ? palette.surfaceElevated : palette.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(OrbitRadius.r20)),
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(OrbitRadius.r20)),
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -197,13 +199,15 @@ Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
                 const SizedBox(height: OrbitSpacing.space20),
                 Text(
                   reel.title,
-                  style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+                  style: OrbitTypography.sectionTitle
+                      .copyWith(color: palette.textPrimary),
                 ),
                 const SizedBox(height: OrbitSpacing.space8),
                 Row(
                   children: [
                     if (reel.rating != null) ...[
-                      Icon(LucideIcons.star, size: 16, color: palette.textPrimary),
+                      Icon(LucideIcons.star,
+                          size: 16, color: palette.textPrimary),
                       const SizedBox(width: OrbitSpacing.space4),
                     ],
                     Expanded(
@@ -211,7 +215,8 @@ Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
                         reel.rating != null
                             ? '${reel.rating!.toStringAsFixed(1)} · Shot by ${reel.creatorName}'
                             : 'Shot by ${reel.creatorName}',
-                        style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+                        style: OrbitTypography.bodySecondary
+                            .copyWith(color: palette.textSecondary),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -251,18 +256,21 @@ Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.sidePadding),
+        padding:
+            const EdgeInsets.symmetric(horizontal: OrbitSpacing.sidePadding),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: List.generate(
             3,
             (index) => Padding(
-              padding: EdgeInsets.only(right: index < 2 ? OrbitSpacing.cardGap : 0),
+              padding:
+                  EdgeInsets.only(right: index < 2 ? OrbitSpacing.cardGap : 0),
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  OrbitLoadingSkeleton(width: 152, height: 270, borderRadius: OrbitRadius.r20),
+                  OrbitLoadingSkeleton(
+                      width: 152, height: 270, borderRadius: OrbitRadius.r20),
                   SizedBox(height: OrbitSpacing.space8),
                   OrbitLoadingSkeleton(width: 96, height: 12, borderRadius: 6),
                   SizedBox(height: OrbitSpacing.space4),
@@ -277,7 +285,8 @@ Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
 
     if (reels.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: OrbitSpacing.sidePadding),
+        padding:
+            const EdgeInsets.symmetric(horizontal: OrbitSpacing.sidePadding),
         child: OrbitCard(
           padding: const EdgeInsets.all(OrbitSpacing.space24),
           child: SizedBox(
@@ -286,7 +295,8 @@ Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
               reels.isEmpty
                   ? 'Delivered reels from shoots near you will appear here.'
                   : 'No reels in this category yet.',
-              style: OrbitTypography.bodySecondary.copyWith(color: palette.textSecondary),
+              style: OrbitTypography.bodySecondary
+                  .copyWith(color: palette.textSecondary),
               textAlign: TextAlign.center,
             ),
           ),
@@ -306,7 +316,8 @@ Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
         children: List.generate(reels.length, (index) {
           final reel = reels[index];
           return Padding(
-            padding: EdgeInsets.only(right: index < reels.length - 1 ? OrbitSpacing.cardGap : 0),
+            padding: EdgeInsets.only(
+                right: index < reels.length - 1 ? OrbitSpacing.cardGap : 0),
             child: SizedBox(
               width: cardWidth,
               child: Column(
@@ -333,7 +344,10 @@ Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
                                 gradient: LinearGradient(
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
-                                  colors: [Colors.transparent, Color(0x9904061B)],
+                                  colors: [
+                                    Colors.transparent,
+                                    Color(0x9904061B)
+                                  ],
                                 ),
                               ),
                             ),
@@ -373,7 +387,8 @@ Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
                                   ),
                                   child: Text(
                                     reel.duration,
-                                    style: OrbitTypography.captionSemiBold.copyWith(
+                                    style: OrbitTypography.captionSemiBold
+                                        .copyWith(
                                       color: palette.textOnDark,
                                     ),
                                   ),
@@ -396,10 +411,12 @@ Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
                                           size: 12,
                                           color: palette.textOnDark,
                                         ),
-                                        const SizedBox(width: OrbitSpacing.space4),
+                                        const SizedBox(
+                                            width: OrbitSpacing.space4),
                                         Text(
                                           reel.rating!.toStringAsFixed(1),
-                                          style: OrbitTypography.captionSemiBold.copyWith(
+                                          style: OrbitTypography.captionSemiBold
+                                              .copyWith(
                                             color: palette.textOnDark,
                                           ),
                                         ),
@@ -424,14 +441,16 @@ Widget _buildReelBackdrop(SampleReelItem reel, OrbitPalette palette) {
                   const SizedBox(height: OrbitSpacing.space8),
                   Text(
                     reel.category,
-                    style: OrbitTypography.captionSemiBold.copyWith(color: palette.textSecondary),
+                    style: OrbitTypography.captionSemiBold
+                        .copyWith(color: palette.textSecondary),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     reel.title,
-                    style: OrbitTypography.bodySemiBold.copyWith(color: palette.textPrimary),
+                    style: OrbitTypography.bodySemiBold
+                        .copyWith(color: palette.textPrimary),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),

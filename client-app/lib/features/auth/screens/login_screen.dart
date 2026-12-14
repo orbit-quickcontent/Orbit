@@ -111,18 +111,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       }
 
       if (mounted) {
-        setState(() => _error = 'Unexpected response from server. Please try again.');
+        setState(() =>
+            _error = 'Unexpected response from server. Please try again.');
       }
     } on DioException catch (e) {
       if (mounted) {
         final msg = e.response?.data is Map
-            ? (e.response?.data['error'] ?? e.response?.data['message'])?.toString()
+            ? (e.response?.data['error'] ?? e.response?.data['message'])
+                ?.toString()
             : null;
-        setState(() => _error = msg ?? 'Unable to connect to server. Please try again.');
+        setState(() =>
+            _error = msg ?? 'Unable to connect to server. Please try again.');
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Unable to sign in right now. Please try again.');
+        setState(
+            () => _error = 'Unable to sign in right now. Please try again.');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -235,13 +239,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } on DioException catch (e) {
       if (mounted) {
         final msg = e.response?.data is Map
-            ? (e.response?.data['error'] ?? e.response?.data['message'])?.toString()
+            ? (e.response?.data['error'] ?? e.response?.data['message'])
+                ?.toString()
             : null;
-        setState(() => _error = msg ?? 'Social sign-in failed. Please check your connection.');
+        setState(() => _error =
+            msg ?? 'Social sign-in failed. Please check your connection.');
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Social sign-in failed right now. Please try again.');
+        setState(() =>
+            _error = 'Social sign-in failed right now. Please try again.');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);

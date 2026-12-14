@@ -127,8 +127,7 @@ class _IncomingBookingScreenState extends State<IncomingBookingScreen> {
     final rawDistance = booking['distanceKm'] as num?;
     final distanceKm = rawDistance?.toDouble();
     final durationMin = (booking['shootDurationMin'] as num?)?.toInt();
-    final address =
-        booking['address']?.toString() ?? 'Confirmed Shoot Venue';
+    final address = booking['address']?.toString() ?? 'Confirmed Shoot Venue';
     final locationName = booking['locationName']?.toString() ?? address;
     final clientName = booking['clientName']?.toString() ??
         booking['user']?['name']?.toString() ??
