@@ -29,10 +29,8 @@ final partnerRouterProvider = Provider<GoRouter>((ref) {
           loc == '/landing' ||
           loc == '/permissions';
 
-      // Not logged in -> send to landing (which is the auth hub)
+      // Not logged in -> send to landing unless navigating within auth routes
       if (!isLoggedIn && !isAuthRoute) return '/landing';
-      // /login redirects to /landing (landing is the single auth entry point)
-      if (!isLoggedIn && loc == '/login') return '/landing';
       // Logged in but needs onboarding -> send to onboarding
       if (isLoggedIn && needsOnboarding && loc != '/onboarding' && !isAuthRoute) return '/onboarding';
       // Logged in and done onboarding -> skip auth screens
@@ -43,8 +41,27 @@ final partnerRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
       GoRoute(path: '/landing', builder: (_, __) => const PartnerLandingScreen()),
       GoRoute(path: '/permissions', builder: (_, __) => const PermissionScreen()),
-      GoRoute(path: '/login', builder: (_, __) => const PartnerLoginScreen()),
-      GoRoute(path: '/otp', builder: (ctx, state) => PartnerOtpScreen(email: state.extra as String)),
+      GoRoute(
+        path: '/login',
+        builder: (ctx, state) {
+          final args = state.extra is Map
+              ? Map<String, dynamic>.from(state.extra as Map)
+              : null;
+          return PartnerLoginScreen(
+            initialName: args?['name']?.toString(),
+            initialEmail: args?['email']?.toString(),
+            startSignUp: args?['isSignUp'] == true,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/otp',
+        builder: (ctx, state) {
+          final email = state.extra is String ? (state.extra as String).trim() : '';
+          if (email.isEmpty) return const PartnerLoginScreen();
+          return PartnerOtpScreen(email: email);
+        },
+      ),
       GoRoute(path: '/onboarding', builder: (_, __) => const PartnerOnboardingScreen()),
       GoRoute(path: '/work', builder: (_, __) => const AvailableWorkScreen()),
       GoRoute(path: '/available-work', builder: (_, __) => const AvailableWorkScreen()),

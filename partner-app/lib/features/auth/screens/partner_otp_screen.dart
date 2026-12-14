@@ -86,9 +86,15 @@ class _PartnerOtpScreenState extends ConsumerState<PartnerOtpScreen> {
         setState(() => _error = data['message'] ?? 'Invalid verification code');
       }
     } on DioException catch (e) {
-      setState(() => _error = e.response?.data['message'] ??
-          e.response?.data['error'] ??
-          'Verification failed');
+      if (mounted) {
+        setState(() => _error = e.response?.data['message'] ??
+            e.response?.data['error'] ??
+            'Verification failed');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Verification failed. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _isVerifying = false);
     }
@@ -189,24 +195,6 @@ class _PartnerOtpScreenState extends ConsumerState<PartnerOtpScreen> {
                 onPressed:
                     _isVerifying ? null : () => _verify(_otpController.text),
                 isLoading: _isVerifying,
-              ),
-              const SizedBox(height: 12),
-              Center(
-                child: TextButton.icon(
-                  onPressed: () {
-                    _otpController.text = '123456';
-                    _verify('123456');
-                  },
-                  icon:
-                      Icon(Icons.flash_on, size: 15, color: palette.accentText),
-                  label: Text(
-                    'Auto-Fill Master OTP (123456)',
-                    style: OrbitTypography.labelMedium.copyWith(
-                      color: palette.accentText,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
               ),
               const SizedBox(height: 20),
               Center(

@@ -59,6 +59,13 @@ async function ensureRoleProfile(
   displayName: string
 ) {
   let updated = false;
+  if (role === 'PARTNER' && !isPrivilegedRole(user.role) && user.role !== 'PARTNER') {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { role: 'PARTNER' },
+    });
+    user.role = 'PARTNER';
+  }
   if (role === 'PARTNER' && !user.partner) {
     const partner = await prisma.partner.create({
       data: {
@@ -326,6 +333,8 @@ router.post('/send-otp', rateLimits.sendOtp, async (req, res) => {
     phone: z.string().optional(),
     to: z.string().optional(),
     channel: z.enum(['whatsapp', 'sms', 'auto']).optional(),
+    role: z.enum(['CLIENT', 'PARTNER']).optional().default('CLIENT'),
+    name: z.string().optional(),
   });
 
   const parsed = schema.safeParse(req.body);
@@ -334,13 +343,20 @@ router.post('/send-otp', rateLimits.sendOtp, async (req, res) => {
     return;
   }
 
-  const target = parsed.data.to || parsed.data.email || parsed.data.phone;
-  if (!target) {
+  const rawTarget = parsed.data.to || parsed.data.email || parsed.data.phone;
+  if (!rawTarget || !rawTarget.trim()) {
     res.status(400).json({ error: 'Please provide a phone number or email address' });
     return;
   }
 
-  const result = await sendOTP(target, req.ip);
+  const target = rawTarget.includes('@')
+    ? rawTarget.trim().toLowerCase()
+    : rawTarget.trim();
+
+  const result = await sendOTP(target, req.ip, {
+    role: parsed.data.role,
+    name: parsed.data.name,
+  });
   res.json(result);
 });
 
@@ -351,25 +367,32 @@ router.post('/verify-otp', rateLimits.verifyOtp, async (req, res) => {
     phone: z.string().optional(),
     to: z.string().optional(),
     otp: z.string().length(6),
-    totp: z.string().length(6).optional()
+    totp: z.string().length(6).optional(),
+    role: z.enum(['CLIENT', 'PARTNER']).optional().default('CLIENT'),
+    name: z.string().optional(),
   });
   const parsed = schema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: 'Invalid request' }); return; }
 
-  const target = parsed.data.to || parsed.data.email || parsed.data.phone;
-  if (!target) {
+  const rawTarget = parsed.data.to || parsed.data.email || parsed.data.phone;
+  if (!rawTarget || !rawTarget.trim()) {
     res.status(400).json({ error: 'Please provide the phone number or email to verify' });
     return;
   }
 
+  const target = rawTarget.includes('@')
+    ? rawTarget.trim().toLowerCase()
+    : rawTarget.trim();
+
   const result = await verifyOTP(target, parsed.data.otp);
   if (!result.success) { res.status(400).json(result); return; }
 
-  const user = await prisma.user.findUnique({
+  let user = await prisma.user.findUnique({
     where: { id: result.userId! },
     include: { partner: true, editor: true },
   });
   if (!user) { res.status(404).json({ error: 'User not found' }); return; }
+  if (!user.isActive) { res.status(403).json({ error: 'Account is disabled' }); return; }
 
   // Check 2FA if enabled
   if (user.twoFactorEnabled) {
@@ -382,6 +405,20 @@ router.post('/verify-otp', rateLimits.verifyOtp, async (req, res) => {
       res.status(401).json({ error: 'Invalid 2FA token' });
       return;
     }
+  }
+
+  if (parsed.data.role === 'PARTNER') {
+    if (isPrivilegedRole(user.role)) {
+      res.status(403).json({
+        error: 'Privileged accounts must sign in with email and password.',
+      });
+      return;
+    }
+    user = await ensureRoleProfile(
+      user,
+      'PARTNER',
+      parsed.data.name?.trim() || user.name || target.split('@')[0] || 'Orbit Partner'
+    );
   }
 
   logger.info({ userId: user.id, role: user.role }, 'User logged in via OTP');

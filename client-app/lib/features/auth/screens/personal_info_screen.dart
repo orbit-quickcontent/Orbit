@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/api_client.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../shared/widgets/orbit_button.dart';
 import '../../../shared/widgets/orbit_card.dart';
+import '../providers/auth_provider.dart';
 
-class PersonalInfoScreen extends StatefulWidget {
+class PersonalInfoScreen extends ConsumerStatefulWidget {
   const PersonalInfoScreen({super.key});
 
   @override
-  State<PersonalInfoScreen> createState() => _PersonalInfoScreenState();
+  ConsumerState<PersonalInfoScreen> createState() => _PersonalInfoScreenState();
 }
 
-class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
+class _PersonalInfoScreenState extends ConsumerState<PersonalInfoScreen> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
@@ -62,8 +64,10 @@ class _PersonalInfoScreenState extends State<PersonalInfoScreen> {
         'address': address,
         'persona': _personas[_selectedPersonaIndex]['name'],
       });
+      await ref.read(authStateProvider.notifier).updateDisplayName(formattedName);
       if (mounted) context.go('/home');
     } catch (_) {
+      await ref.read(authStateProvider.notifier).updateDisplayName(formattedName);
       if (mounted) context.go('/home');
     } finally {
       if (mounted) setState(() => _isLoading = false);

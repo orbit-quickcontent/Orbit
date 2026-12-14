@@ -65,24 +65,38 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       final res = await apiClient.post('/auth/verify-otp', data: {
         'email': widget.email,
         'otp': otp,
+        'role': 'CLIENT',
       });
 
       if (!mounted) return;
       final data = res.data;
       if (data['accessToken'] != null) {
+        final userMap = data['user'] is Map
+            ? Map<String, dynamic>.from(data['user'] as Map)
+            : <String, dynamic>{'email': widget.email, 'role': 'CLIENT'};
         await ref.read(authStateProvider.notifier).setAuthenticated(
               accessToken: data['accessToken'],
-              refreshToken: data['refreshToken'],
-              user: data['user'],
+              refreshToken: data['refreshToken'] ?? '',
+              user: userMap,
             );
-        if (mounted) context.go('/personal-info');
+        final hasName = (userMap['name'] ?? '').toString().trim().isNotEmpty;
+        final hasPhone = (userMap['phone'] ?? '').toString().trim().isNotEmpty;
+        if (mounted) {
+          context.go((hasName && hasPhone) ? '/home' : '/personal-info');
+        }
       } else {
         setState(() => _error = data['message'] ?? 'Invalid verification code');
       }
     } on DioException catch (e) {
-      setState(() => _error = e.response?.data['message'] ??
-          e.response?.data['error'] ??
-          'Verification failed');
+      if (mounted) {
+        setState(() => _error = e.response?.data['message'] ??
+            e.response?.data['error'] ??
+            'Verification failed');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Verification failed. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _isVerifying = false);
     }
@@ -96,7 +110,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     });
 
     try {
-      await apiClient.post('/auth/send-otp', data: {'email': widget.email});
+      await apiClient.post(
+        '/auth/send-otp',
+        data: {'email': widget.email, 'role': 'CLIENT'},
+      );
       _startResendTimer();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -104,8 +121,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         );
       }
     } on DioException catch (e) {
-      setState(() =>
-          _error = e.response?.data['message'] ?? 'Failed to resend code');
+      if (mounted) {
+        setState(() =>
+            _error = e.response?.data['message'] ?? 'Failed to resend code');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Failed to resend code. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _isResending = false);
     }

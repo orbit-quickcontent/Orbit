@@ -56,7 +56,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/otp',
-        builder: (ctx, state) => OtpScreen(email: state.extra as String),
+        builder: (ctx, state) {
+          final email = state.extra is String ? (state.extra as String).trim() : '';
+          if (email.isEmpty) return const LoginScreen();
+          return OtpScreen(email: email);
+        },
       ),
       GoRoute(
         path: '/personal-info',

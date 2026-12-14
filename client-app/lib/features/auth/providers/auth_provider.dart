@@ -101,6 +101,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
   }
 
+  Future<void> updateDisplayName(String name) async {
+    final formattedName =
+        name.trim().isNotEmpty ? OrbitFormat.capitalizeName(name) : '';
+    if (formattedName.isEmpty) return;
+    await _storage.write(key: 'orbit_user_name', value: formattedName);
+    state = state.copyWith(name: formattedName);
+  }
+
   Future<void> logout() async {
     await _storage.deleteAll();
     state = const AuthState();

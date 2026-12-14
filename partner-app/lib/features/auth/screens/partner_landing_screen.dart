@@ -48,13 +48,14 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
     super.dispose();
   }
 
-  Future<void> _executeLogin(
+  Future<String?> _executeLogin(
     String email,
     String name, {
     bool skipOnboarding = false,
     String? provider,
     String? avatar,
     String? idToken,
+    bool showSnackBarOnError = true,
   }) async {
     final router = GoRouter.of(context);
     final normalizedEmail = email.trim().toLowerCase();
@@ -102,38 +103,34 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
         } else {
           router.go('/onboarding');
         }
-        return;
+        return null;
       }
 
-      if (mounted) {
+      const fallbackMsg = 'Unexpected sign-in response. Please retry.';
+      if (mounted && showSnackBarOnError) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Unexpected sign-in response. Please retry.'),
-          ),
+          const SnackBar(content: Text(fallbackMsg)),
         );
       }
+      return fallbackMsg;
     } on DioException catch (e) {
-      if (mounted) {
-        final msg = e.response?.data is Map
-            ? (e.response?.data['error'] ?? e.response?.data['message'])
-                ?.toString()
-            : null;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              msg ?? 'Unable to connect to server. Check your connection.',
-            ),
-          ),
-        );
+      final msg = (e.response?.data is Map
+              ? (e.response?.data['error'] ?? e.response?.data['message'])
+                  ?.toString()
+              : null) ??
+          'Unable to connect to server. Check your connection.';
+      if (mounted && showSnackBarOnError) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       }
+      return msg;
     } catch (_) {
-      if (mounted) {
+      const msg = 'Unable to sign in right now. Please try again.';
+      if (mounted && showSnackBarOnError) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Unable to sign in right now. Please try again.'),
-          ),
+          const SnackBar(content: Text(msg)),
         );
       }
+      return msg;
     }
   }
 
@@ -324,12 +321,20 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                           _loginError = null;
                         });
                         HapticFeedback.mediumImpact();
-                        Navigator.of(ctx).pop();
-                        await _executeLogin(
+                        final errorMsg = await _executeLogin(
                           email,
                           email.split('@')[0],
                           skipOnboarding: true,
+                          showSnackBarOnError: false,
                         );
+                        if (ctx.mounted && errorMsg == null) {
+                          Navigator.of(ctx).pop();
+                        } else if (ctx.mounted) {
+                          setModalState(() {
+                            _isLoading = false;
+                            _loginError = errorMsg;
+                          });
+                        }
                         if (mounted) setState(() => _isLoading = false);
                       },
               ),
@@ -576,7 +581,7 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                   return;
                 }
                 Navigator.of(ctx).pop();
-                context.go('/login');
+                context.go('/login', extra: {'name': n, 'email': e, 'isSignUp': true});
               },
             ),
           ],

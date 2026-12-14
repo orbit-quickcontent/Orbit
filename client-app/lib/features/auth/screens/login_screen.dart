@@ -39,7 +39,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   bool _isValidEmail(String email) =>
-      RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email);
+      RegExp(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$')
+          .hasMatch(email);
 
   Future<void> _submitPasswordAuth() async {
     final identifier = _emailController.text.trim();
@@ -179,14 +180,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         defaultTargetPlatform != TargetPlatform.macOS) {
       setState(() {
         _error =
-            'Apple Sign-In is only available on Apple devices. Please sign in with email or guest login below.';
+            'Apple Sign-In is only available on Apple devices. Please sign in with Google, Email/Password, or Email OTP below.';
       });
       return;
     }
 
     setState(() {
       _error =
-          'Apple Sign-In requires an iOS capability profile. Please use email or guest login below.';
+          'Apple Sign-In requires an iOS capability profile. Please use Google, Email/Password, or Email OTP below.';
     });
   }
 
@@ -271,7 +272,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final res = await apiClient.post(
         '/auth/send-otp',
-        data: {'email': email},
+        data: {'email': email, 'role': 'CLIENT'},
       );
       if (!mounted) return;
       if (res.data['success'] == true) {
@@ -283,11 +284,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         );
       }
     } on DioException catch (e) {
-      setState(
-        () => _error = e.response?.data?['message'] ??
-            e.response?.data?['error'] ??
-            'Network error. Please try again.',
-      );
+      if (mounted) {
+        setState(
+          () => _error = e.response?.data?['message'] ??
+              e.response?.data?['error'] ??
+              'Network error. Please try again.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Unable to send verification code right now.');
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -469,6 +476,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       TextField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) {
+                          if (!_isLoading) _submitPasswordAuth();
+                        },
                         style: OrbitTypography.body
                             .copyWith(color: palette.textPrimary),
                         decoration: InputDecoration(

@@ -12,7 +12,16 @@ import '../providers/partner_auth_provider.dart';
 import '../services/google_auth_helper.dart';
 
 class PartnerLoginScreen extends ConsumerStatefulWidget {
-  const PartnerLoginScreen({super.key});
+  final String? initialName;
+  final String? initialEmail;
+  final bool startSignUp;
+
+  const PartnerLoginScreen({
+    super.key,
+    this.initialName,
+    this.initialEmail,
+    this.startSignUp = false,
+  });
 
   @override
   ConsumerState<PartnerLoginScreen> createState() => _PartnerLoginScreenState();
@@ -28,6 +37,18 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
   bool _obscurePassword = true;
   bool _isLoading = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _isSignUp = widget.startSignUp;
+    if (widget.initialName != null && widget.initialName!.trim().isNotEmpty) {
+      _nameController.text = widget.initialName!.trim();
+    }
+    if (widget.initialEmail != null && widget.initialEmail!.trim().isNotEmpty) {
+      _emailController.text = widget.initialEmail!.trim();
+    }
+  }
 
   @override
   void dispose() {
@@ -82,6 +103,9 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
 
       final data = res.data;
       if (data != null && data['accessToken'] != null) {
+        final rawPartner = data['partner'] is Map
+            ? Map<String, dynamic>.from(data['partner'] as Map)
+            : null;
         await ref.read(partnerAuthProvider.notifier).setAuthenticated(
               accessToken: data['accessToken'],
               refreshToken: data['refreshToken'] ?? '',
@@ -92,17 +116,20 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
                     'name': name,
                     'role': 'PARTNER',
                   },
-              partner: data['partner'] ??
+              partner: rawPartner ??
                   {'id': 'partner_id', 'displayName': name, 'status': 'ACTIVE'},
             );
 
-        await ref.read(partnerAuthProvider.notifier).completedOnboarding();
+        final isActivePartner = rawPartner == null || rawPartner['status'] == 'ACTIVE';
+        if (isActivePartner) {
+          await ref.read(partnerAuthProvider.notifier).completedOnboarding();
+        }
         OrbitMotion.successHaptic();
         analytics.trackButtonClick(
           _isSignUp ? 'partner_signup_success' : 'partner_login_success',
           screen: 'partner_login',
         );
-        if (mounted) context.go('/work');
+        if (mounted) context.go(isActivePartner ? '/work' : '/onboarding');
         return;
       }
 
@@ -212,6 +239,9 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
 
       final data = res.data;
       if (data != null && data['accessToken'] != null) {
+        final rawPartner = data['partner'] is Map
+            ? Map<String, dynamic>.from(data['partner'] as Map)
+            : null;
         await ref.read(partnerAuthProvider.notifier).setAuthenticated(
               accessToken: data['accessToken'],
               refreshToken: data['refreshToken'] ?? '',
@@ -222,7 +252,7 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
                     'name': name,
                     'role': 'PARTNER',
                   },
-              partner: data['partner'] ??
+              partner: rawPartner ??
                   {
                     'id': 'oauth_ptr_id',
                     'displayName': name,
@@ -230,12 +260,13 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
                   },
             );
 
+        final isActivePartner = rawPartner == null || rawPartner['status'] == 'ACTIVE';
         OrbitMotion.successHaptic();
         analytics.trackButtonClick(
           'partner_${provider}_oauth_success',
           screen: 'partner_login',
         );
-        if (mounted) context.go('/work');
+        if (mounted) context.go(isActivePartner ? '/work' : '/onboarding');
         return;
       }
     } on DioException catch (e) {
@@ -289,11 +320,17 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
         );
       }
     } on DioException catch (e) {
-      setState(
-        () => _error = e.response?.data?['message'] ??
-            e.response?.data?['error'] ??
-            'Network error. Please try again.',
-      );
+      if (mounted) {
+        setState(
+          () => _error = e.response?.data?['message'] ??
+              e.response?.data?['error'] ??
+              'Network error. Please try again.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Unable to send verification code right now.');
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -594,6 +631,10 @@ class _PartnerLoginScreenState extends ConsumerState<PartnerLoginScreen> {
                       TextField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) {
+                          if (!_isLoading) _submitPasswordAuth();
+                        },
                         style: OrbitTypography.bodyLarge.copyWith(
                           color: palette.textPrimary,
                         ),

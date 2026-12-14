@@ -85,6 +85,7 @@ jest.mock('../services/auth.service', () => ({
 }));
 
 import authRouter from '../api/auth/auth.routes';
+import { sendOTP, verifyOTP } from '../services/otp.service';
 
 describe('Auth routes security hardening', () => {
   let server: http.Server;
@@ -276,5 +277,46 @@ describe('Auth routes security hardening', () => {
       role: 'CLIENT',
     });
     expect(editorOAuth.status).toBe(403);
+  });
+
+  it('provisions PARTNER profile and role when verifying OTP for partner app', async () => {
+    (verifyOTP as jest.Mock).mockResolvedValueOnce({
+      success: true,
+      message: 'OTP verified',
+      userId: 'usr_oauth',
+    });
+
+    const res = await post('/verify-otp', {
+      email: 'OAuthOnly@Example.com',
+      otp: '123456',
+      role: 'PARTNER',
+      name: 'Partner OTP Creator',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.data.user.role).toBe('PARTNER');
+    expect(res.data.partner).toBeTruthy();
+    expect(mockPrisma.partner.create).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.partnerWallet.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes normalized email and role to sendOTP', async () => {
+    (sendOTP as jest.Mock).mockResolvedValueOnce({
+      success: true,
+      message: 'Verification code ready.',
+    });
+
+    const res = await post('/send-otp', {
+      email: 'Creator.User@Example.COM',
+      role: 'PARTNER',
+      name: 'Creator User',
+    });
+
+    expect(res.status).toBe(200);
+    expect(sendOTP).toHaveBeenCalledWith(
+      'creator.user@example.com',
+      expect.anything(),
+      { role: 'PARTNER', name: 'Creator User' }
+    );
   });
 });
