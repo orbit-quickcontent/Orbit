@@ -10,6 +10,7 @@ import prisma from './lib/prisma';
 import apiRouter from './routes/api.router';
 
 const app = express();
+app.set('trust proxy', 1);
 import { initSentry } from './lib/sentry';
 
 // Initialize Sentry (safe - only connects if SENTRY_DSN is set)

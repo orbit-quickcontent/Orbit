@@ -67,7 +67,7 @@ class ResilientRateLimitStore implements Store {
       try {
         await store.decrement(key);
         return;
-      } catch {}
+      } catch { }
     }
     this.memory.decrement(key);
   }
@@ -78,7 +78,7 @@ class ResilientRateLimitStore implements Store {
       try {
         await store.resetKey(key);
         return;
-      } catch {}
+      } catch { }
     }
     this.memory.resetKey(key);
   }
@@ -92,24 +92,30 @@ class ResilientRateLimitStore implements Store {
 export const apiRateLimiter = rateLimit({
   validate: false,
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100,
+  max: 1000,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) =>
+    req.path === '/' ||
+    req.path === '/health' ||
+    req.path === '/api/health' ||
+    req.path.startsWith('/api/events/poll'),
   store: new ResilientRateLimitStore('rl:api:'),
   message: {
     error: 'Too many requests from this IP, please try again after 15 minutes',
   },
 });
 
-// Stricter Rate Limiter for Authentication endpoints
+// Stricter Rate Limiter for Authentication endpoints (allows retries without locking real users for 1hr)
 export const authRateLimiter = rateLimit({
   validate: false,
-  windowMs: 60 * 60 * 1000, // 1 hour
-  max: 10,
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 120,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.path === '/me' || req.path === '/refresh',
   store: new ResilientRateLimitStore('rl:auth:'),
   message: {
-    error: 'Too many authentication attempts from this IP, please try again after an hour',
+    error: 'Too many authentication attempts from this IP, please try again in a few minutes',
   },
 });
