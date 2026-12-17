@@ -20,20 +20,32 @@ void main() async {
   final savedMode = await loadSavedPartnerThemeMode();
   final platformBrightness =
       PlatformDispatcher.instance.platformBrightness;
-  SystemChrome.setSystemUIOverlayStyle(
-    OrbitTheme.systemUiForMode(savedMode, platformBrightness),
-  );
+  final initialUi = OrbitTheme.systemUiForMode(savedMode, platformBrightness);
+  SystemChrome.setSystemUIOverlayStyle(initialUi);
 
-  try {
-    await SystemChrome.setPreferredOrientations([
+  await Future.wait([
+    SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
       DeviceOrientation.portraitDown,
-    ]);
-  } catch (_) {}
+    ]).catchError((_) {}),
+    Firebase.initializeApp().then<void>((_) {}).catchError((_) {}),
+  ]);
 
-  try {
-    await Firebase.initializeApp();
-  } catch (_) {}
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    return const Material(
+      color: Color(0xFF000000),
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.all(24.0),
+          child: Text(
+            'Something went wrong. Please restart the app.',
+            style: TextStyle(color: Color(0xFFFCF5E3)),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
+    );
+  };
 
   runApp(
     ProviderScope(
@@ -52,6 +64,7 @@ void main() async {
 
 class OrbitPartnerApp extends ConsumerWidget {
   const OrbitPartnerApp({super.key});
+  static SystemUiOverlayStyle? _lastAppliedUi;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -61,9 +74,12 @@ class OrbitPartnerApp extends ConsumerWidget {
     final resolvedUi =
         OrbitTheme.systemUiForMode(themeMode, platformBrightness);
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      SystemChrome.setSystemUIOverlayStyle(resolvedUi);
-    });
+    if (_lastAppliedUi != resolvedUi) {
+      _lastAppliedUi = resolvedUi;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        SystemChrome.setSystemUIOverlayStyle(resolvedUi);
+      });
+    }
 
     return MaterialApp.router(
       title: 'ORBIT Partner',
@@ -74,22 +90,6 @@ class OrbitPartnerApp extends ConsumerWidget {
       themeAnimationDuration: Duration.zero,
       routerConfig: router,
       builder: (context, child) {
-        final palette = OrbitPartnerPalette.of(context);
-        ErrorWidget.builder = (FlutterErrorDetails details) {
-          return Material(
-            color: palette.background,
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24.0),
-                child: Text(
-                  'Something went wrong. Please restart the app.',
-                  style: OrbitTypography.bodyMedium.copyWith(color: palette.textPrimary),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
-          );
-        };
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: resolvedUi,
           child: child ?? const SizedBox.shrink(),

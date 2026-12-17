@@ -65,6 +65,19 @@ class PartnerApiClient {
 
   Dio get dio => _dio;
 
+  /// Fire-and-forget health ping to wake up cold-started backend servers early.
+  Future<void> warmUp() async {
+    try {
+      await _dio.get(
+        '/health',
+        options: Options(
+          sendTimeout: const Duration(seconds: 6),
+          receiveTimeout: const Duration(seconds: 6),
+        ),
+      );
+    } catch (_) {}
+  }
+
   Future<Response> get(String path, {Map<String, dynamic>? params}) async {
     return await _dio.get(path, queryParameters: params);
   }

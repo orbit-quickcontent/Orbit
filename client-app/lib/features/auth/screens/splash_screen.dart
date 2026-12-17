@@ -23,8 +23,11 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _navigate() async {
-    await Future.delayed(const Duration(milliseconds: 250));
-    final prefs = await SharedPreferences.getInstance();
+    final results = await Future.wait([
+      Future<void>.delayed(const Duration(milliseconds: 120)),
+      SharedPreferences.getInstance(),
+    ]);
+    final prefs = results[1] as SharedPreferences;
     final hasSeenPermissions = prefs.getBool('has_seen_permissions') ?? false;
 
     if (!mounted) return;

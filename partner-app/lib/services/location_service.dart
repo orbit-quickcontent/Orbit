@@ -93,9 +93,27 @@ class LocationService {
     try {
       final hasPermission = await checkPermission();
       if (hasPermission) {
+        final lastKnown = await Geolocator.getLastKnownPosition();
+        if (lastKnown != null) {
+          final fastLoc = _mapPositionToPartnerLocation(lastKnown);
+          _lastKnownLocation = fastLoc;
+          // Refresh GPS asynchronously without blocking map load
+          unawaited(
+            Geolocator.getCurrentPosition(
+              desiredAccuracy: LocationAccuracy.high,
+              timeLimit: const Duration(seconds: 4),
+            ).then((fresh) {
+              final updated = _mapPositionToPartnerLocation(fresh);
+              _lastKnownLocation = updated;
+              _locationController.add(updated);
+            }).catchError((_) {}),
+          );
+          return fastLoc;
+        }
+
         final pos = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high,
-          timeLimit: const Duration(seconds: 5),
+          desiredAccuracy: LocationAccuracy.medium,
+          timeLimit: const Duration(seconds: 3),
         );
         final loc = _mapPositionToPartnerLocation(pos);
         _lastKnownLocation = loc;

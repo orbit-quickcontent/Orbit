@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/api_client.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../shared/widgets/orbit_button.dart';
@@ -40,8 +42,56 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void initState() {
     super.initState();
     analytics.trackScreenView('home_screen');
+    _hydrateCachedHome();
     _detectLiveLocation();
     _loadData();
+  }
+
+  Future<void> _hydrateCachedHome() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cachedLoc = prefs.getString('orbit_last_location_label');
+      final cachedPkgs = prefs.getString('orbit_cached_packages_v1');
+      final cachedShowcase = prefs.getString('orbit_cached_showcase_v1');
+
+      if (!mounted) return;
+      List<Map<String, dynamic>>? pkgs;
+      if (cachedPkgs != null && cachedPkgs.isNotEmpty) {
+        final decoded = jsonDecode(cachedPkgs);
+        if (decoded is List && decoded.isNotEmpty) {
+          pkgs = List<Map<String, dynamic>>.from(decoded);
+        }
+      }
+
+      List<SampleReelItem>? reels;
+      if (cachedShowcase != null && cachedShowcase.isNotEmpty) {
+        final decoded = jsonDecode(cachedShowcase);
+        if (decoded is List && decoded.isNotEmpty) {
+          reels = List<Map<String, dynamic>>.from(decoded)
+              .map((r) => SampleReelItem.fromJson(r))
+              .toList();
+        }
+      }
+
+      if (cachedLoc != null && cachedLoc.isNotEmpty ||
+          pkgs != null ||
+          reels != null) {
+        setState(() {
+          if (cachedLoc != null && cachedLoc.isNotEmpty) {
+            _currentLocation = cachedLoc;
+          }
+          if (pkgs != null && _packages.isEmpty) {
+            _packages = pkgs;
+            _isPackagesLoading = false;
+            _hasPackagesError = false;
+          }
+          if (reels != null && _showcaseReels.isEmpty) {
+            _showcaseReels = reels;
+            _isShowcaseLoading = false;
+          }
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _detectLiveLocation() async {
@@ -50,19 +100,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
-          if (mounted) setState(() => _currentLocation = 'Select location');
+          if (mounted && _currentLocation == 'Locating...') {
+            setState(() => _currentLocation = 'Select location');
+          }
           return;
         }
       }
       if (permission == LocationPermission.deniedForever) {
-        if (mounted) setState(() => _currentLocation = 'Select location');
+        if (mounted && _currentLocation == 'Locating...') {
+          setState(() => _currentLocation = 'Select location');
+        }
         return;
       }
 
       Position? position = await Geolocator.getLastKnownPosition(
         forceAndroidLocationManager: true,
       );
-
       position ??= await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.medium,
         timeLimit: const Duration(seconds: 4),
@@ -88,13 +141,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           subLoc ?? loc,
           admin,
         ].where((e) => e != null && e.isNotEmpty).toList();
-        setState(() {
-          _currentLocation =
-              parts.isNotEmpty ? parts.join(', ') : 'Current location';
-        });
+        final resolvedLabel =
+            parts.isNotEmpty ? parts.join(', ') : 'Current location';
+        setState(() => _currentLocation = resolvedLabel);
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('orbit_last_location_label', resolvedLabel);
+        } catch (_) {}
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && _currentLocation == 'Locating...') {
         setState(() => _currentLocation = 'Select location');
       }
     }
@@ -103,9 +159,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _loadData() async {
     if (mounted) {
       setState(() {
-        _isLoading = true;
-        _isPackagesLoading = true;
-        _isShowcaseLoading = true;
+        _isLoading = _recentBookings.isEmpty;
+        _isPackagesLoading = _packages.isEmpty;
+        _isShowcaseLoading = _showcaseReels.isEmpty;
         _hasError = false;
         _hasPackagesError = false;
       });
@@ -121,13 +177,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           if (mounted) {
             setState(() {
               _recentBookings = bookings;
-              _activeBooking = bookings.cast<Map<String, dynamic>?>().firstWhere(
-                    (b) =>
-                        b != null &&
-                        !['COMPLETED', 'CANCELLED', 'DELIVERED']
-                            .contains(b['status']),
-                    orElse: () => null,
-                  );
+              _activeBooking =
+                  bookings.cast<Map<String, dynamic>?>().firstWhere(
+                        (b) =>
+                            b != null &&
+                            !['COMPLETED', 'CANCELLED', 'DELIVERED']
+                                .contains(b['status']),
+                        orElse: () => null,
+                      );
               _isLoading = false;
               _hasError = false;
             });
@@ -145,6 +202,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         try {
           final res = await apiClient.get('/packages');
           final pkgs = List<Map<String, dynamic>>.from(res.data ?? []);
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString('orbit_cached_packages_v1', jsonEncode(pkgs));
+          } catch (_) {}
           if (mounted) {
             setState(() {
               _packages = pkgs;
@@ -167,6 +228,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           final rawReels = List<Map<String, dynamic>>.from(
             res.data?['reels'] ?? [],
           );
+          try {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString(
+              'orbit_cached_showcase_v1',
+              jsonEncode(rawReels),
+            );
+          } catch (_) {}
           if (mounted) {
             setState(() {
               _showcaseReels =
@@ -209,9 +277,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ];
     final filteredReels = _selectedCategory == 'All'
         ? _showcaseReels
-        : _showcaseReels
-            .where((r) => r.category == _selectedCategory)
-            .toList();
+        : _showcaseReels.where((r) => r.category == _selectedCategory).toList();
 
     final bottomBarClearance = 112 + MediaQuery.paddingOf(context).bottom;
 
@@ -257,9 +323,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 },
                               );
                               if (result != null && mounted) {
-                                final addr = result['address']?.toString();
-                                if (addr != null && addr.trim().isNotEmpty) {
-                                  setState(() => _currentLocation = addr.trim());
+                                final addr = result['address']?.toString().trim();
+                                if (addr != null && addr.isNotEmpty) {
+                                  setState(() => _currentLocation = addr);
+                                  try {
+                                    final prefs = await SharedPreferences.getInstance();
+                                    await prefs.setString('orbit_last_location_label', addr);
+                                  } catch (_) {}
                                 }
                               }
                             },
@@ -359,19 +429,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               'assets/images/hero_creator.jpg',
                               fit: BoxFit.cover,
                               alignment: Alignment.topCenter,
-                              cacheWidth: 900,
+                              cacheWidth: 960,
                               filterQuality: FilterQuality.medium,
                               errorBuilder: (_, __, ___) => Container(
-                              color: palette.surfaceMuted,
-                              child: Center(
-                                child: Icon(
-                                  LucideIcons.video,
-                                  size: 36,
-                                  color: palette.textSecondary,
+                                color: palette.surfaceMuted,
+                                child: Center(
+                                  child: Icon(
+                                    LucideIcons.video,
+                                    size: 36,
+                                    color: palette.textSecondary,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
                           // Soft midnight-ink dark fade at the bottom
                           const DecoratedBox(
                             decoration: BoxDecoration(

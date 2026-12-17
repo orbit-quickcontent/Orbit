@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/api_client.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../shared/widgets/orbit_bottom_sheet.dart';
@@ -33,13 +35,36 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
   }
 
   Future<void> _loadPackages() async {
-    setState(() {
-      _isLoading = true;
-      _hasError = false;
-    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cachedRaw = prefs.getString('orbit_cached_packages_v1');
+      if (cachedRaw != null && cachedRaw.isNotEmpty && mounted) {
+        final decoded = jsonDecode(cachedRaw);
+        if (decoded is List && decoded.isNotEmpty) {
+          final cachedPkgs = List<Map<String, dynamic>>.from(decoded);
+          setState(() {
+            _packages = cachedPkgs;
+            _selectedPackageId ??= cachedPkgs.first['id']?.toString();
+            _isLoading = false;
+            _hasError = false;
+          });
+        }
+      }
+    } catch (_) {}
+
+    if (mounted && _packages.isEmpty) {
+      setState(() {
+        _isLoading = true;
+        _hasError = false;
+      });
+    }
     try {
       final res = await apiClient.get('/packages');
       final pkgs = List<Map<String, dynamic>>.from(res.data ?? []);
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('orbit_cached_packages_v1', jsonEncode(pkgs));
+      } catch (_) {}
       if (mounted) {
         setState(() {
           _packages = pkgs;
@@ -52,10 +77,8 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _packages = [];
-          _selectedPackageId = null;
           _isLoading = false;
-          _hasError = true;
+          _hasError = _packages.isEmpty;
         });
       }
     }
@@ -270,203 +293,220 @@ class _PackagesScreenState extends ConsumerState<PackagesScreen> {
                                 ),
                               )
                             : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(
-                              OrbitSpacing.sidePadding,
-                              OrbitSpacing.space12,
-                              OrbitSpacing.sidePadding,
-                              OrbitSpacing.space12,
-                            ),
-                            itemCount: _packages.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: OrbitSpacing.cardGap),
-                            itemBuilder: (context, index) {
-                              final pkg = _packages[index];
-                              final isSelected =
-                                  pkg['id'] == _selectedPackageId;
-                              final isPopular = pkg['popular'] == true;
-                              final tier =
-                                  (pkg['tier'] ?? '').toString().toUpperCase();
+                                padding: const EdgeInsets.fromLTRB(
+                                  OrbitSpacing.sidePadding,
+                                  OrbitSpacing.space12,
+                                  OrbitSpacing.sidePadding,
+                                  OrbitSpacing.space12,
+                                ),
+                                itemCount: _packages.length,
+                                separatorBuilder: (_, __) => const SizedBox(
+                                    height: OrbitSpacing.cardGap),
+                                itemBuilder: (context, index) {
+                                  final pkg = _packages[index];
+                                  final isSelected =
+                                      pkg['id'] == _selectedPackageId;
+                                  final isPopular = pkg['popular'] == true;
+                                  final tier = (pkg['tier'] ?? '')
+                                      .toString()
+                                      .toUpperCase();
 
-                              String trustBadge = 'Creator arrives in ~15 mins';
-                              IconData trustIcon = LucideIcons.zap;
-                              if (tier.contains('STANDARD')) {
-                                trustBadge =
-                                    'Free cancellation up to 30 mins before shoot';
-                                trustIcon = LucideIcons.shieldCheck;
-                              } else if (tier.contains('PREMIUM')) {
-                                trustBadge =
-                                    'Satisfaction guarantee on final edit';
-                                trustIcon = LucideIcons.star;
-                              }
+                                  String trustBadge =
+                                      'Creator arrives in ~15 mins';
+                                  IconData trustIcon = LucideIcons.zap;
+                                  if (tier.contains('STANDARD')) {
+                                    trustBadge =
+                                        'Free cancellation up to 30 mins before shoot';
+                                    trustIcon = LucideIcons.shieldCheck;
+                                  } else if (tier.contains('PREMIUM')) {
+                                    trustBadge =
+                                        'Satisfaction guarantee on final edit';
+                                    trustIcon = LucideIcons.star;
+                                  }
 
-                              return OrbitCard(
-                                onTap: () {
-                                  OrbitMotion.selectionChanged();
-                                  setState(() => _selectedPackageId =
-                                      pkg['id']?.toString());
-                                },
-                                backgroundColor: palette.surface,
-                                border: isSelected
-                                    ? Border.all(
-                                        color: palette.accent, width: 2)
-                                    : (palette.cardBorder != null
+                                  return OrbitCard(
+                                    onTap: () {
+                                      OrbitMotion.selectionChanged();
+                                      setState(() => _selectedPackageId =
+                                          pkg['id']?.toString());
+                                    },
+                                    backgroundColor: palette.surface,
+                                    border: isSelected
                                         ? Border.all(
-                                            color: palette.cardBorder!,
-                                            width: 1)
-                                        : null),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          isSelected
-                                              ? LucideIcons.circleCheck
-                                              : LucideIcons.circle,
-                                          color: isSelected
-                                              ? palette.accent
-                                              : palette.textDisabled,
-                                          size: 22,
-                                        ),
-                                        const SizedBox(
-                                            width: OrbitSpacing.space12),
-                                        Expanded(
-                                          child: Text(
-                                            pkg['name']?.toString() ?? '',
-                                            style: OrbitTypography.cardTitle
-                                                .copyWith(
-                                                    color: palette.textPrimary),
-                                          ),
-                                        ),
-                                        if (isPopular)
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: OrbitSpacing.space12,
-                                              vertical: OrbitSpacing.space4,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: palette.accent,
-                                              borderRadius: OrbitRadius.pill,
-                                            ),
-                                            child: Text(
-                                              'Popular',
-                                              style: OrbitTypography.captionBold
-                                                  .copyWith(
-                                                      color: palette.onAccent),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                    const SizedBox(
-                                        height: OrbitSpacing.space12),
-                                    Row(
+                                            color: palette.accent, width: 2)
+                                        : (palette.cardBorder != null
+                                            ? Border.all(
+                                                color: palette.cardBorder!,
+                                                width: 1)
+                                            : null),
+                                    child: Column(
                                       crossAxisAlignment:
-                                          CrossAxisAlignment.baseline,
-                                      textBaseline: TextBaseline.alphabetic,
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Text(
-                                          '₹${pkg['priceDisplay'] ?? 999}',
-                                          style: OrbitTypography.headline
-                                              .copyWith(
-                                                  color: palette.textPrimary),
-                                        ),
-                                        const SizedBox(
-                                            width: OrbitSpacing.space8),
-                                        Expanded(
-                                          child: Text(
-                                            '· ${pkg['deliveryTime'] ?? 'Same day'}',
-                                            style: OrbitTypography
-                                                .captionSemiBold
-                                                .copyWith(
-                                                    color:
-                                                        palette.textSecondary),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: OrbitSpacing.space4),
-                                    Text(
-                                      pkg['focus']?.toString() ?? '',
-                                      style: OrbitTypography.body
-                                          .copyWith(color: palette.textPrimary),
-                                    ),
-                                    if (pkg['features'] is List) ...[
-                                      Divider(
-                                          color: palette.borderSubtle,
-                                          height: OrbitSpacing.space20),
-                                      ...(pkg['features'] as List).take(3).map(
-                                            (f) => Padding(
-                                              padding: const EdgeInsets.only(
-                                                  bottom: OrbitSpacing.space8),
-                                              child: Row(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                            top: 2),
-                                                    child: Icon(
-                                                        LucideIcons.check,
-                                                        size: 15,
+                                        Row(
+                                          children: [
+                                            Icon(
+                                              isSelected
+                                                  ? LucideIcons.circleCheck
+                                                  : LucideIcons.circle,
+                                              color: isSelected
+                                                  ? palette.accent
+                                                  : palette.textDisabled,
+                                              size: 22,
+                                            ),
+                                            const SizedBox(
+                                                width: OrbitSpacing.space12),
+                                            Expanded(
+                                              child: Text(
+                                                pkg['name']?.toString() ?? '',
+                                                style: OrbitTypography.cardTitle
+                                                    .copyWith(
                                                         color: palette
-                                                            .textSecondary),
-                                                  ),
-                                                  const SizedBox(
-                                                      width:
-                                                          OrbitSpacing.space8),
-                                                  Expanded(
-                                                    child: Text(
-                                                      f.toString(),
-                                                      style: OrbitTypography
-                                                          .body
-                                                          .copyWith(
-                                                              color: palette
-                                                                  .textPrimary),
-                                                    ),
-                                                  ),
-                                                ],
+                                                            .textPrimary),
                                               ),
                                             ),
-                                          ),
-                                    ],
-                                    const SizedBox(height: OrbitSpacing.space8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: OrbitSpacing.space12,
-                                        vertical: OrbitSpacing.space8,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: palette.surfaceMuted,
-                                        borderRadius: OrbitRadius.input,
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(trustIcon,
-                                              size: 14,
-                                              color: palette.textSecondary),
-                                          const SizedBox(
-                                              width: OrbitSpacing.space8),
-                                          Flexible(
-                                            child: Text(
-                                              trustBadge,
-                                              style: OrbitTypography
-                                                  .captionSemiBold
+                                            if (isPopular)
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal:
+                                                      OrbitSpacing.space12,
+                                                  vertical: OrbitSpacing.space4,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: palette.accent,
+                                                  borderRadius:
+                                                      OrbitRadius.pill,
+                                                ),
+                                                child: Text(
+                                                  'Popular',
+                                                  style: OrbitTypography
+                                                      .captionBold
+                                                      .copyWith(
+                                                          color:
+                                                              palette.onAccent),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(
+                                            height: OrbitSpacing.space12),
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.baseline,
+                                          textBaseline: TextBaseline.alphabetic,
+                                          children: [
+                                            Text(
+                                              '₹${pkg['priceDisplay'] ?? 999}',
+                                              style: OrbitTypography.headline
                                                   .copyWith(
-                                                      color: palette
-                                                          .textSecondary),
+                                                      color:
+                                                          palette.textPrimary),
                                             ),
-                                          ),
+                                            const SizedBox(
+                                                width: OrbitSpacing.space8),
+                                            Expanded(
+                                              child: Text(
+                                                '· ${pkg['deliveryTime'] ?? 'Same day'}',
+                                                style: OrbitTypography
+                                                    .captionSemiBold
+                                                    .copyWith(
+                                                        color: palette
+                                                            .textSecondary),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(
+                                            height: OrbitSpacing.space4),
+                                        Text(
+                                          pkg['focus']?.toString() ?? '',
+                                          style: OrbitTypography.body.copyWith(
+                                              color: palette.textPrimary),
+                                        ),
+                                        if (pkg['features'] is List) ...[
+                                          Divider(
+                                              color: palette.borderSubtle,
+                                              height: OrbitSpacing.space20),
+                                          ...(pkg['features'] as List)
+                                              .take(3)
+                                              .map(
+                                                (f) => Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                          bottom: OrbitSpacing
+                                                              .space8),
+                                                  child: Row(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .only(top: 2),
+                                                        child: Icon(
+                                                            LucideIcons.check,
+                                                            size: 15,
+                                                            color: palette
+                                                                .textSecondary),
+                                                      ),
+                                                      const SizedBox(
+                                                          width: OrbitSpacing
+                                                              .space8),
+                                                      Expanded(
+                                                        child: Text(
+                                                          f.toString(),
+                                                          style: OrbitTypography
+                                                              .body
+                                                              .copyWith(
+                                                                  color: palette
+                                                                      .textPrimary),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
                                         ],
-                                      ),
+                                        const SizedBox(
+                                            height: OrbitSpacing.space8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: OrbitSpacing.space12,
+                                            vertical: OrbitSpacing.space8,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: palette.surfaceMuted,
+                                            borderRadius: OrbitRadius.input,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(trustIcon,
+                                                  size: 14,
+                                                  color: palette.textSecondary),
+                                              const SizedBox(
+                                                  width: OrbitSpacing.space8),
+                                              Flexible(
+                                                child: Text(
+                                                  trustBadge,
+                                                  style: OrbitTypography
+                                                      .captionSemiBold
+                                                      .copyWith(
+                                                          color: palette
+                                                              .textSecondary),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
+                                  );
+                                },
+                              ),
               ),
 
               Padding(

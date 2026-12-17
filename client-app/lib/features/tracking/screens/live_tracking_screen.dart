@@ -34,6 +34,7 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
   Line? _routeLine;
   bool _styleLoaded = false;
   bool _imagesRegistered = false;
+  bool _pollInFlight = false;
   String _partnerName = 'Your Creator';
 
   @override
@@ -84,6 +85,8 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
 
   void _startLocationPolling() {
     _locationPollTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
+      if (_pollInFlight) return;
+      _pollInFlight = true;
       try {
         final res = await apiClient.get('/bookings/${widget.bookingId}');
         final booking = res.data;
@@ -96,6 +99,12 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
           final newLocation = LatLng(
               (partnerLat as num).toDouble(), (partnerLng as num).toDouble());
           final rawName = booking['partner']?['displayName']?.toString();
+          final moved = _partnerLocation == null ||
+              (newLocation.latitude - _partnerLocation!.latitude).abs() >
+                  0.00003 ||
+              (newLocation.longitude - _partnerLocation!.longitude).abs() >
+                  0.00003;
+          if (!moved && rawName == _partnerName) return;
           setState(() {
             _partnerLocation = newLocation;
             if (rawName != null && rawName.trim().isNotEmpty) {
@@ -103,12 +112,17 @@ class _LiveTrackingScreenState extends State<LiveTrackingScreen> {
                   OrbitFormat.capitalizeName(rawName, fallback: _partnerName);
             }
           });
-          await _updatePartnerMarker(newLocation);
-          if (_clientLocation != null) {
-            await _drawRoute(newLocation, _clientLocation!);
+          if (moved) {
+            await _updatePartnerMarker(newLocation);
+            if (_clientLocation != null) {
+              await _drawRoute(newLocation, _clientLocation!);
+            }
           }
         }
-      } catch (_) {}
+      } catch (_) {
+      } finally {
+        _pollInFlight = false;
+      }
     });
   }
 

@@ -88,6 +88,8 @@ class _OrbitMapWorkspaceState extends State<OrbitMapWorkspace>
   bool _imagesRegistered = false;
   bool _syncInFlight = false;
   bool _pendingSync = false;
+  bool _markerUpdateInFlight = false;
+  int _lastMarkerUpdateMs = 0;
 
   // Partner position & heading
   ll.LatLng _currentPosition =
@@ -181,8 +183,10 @@ class _OrbitMapWorkspaceState extends State<OrbitMapWorkspace>
         setState(() => _activeRoute = null);
         _scheduleAnnotationSync();
       }
-    } else if (widget.clientPins != oldWidget.clientPins ||
-        widget.demandZones != oldWidget.demandZones ||
+    } else if (_pinsSignature(widget.clientPins) !=
+            _pinsSignature(oldWidget.clientPins) ||
+        _zonesSignature(widget.demandZones) !=
+            _zonesSignature(oldWidget.demandZones) ||
         widget.destinationAddress != oldWidget.destinationAddress ||
         widget.isDark != oldWidget.isDark) {
       if (widget.isDark != oldWidget.isDark) {
@@ -190,6 +194,22 @@ class _OrbitMapWorkspaceState extends State<OrbitMapWorkspace>
       }
       _scheduleAnnotationSync();
     }
+  }
+
+  String _pinsSignature(List<Map<String, dynamic>>? pins) {
+    if (pins == null || pins.isEmpty) return '';
+    return pins
+        .map((p) =>
+            '${p['lat'] ?? p['latitude']},${p['lng'] ?? p['longitude']},${p['price'] ?? p['pkg']},${p['isLiveClient']}')
+        .join('|');
+  }
+
+  String _zonesSignature(List<DemandZone>? zones) {
+    if (zones == null || zones.isEmpty) return '';
+    return zones
+        .map((z) =>
+            '${z.name}:${z.center.latitude},${z.center.longitude}:${z.radiusMeters}')
+        .join('|');
   }
 
   @override
@@ -213,7 +233,12 @@ class _OrbitMapWorkspaceState extends State<OrbitMapWorkspace>
 
     _currentPosition = ll.LatLng(lat, lng);
     _currentHeading = heading;
-    _updatePartnerMarker();
+
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (_moveAnimController.isCompleted || nowMs - _lastMarkerUpdateMs >= 100) {
+      _lastMarkerUpdateMs = nowMs;
+      _updatePartnerMarker();
+    }
   }
 
   Future<void> _initLocation() async {
@@ -612,8 +637,11 @@ class _OrbitMapWorkspaceState extends State<OrbitMapWorkspace>
 
   Future<void> _updatePartnerMarker() async {
     final controller = _mapController;
-    if (controller == null || !_styleLoaded || !mounted) return;
+    if (controller == null || !_styleLoaded || !mounted || _markerUpdateInFlight) {
+      return;
+    }
 
+    _markerUpdateInFlight = true;
     final mlPos = _toMl(_currentPosition);
     final pulseColor = widget.isOnline ? '#FF7100' : '#9C9892';
 
@@ -661,7 +689,10 @@ class _OrbitMapWorkspaceState extends State<OrbitMapWorkspace>
           ),
         );
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _markerUpdateInFlight = false;
+    }
   }
 
   void _handleSymbolTap(ml.Symbol symbol) {
@@ -720,39 +751,42 @@ class _OrbitMapWorkspaceState extends State<OrbitMapWorkspace>
             ),
           )
         else
-          ml.MapLibreMap(
-          key: ValueKey('partner_map_$dark'),
-          styleString: MapConfig.activeStyleUrl(isDark: dark),
-          initialCameraPosition: ml.CameraPosition(
-            target: _toMl(_currentPosition),
-            zoom: widget.isNavigating ? 15.8 : MapConfig.defaultZoom,
+          RepaintBoundary(
+            child: ml.MapLibreMap(
+              key: ValueKey('partner_map_$dark'),
+              styleString: MapConfig.activeStyleUrl(isDark: dark),
+              initialCameraPosition: ml.CameraPosition(
+                target: _toMl(_currentPosition),
+                zoom: widget.isNavigating ? 15.8 : MapConfig.defaultZoom,
+              ),
+              onMapCreated: _onMapCreated,
+              onStyleLoadedCallback: _onStyleLoaded,
+              compassEnabled: true,
+              compassViewPosition: ml.CompassViewPosition.topLeft,
+              attributionButtonPosition:
+                  ml.AttributionButtonPosition.bottomRight,
+              rotateGesturesEnabled: true,
+              tiltGesturesEnabled: true,
+              myLocationEnabled: _hasLocationPermission,
+              myLocationTrackingMode: _hasLocationPermission
+                  ? (widget.isNavigating
+                      ? ml.MyLocationTrackingMode.trackingCompass
+                      : ml.MyLocationTrackingMode.tracking)
+                  : ml.MyLocationTrackingMode.none,
+              myLocationRenderMode: _hasLocationPermission
+                  ? ml.MyLocationRenderMode.compass
+                  : ml.MyLocationRenderMode.normal,
+              annotationOrder: const [
+                ml.AnnotationType.circle,
+                ml.AnnotationType.line,
+                ml.AnnotationType.symbol,
+                ml.AnnotationType.fill,
+              ],
+              annotationConsumeTapEvents: const [
+                ml.AnnotationType.symbol,
+              ],
+            ),
           ),
-          onMapCreated: _onMapCreated,
-          onStyleLoadedCallback: _onStyleLoaded,
-          compassEnabled: true,
-          compassViewPosition: ml.CompassViewPosition.topLeft,
-          attributionButtonPosition: ml.AttributionButtonPosition.bottomRight,
-          rotateGesturesEnabled: true,
-          tiltGesturesEnabled: true,
-          myLocationEnabled: _hasLocationPermission,
-          myLocationTrackingMode: _hasLocationPermission
-              ? (widget.isNavigating
-                  ? ml.MyLocationTrackingMode.trackingCompass
-                  : ml.MyLocationTrackingMode.tracking)
-              : ml.MyLocationTrackingMode.none,
-          myLocationRenderMode: _hasLocationPermission
-              ? ml.MyLocationRenderMode.compass
-              : ml.MyLocationRenderMode.normal,
-          annotationOrder: const [
-            ml.AnnotationType.circle,
-            ml.AnnotationType.line,
-            ml.AnnotationType.symbol,
-            ml.AnnotationType.fill,
-          ],
-          annotationConsumeTapEvents: const [
-            ml.AnnotationType.symbol,
-          ],
-        ),
 
         // ── 2. Optional Top Venue Pill (matching screenshot style) ─────────
         if (widget.showVenuePill &&

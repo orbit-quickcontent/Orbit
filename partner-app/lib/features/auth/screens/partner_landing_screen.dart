@@ -643,12 +643,14 @@ class _PartnerLandingScreenState extends ConsumerState<PartnerLandingScreen>
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: AnimatedBuilder(
-                        animation: _pulseAnimation,
-                        builder: (_, __) => CustomPaint(
-                          painter: _CreatorScenePainter(
-                            isDark: palette.isDark,
-                            pulse: _pulseAnimation.value,
+                      child: RepaintBoundary(
+                        child: AnimatedBuilder(
+                          animation: _pulseAnimation,
+                          builder: (_, __) => CustomPaint(
+                            painter: _CreatorScenePainter(
+                              isDark: palette.isDark,
+                              pulse: _pulseAnimation.value,
+                            ),
                           ),
                         ),
                       ),

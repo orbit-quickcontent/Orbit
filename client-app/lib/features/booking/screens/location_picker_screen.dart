@@ -267,7 +267,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                     .copyWith(color: palette.textSecondary),
                 filled: true,
                 fillColor: palette.surfaceMuted,
-                border: OutlineInputBorder(
+                border: const OutlineInputBorder(
                   borderRadius: OrbitRadius.input,
                   borderSide: BorderSide.none,
                 ),

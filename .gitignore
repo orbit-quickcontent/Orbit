@@ -75,6 +75,7 @@ test-results/
 
 # ── Flutter / Android build ───────────────────────────────────
 **/android/.gradle/
+**/android/.kotlin/
 **/android/app/build/
 **/build/
 **/.dart_tool/

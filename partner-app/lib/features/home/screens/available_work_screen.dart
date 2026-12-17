@@ -37,6 +37,9 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
 
   List<Map<String, dynamic>> _nearbyJobs = [];
   List<Map<String, dynamic>> _clientPins = [];
+  List<DemandZone> _demandZones = const [];
+  bool _isFetchingDashboard = false;
+  String _lastDashboardSignature = '';
 
   @override
   void initState() {
@@ -45,7 +48,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
     _loadDashboardData();
     _startRealtimePolling();
 
-    _liveRefreshTimer = Timer.periodic(const Duration(milliseconds: 3500), (_) {
+    _liveRefreshTimer = Timer.periodic(const Duration(seconds: 12), (_) {
       if (mounted && _isOnline) {
         _loadDashboardData();
       }
@@ -87,21 +90,20 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
     }
 
     _clientPins = pins;
-  }
-
-  List<DemandZone> _buildDynamicDemandZones() {
-    return _clientPins.map((pin) {
-      return DemandZone(
-        name: pin['name']?.toString() ?? 'Live Request',
-        center: ll.LatLng(
-          (pin['lat'] as num).toDouble(),
-          (pin['lng'] as num).toDouble(),
-        ),
-        multiplier: 1.0,
-        radiusMeters: 350,
-        color: const Color(0xFFFF7100),
-      );
-    }).toList();
+    _demandZones = pins
+        .map(
+          (pin) => DemandZone(
+            name: pin['name']?.toString() ?? 'Live Request',
+            center: ll.LatLng(
+              (pin['lat'] as num).toDouble(),
+              (pin['lng'] as num).toDouble(),
+            ),
+            multiplier: 1.0,
+            radiusMeters: 350,
+            color: const Color(0xFFFF7100),
+          ),
+        )
+        .toList();
   }
 
   void _startRealtimePolling() {
@@ -291,6 +293,8 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
   }
 
   Future<void> _loadDashboardData() async {
+    if (_isFetchingDashboard) return;
+    _isFetchingDashboard = true;
     try {
       final anchor = partnerLocationService.lastKnownLocation?.position ??
           const ll.LatLng(MapConfig.defaultLat, MapConfig.defaultLng);
@@ -329,23 +333,36 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
         };
       }).toList();
 
-      if (mounted) {
+      final activeJob = jobsData['activeJob'] as Map<String, dynamic>?;
+      final nextTodayEarnings =
+          (earningsData['todayEarnings'] as num?)?.toInt() ?? _todayEarnings;
+      final nextCompletedToday =
+          (earningsData['completedToday'] as num?)?.toInt() ?? _completedToday;
+      final nextCompletedProjects =
+          (earningsData['completedProjects'] as num?)?.toInt() ??
+              _completedProjects;
+      final nextRating =
+          (earningsData['rating'] as num?)?.toDouble() ?? _rating;
+
+      final sig =
+          '${activeJob?['id']}:${activeJob?['status']}|$nextTodayEarnings:$nextCompletedToday:$nextCompletedProjects:$nextRating|${liveClientJobs.map((j) => '${j['id']}:${j['status']}:${j['latitude']},${j['longitude']}').join(',')}';
+
+      if (mounted && sig != _lastDashboardSignature) {
+        _lastDashboardSignature = sig;
         setState(() {
-          _activeJob = jobsData['activeJob'] as Map<String, dynamic>?;
+          _activeJob = activeJob;
           _nearbyJobs = liveClientJobs;
-          _todayEarnings =
-              (earningsData['todayEarnings'] as num?)?.toInt() ?? _todayEarnings;
-          _completedToday =
-              (earningsData['completedToday'] as num?)?.toInt() ??
-                  _completedToday;
-          _completedProjects =
-              (earningsData['completedProjects'] as num?)?.toInt() ??
-                  _completedProjects;
-          _rating = (earningsData['rating'] as num?)?.toDouble() ?? _rating;
+          _todayEarnings = nextTodayEarnings;
+          _completedToday = nextCompletedToday;
+          _completedProjects = nextCompletedProjects;
+          _rating = nextRating;
           _buildClientPinsFromJobs();
         });
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _isFetchingDashboard = false;
+    }
   }
 
   Future<void> _toggleOnlineStatus() async {
@@ -798,7 +815,9 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
                                 ),
                                 const SizedBox(width: 3),
                                 Text(
-                                  '4.9 · PTR-8829 Pro Creator',
+                                  _rating > 0
+                                      ? '${_rating.toStringAsFixed(1)} · Pro Creator'
+                                      : 'Verified Creator',
                                   style: OrbitTypography.caption.copyWith(
                                     color: palette.textSecondary,
                                   ),
@@ -1091,7 +1110,7 @@ class _AvailableWorkScreenState extends ConsumerState<AvailableWorkScreen> {
             // ── 1. Fullscreen MapLibre Vector Workspace ───────────────────────
             OrbitMapWorkspace(
               isOnline: _isOnline,
-              demandZones: _buildDynamicDemandZones(),
+              demandZones: _demandZones,
               clientPins: _clientPins,
               controlsBottomOffset: 244,
               onClientPinTap: (pinData) {
