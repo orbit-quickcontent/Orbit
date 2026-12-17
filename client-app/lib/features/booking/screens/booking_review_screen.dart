@@ -8,6 +8,7 @@ import '../../../core/api_client.dart';
 import '../../../core/theme/orbit_theme.dart';
 import '../../../shared/widgets/orbit_button.dart';
 import '../../../shared/widgets/orbit_card.dart';
+import '../services/saved_location_store.dart';
 
 class BookingReviewScreen extends StatelessWidget {
   final Map<String, dynamic> params;
@@ -50,12 +51,14 @@ class _MissingLocationPrompt extends StatelessWidget {
         backgroundColor: palette.background,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(LucideIcons.arrowLeft, size: 20, color: palette.textPrimary),
+          icon:
+              Icon(LucideIcons.arrowLeft, size: 20, color: palette.textPrimary),
           onPressed: () => context.pop(),
         ),
         title: Text(
           'Review booking',
-          style: OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
+          style:
+              OrbitTypography.sectionTitle.copyWith(color: palette.textPrimary),
         ),
       ),
       body: Padding(
@@ -64,7 +67,8 @@ class _MissingLocationPrompt extends StatelessWidget {
           child: OrbitPrimaryButton(
             label: 'Select shoot location',
             icon: LucideIcons.mapPin,
-            onPressed: () => context.pushReplacement('/location-picker', extra: packageId),
+            onPressed: () =>
+                context.pushReplacement('/location-picker', extra: packageId),
           ),
         ),
       ),
@@ -114,7 +118,8 @@ class _ReviewBodyState extends State<_ReviewBody> {
     _latitude = widget.latitude;
     _longitude = widget.longitude;
     _address = widget.address;
-    _package = widget.initialPackage ?? _defaultPackageSummary(widget.packageId);
+    _package =
+        widget.initialPackage ?? _defaultPackageSummary(widget.packageId);
     _loadPackage();
   }
 
@@ -131,14 +136,22 @@ class _ReviewBodyState extends State<_ReviewBody> {
       },
     );
     if (result != null && mounted) {
+      final newLat = (result['latitude'] as num?)?.toDouble() ?? _latitude;
+      final newLng = (result['longitude'] as num?)?.toDouble() ?? _longitude;
+      final newAddr = result['address']?.toString().trim();
+      final resolvedAddr =
+          (newAddr != null && newAddr.isNotEmpty) ? newAddr : _address;
       setState(() {
-        _latitude = (result['latitude'] as num?)?.toDouble() ?? _latitude;
-        _longitude = (result['longitude'] as num?)?.toDouble() ?? _longitude;
-        final newAddr = result['address']?.toString();
-        if (newAddr != null && newAddr.trim().isNotEmpty) {
-          _address = newAddr.trim();
-        }
+        _latitude = newLat;
+        _longitude = newLng;
+        _address = resolvedAddr;
       });
+      await SavedLocationStore.save(
+        address: resolvedAddr,
+        latitude: newLat,
+        longitude: newLng,
+        isCustom: result['isCustom'] != false,
+      );
     }
   }
 
@@ -152,7 +165,11 @@ class _ReviewBodyState extends State<_ReviewBody> {
         'price': 99900,
         'priceDisplay': 999,
         'focus': '1 High-Impact 9:16 Reel',
-        'features': ['1 Short-form Reel (30-60s)', 'Basic Color Grading', 'Trending Audio Sync'],
+        'features': [
+          '1 Short-form Reel (30-60s)',
+          'Basic Color Grading',
+          'Trending Audio Sync'
+        ],
       };
     }
     if (upper.contains('PRO') || upper.contains('PREMIUM')) {
@@ -163,7 +180,11 @@ class _ReviewBodyState extends State<_ReviewBody> {
         'price': 499900,
         'priceDisplay': 4999,
         'focus': '6 Cinematic Reels + Brand Kit',
-        'features': ['6 Master Reels', 'Motion Graphics & Text', 'Sound Design & VO'],
+        'features': [
+          '6 Master Reels',
+          'Motion Graphics & Text',
+          'Sound Design & VO'
+        ],
       };
     }
     return {
@@ -173,7 +194,11 @@ class _ReviewBodyState extends State<_ReviewBody> {
       'price': 199900,
       'priceDisplay': 1999,
       'focus': '3 Polished Reels + B-Roll',
-      'features': ['3 Short-form Reels', 'Advanced Color Grading', 'Motion Captions'],
+      'features': [
+        '3 Short-form Reels',
+        'Advanced Color Grading',
+        'Motion Captions'
+      ],
     };
   }
 
@@ -327,7 +352,8 @@ class _ReviewBodyState extends State<_ReviewBody> {
       if (bookingId == null || bookingId.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Booking confirmation did not return an ID. Please try again.'),
+            content: Text(
+                'Booking confirmation did not return an ID. Please try again.'),
           ),
         );
         return;
@@ -338,11 +364,13 @@ class _ReviewBodyState extends State<_ReviewBody> {
     } on DioException catch (e) {
       if (mounted) {
         final msg = e.response?.data is Map
-            ? (e.response?.data['error'] ?? e.response?.data['message'])?.toString()
+            ? (e.response?.data['error'] ?? e.response?.data['message'])
+                ?.toString()
             : null;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(msg ?? 'Failed to create booking. Please check your connection.'),
+            content: Text(msg ??
+                'Failed to create booking. Please check your connection.'),
           ),
         );
       }
@@ -350,7 +378,8 @@ class _ReviewBodyState extends State<_ReviewBody> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Unable to schedule shoot right now. Please try again.'),
+            content:
+                Text('Unable to schedule shoot right now. Please try again.'),
           ),
         );
       }
@@ -456,29 +485,46 @@ class _ReviewBodyState extends State<_ReviewBody> {
 
                   // ── Location ───────────────────────────────────────────────
                   OrbitCard(
+                    onTap: _editLocation,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Shoot location',
-                              style: OrbitTypography.captionSemiBold
-                                  .copyWith(color: palette.textSecondary),
+                            Expanded(
+                              child: Text(
+                                'Shoot location',
+                                style: OrbitTypography.captionSemiBold
+                                    .copyWith(color: palette.textSecondary),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                            GestureDetector(
-                              onTap: _editLocation,
+                            const SizedBox(width: OrbitSpacing.space8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: OrbitSpacing.space12,
+                                vertical: OrbitSpacing.space4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.surfaceMuted,
+                                borderRadius: OrbitRadius.pill,
+                                border: Border.all(
+                                  color: palette.borderMedium,
+                                  width: 1,
+                                ),
+                              ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(LucideIcons.pencil,
-                                      size: 13, color: palette.accent),
-                                  const SizedBox(width: 4),
+                                      size: 13, color: palette.textPrimary),
+                                  const SizedBox(width: OrbitSpacing.space4),
                                   Text(
                                     'Edit',
                                     style: OrbitTypography.captionSemiBold
-                                        .copyWith(color: palette.accent),
+                                        .copyWith(color: palette.textPrimary),
                                   ),
                                 ],
                               ),
@@ -882,7 +928,8 @@ class _ReviewBodyState extends State<_ReviewBody> {
                             ? OrbitTypography.bodyBold
                             : OrbitTypography.bodySemiBold)
                         .copyWith(
-                      color: isSelected ? palette.onAccent : palette.textPrimary,
+                      color:
+                          isSelected ? palette.onAccent : palette.textPrimary,
                     ),
                   ),
                 ),

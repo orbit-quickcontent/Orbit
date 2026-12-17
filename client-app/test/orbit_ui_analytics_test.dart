@@ -14,8 +14,10 @@ import 'package:client_app/analytics/analytics_service.dart';
 import 'package:client_app/features/auth/screens/login_screen.dart';
 import 'package:client_app/features/booking/screens/booking_history_screen.dart';
 import 'package:client_app/features/booking/screens/booking_review_screen.dart';
+import 'package:client_app/features/booking/screens/location_picker_screen.dart';
 import 'package:client_app/features/booking/screens/packages_screen.dart';
 import 'package:client_app/features/booking/screens/payment_screen.dart';
+import 'package:client_app/features/booking/services/saved_location_store.dart';
 import 'package:client_app/features/home/screens/home_screen.dart';
 import 'package:client_app/features/notifications/screens/notifications_screen.dart';
 import 'package:client_app/features/profile/screens/profile_screen.dart';
@@ -43,7 +45,11 @@ class _ApiMockAdapter implements HttpClientAdapter {
           'priceDisplay': 999,
           'focus': '1 High-Impact 9:16 Reel',
           'deliveryTime': '60 min delivery',
-          'features': ['1 Short-form Reel', 'Basic Color Grading', 'Trending Audio'],
+          'features': [
+            '1 Short-form Reel',
+            'Basic Color Grading',
+            'Trending Audio'
+          ],
           'popular': false,
         },
         {
@@ -53,7 +59,11 @@ class _ApiMockAdapter implements HttpClientAdapter {
           'priceDisplay': 1999,
           'focus': 'Solo Creator / Personal Brand',
           'deliveryTime': '120 min delivery',
-          'features': ['3 Short-form Reels', 'Pro Color Grading', 'Motion Captions'],
+          'features': [
+            '3 Short-form Reels',
+            'Pro Color Grading',
+            'Motion Captions'
+          ],
           'popular': true,
         },
         {
@@ -648,7 +658,8 @@ void main() {
         find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
       );
       expect(
-        regions.every((r) => r.value.statusBarIconBrightness == Brightness.dark),
+        regions
+            .every((r) => r.value.statusBarIconBrightness == Brightness.dark),
         isTrue,
       );
       expect(
@@ -656,5 +667,89 @@ void main() {
         OrbitColors.midnightInk,
       );
     });
+
+    testWidgets(
+      'LocationPickerScreen shows Edit option, saves custom address, and BookingReview shows Edit chip',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        await SavedLocationStore.save(
+          address: 'Studio 4B, Bandra West',
+          latitude: 19.0596,
+          longitude: 72.8295,
+          isCustom: true,
+        );
+        final gpsBlocked = await SavedLocationStore.saveDetectedIfNotCustom(
+          address: 'Detected GPS Area',
+          latitude: 19.0,
+          longitude: 72.0,
+        );
+        expect(gpsBlocked, isFalse);
+        final loaded = await SavedLocationStore.load();
+        expect(loaded.address, 'Studio 4B, Bandra West');
+        expect(loaded.isCustom, isTrue);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: OrbitTheme.lightTheme,
+              darkTheme: OrbitTheme.darkTheme,
+              themeMode: ThemeMode.dark,
+              home: const LocationPickerScreen(
+                packageId: 'pkg_standard',
+                pickerOnly: true,
+                initialAddress: 'Vithalbhai Patel Road, Gamdevi, Mumbai',
+                initialLatitude: 18.9597,
+                initialLongitude: 72.8112,
+                previewMapBackdrop: SizedBox.shrink(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Selected location'), findsOneWidget);
+        expect(
+          find.text('Vithalbhai Patel Road, Gamdevi, Mumbai'),
+          findsOneWidget,
+        );
+        expect(find.text('Edit'), findsOneWidget);
+        expect(find.text('Save location'), findsOneWidget);
+
+        await tester.tap(find.text('Edit'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Edit shoot location'), findsOneWidget);
+        await tester.enterText(
+          find.byType(TextField).last,
+          'Carter Road Promenade, Studio 2',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Carter Road Promenade, Studio 2'), findsOneWidget);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: OrbitTheme.lightTheme,
+              home: const BookingReviewScreen(
+                params: {
+                  'packageId': 'pkg_standard',
+                  'latitude': 19.0596,
+                  'longitude': 72.8295,
+                  'address': 'Carter Road Promenade, Studio 2',
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Shoot location'), findsOneWidget);
+        expect(find.text('Edit'), findsOneWidget);
+        expect(find.text('Carter Road Promenade, Studio 2'), findsOneWidget);
+      },
+    );
   });
 }

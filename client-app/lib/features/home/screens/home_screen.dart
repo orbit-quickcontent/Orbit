@@ -16,6 +16,7 @@ import '../../../shared/widgets/orbit_loading.dart';
 import '../../../shared/widgets/orbit_empty_state.dart';
 import '../../../analytics/analytics_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../booking/services/saved_location_store.dart';
 import '../widgets/reel_showcase_carousel.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -36,6 +37,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _hasError = false;
   bool _hasPackagesError = false;
   String _currentLocation = 'Locating...';
+  double? _currentLat;
+  double? _currentLng;
+  bool _isCustomLocation = false;
   String _selectedCategory = 'All';
 
   @override
@@ -50,7 +54,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _hydrateCachedHome() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final cachedLoc = prefs.getString('orbit_last_location_label');
+      final savedLocation = await SavedLocationStore.load();
       final cachedPkgs = prefs.getString('orbit_cached_packages_v1');
       final cachedShowcase = prefs.getString('orbit_cached_showcase_v1');
 
@@ -73,12 +77,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         }
       }
 
-      if (cachedLoc != null && cachedLoc.isNotEmpty ||
-          pkgs != null ||
-          reels != null) {
+      if (savedLocation.hasAddress || pkgs != null || reels != null) {
         setState(() {
-          if (cachedLoc != null && cachedLoc.isNotEmpty) {
-            _currentLocation = cachedLoc;
+          if (savedLocation.hasAddress) {
+            _currentLocation = savedLocation.address!;
+            _currentLat = savedLocation.latitude;
+            _currentLng = savedLocation.longitude;
+            _isCustomLocation = savedLocation.isCustom;
           }
           if (pkgs != null && _packages.isEmpty) {
             _packages = pkgs;
@@ -96,6 +101,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _detectLiveLocation() async {
     try {
+      final saved = await SavedLocationStore.load();
+      if (_isCustomLocation || saved.isCustom) {
+        return;
+      }
+
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
@@ -113,13 +123,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         return;
       }
 
-      Position? position = await Geolocator.getLastKnownPosition(
-        forceAndroidLocationManager: true,
-      );
+      Position? position = await Geolocator.getLastKnownPosition();
       position ??= await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.medium,
         timeLimit: const Duration(seconds: 4),
-        forceAndroidLocationManager: true,
       );
 
       final placemarks = await placemarkFromCoordinates(
@@ -143,14 +150,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ].where((e) => e != null && e.isNotEmpty).toList();
         final resolvedLabel =
             parts.isNotEmpty ? parts.join(', ') : 'Current location';
-        setState(() => _currentLocation = resolvedLabel);
-        try {
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('orbit_last_location_label', resolvedLabel);
-        } catch (_) {}
+        if (_isCustomLocation) return;
+        final applied = await SavedLocationStore.saveDetectedIfNotCustom(
+          address: resolvedLabel,
+          latitude: position.latitude,
+          longitude: position.longitude,
+        );
+        if (applied && mounted && !_isCustomLocation) {
+          setState(() {
+            _currentLocation = resolvedLabel;
+            _currentLat = position!.latitude;
+            _currentLng = position.longitude;
+          });
+        }
       }
     } catch (_) {
-      if (mounted && _currentLocation == 'Locating...') {
+      if (mounted && !_isCustomLocation && _currentLocation == 'Locating...') {
         setState(() => _currentLocation = 'Select location');
       }
     }
@@ -255,7 +270,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     OrbitMotion.lightTap();
     analytics.trackButtonClick('book_shoot_cta', screen: 'home_screen');
     if (packageId != null) {
-      context.push('/location-picker', extra: packageId);
+      if (_currentLat != null && _currentLng != null) {
+        context.push(
+          '/location-picker',
+          extra: {
+            'packageId': packageId,
+            'initialAddress': _currentLocation,
+            'initialLatitude': _currentLat,
+            'initialLongitude': _currentLng,
+          },
+        );
+      } else {
+        context.push('/location-picker', extra: packageId);
+      }
     } else {
       context.push('/packages');
     }
@@ -320,16 +347,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       : 'PERSONALIZED',
                                   'pickerOnly': true,
                                   'initialAddress': _currentLocation,
+                                  if (_currentLat != null)
+                                    'initialLatitude': _currentLat,
+                                  if (_currentLng != null)
+                                    'initialLongitude': _currentLng,
                                 },
                               );
                               if (result != null && mounted) {
                                 final addr = result['address']?.toString().trim();
+                                final lat = (result['latitude'] as num?)?.toDouble();
+                                final lng = (result['longitude'] as num?)?.toDouble();
+                                final isCustom = result['isCustom'] != false;
                                 if (addr != null && addr.isNotEmpty) {
-                                  setState(() => _currentLocation = addr);
-                                  try {
-                                    final prefs = await SharedPreferences.getInstance();
-                                    await prefs.setString('orbit_last_location_label', addr);
-                                  } catch (_) {}
+                                  setState(() {
+                                    _currentLocation = addr;
+                                    _currentLat = lat ?? _currentLat;
+                                    _currentLng = lng ?? _currentLng;
+                                    _isCustomLocation = isCustom;
+                                  });
+                                  await SavedLocationStore.save(
+                                    address: addr,
+                                    latitude: lat ?? _currentLat,
+                                    longitude: lng ?? _currentLng,
+                                    isCustom: isCustom,
+                                  );
                                 }
                               }
                             },
@@ -368,9 +409,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         const SizedBox(
                                             width: OrbitSpacing.space4),
                                         Icon(
-                                          LucideIcons.pencil,
-                                          size: 14,
-                                          color: palette.accent,
+                                          LucideIcons.chevronDown,
+                                          size: 16,
+                                          color: palette.textPrimary,
                                         ),
                                       ],
                                     ),
@@ -442,56 +483,56 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 ),
                               ),
                             ),
-                          // Soft midnight-ink dark fade at the bottom
-                          const DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.transparent,
-                                  Color(0x6604061B),
-                                  Color(0xEB04061B),
-                                ],
-                                stops: [0.35, 0.62, 1.0],
+                            // Soft midnight-ink dark fade at the bottom
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.transparent,
+                                    Color(0x6604061B),
+                                    Color(0xEB04061B),
+                                  ],
+                                  stops: [0.35, 0.62, 1.0],
+                                ),
                               ),
                             ),
-                          ),
-                          Positioned(
-                            left: OrbitSpacing.space20,
-                            right: OrbitSpacing.space20,
-                            bottom: OrbitSpacing.space20,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Create your next reel.',
-                                  style: OrbitTypography.headline.copyWith(
-                                    color: palette.textOnDark,
+                            Positioned(
+                              left: OrbitSpacing.space20,
+                              right: OrbitSpacing.space20,
+                              bottom: OrbitSpacing.space20,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Create your next reel.',
+                                    style: OrbitTypography.headline.copyWith(
+                                      color: palette.textOnDark,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: OrbitSpacing.space8),
-                                Text(
-                                  'Creator arrives in 15 mins · Same-day edit',
-                                  style: OrbitTypography.body.copyWith(
-                                    color: palette.textOnDarkSecondary,
+                                  const SizedBox(height: OrbitSpacing.space8),
+                                  Text(
+                                    'Creator arrives in 15 mins · Same-day edit',
+                                    style: OrbitTypography.body.copyWith(
+                                      color: palette.textOnDarkSecondary,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(height: OrbitSpacing.space16),
-                                OrbitPrimaryButton(
-                                  label: 'Book a shoot',
-                                  height: OrbitSpacing.minTouchTarget,
-                                  onPressed: () => _onBookShootPressed(),
-                                ),
-                              ],
+                                  const SizedBox(height: OrbitSpacing.space16),
+                                  OrbitPrimaryButton(
+                                    label: 'Book a shoot',
+                                    height: OrbitSpacing.minTouchTarget,
+                                    onPressed: () => _onBookShootPressed(),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
                 ),
 
                 const SizedBox(height: OrbitSpacing.sectionGap),
